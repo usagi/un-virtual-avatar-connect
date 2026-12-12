@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FlowgraphSearchResults from "./FlowgraphSearchResults.svelte";
+	let searchRefresh = $state(0);
 	/**
 	 * タブナビゲーションの表示。現在タブは URL hash (`#now`, `#flowgraph`, ...) で保持し、
 	 * ブラウザ戻る/進むや deep-link に対応する。
@@ -23,12 +25,14 @@
 		id="feature-search"
 		type="search"
 		bind:value={search}
-		placeholder="例：チャネポ、辞書"
+		placeholder="メニュー・Flowgraph名"
+		onfocus={() => searchRefresh++}
 		class="mt-2 w-full rounded border border-surface-300-700 bg-surface-50-950 px-2 py-2 text-xs"
 	/>
 	<button type="button" class="mt-2 text-xs text-primary-500" aria-expanded={showFeatures} onclick={() => (showFeatures = !showFeatures)}
 		>機能目次を{showFeatures ? "閉じる" : "開く"}</button
 	>
+	<FlowgraphSearchResults query={query} refreshKey={searchRefresh} />
 </div>
 
 <nav

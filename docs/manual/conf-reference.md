@@ -2,8 +2,6 @@
 
 v2 配布物に含まれる `conf.toml` の全キー一覧。個別の外部サービス設定（Twitch / OpenAI / TTS / 翻訳 / OCR / Voice / 起動時 run_with / Control API 認証）の詳細は `conf.example-*.toml` を参照してください。
 
-U.N. Motion / U.N. Avatar と接続する最小例は `conf.example-un-suite.toml` と [tutorials/un-suite-vmc-hub.md](tutorials/un-suite-vmc-hub.md) を参照してください。
-
 > **大原則**: v2 の `conf.toml` に `[[processors]]` は **書けません**。データの配線はすべて `flowgraph_dir` 配下の `*.flowgraph.toml` で行います。
 
 ---
@@ -348,7 +346,13 @@ AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Respo
 - `[ai.personas.openai_tool_policy]`（`require_strict`, `default_allowed`, `by_channel`, `by_request_class`。strict schema 検証と channel / 信頼済み依頼種別ごとの `allowed_tools` を適用。`by_request_class` が最優先）
 - `[ai.personas.memory]` / `[ai.personas.decision]` / `[ai.personas.function_calling]`
 
-配信AI共演者の初期推奨値は `gpt-5.6-luna`、`openai_reasoning_effort = "none"`、
+モデル未指定時は `gpt-6-luna` を使用します。既存の明示指定は保持されます。
+通常の会話には `gpt-6.2-sol` / `low`、画面の読み取りには `gpt-6.1-terra` / `none` または `low`、
+複雑な依頼には `gpt-6.3-astra` / `low` または `medium` を選べます。
+Sol と Astra では `none` と `minimal` は使えません。AI Analyze では Model と Reasoning effort を一緒に設定してください。
+[チャネポ交換時だけモデルを切り替える例](twitch-channel-points.md)も参照してください。
+
+配信AI共演者の初期推奨値は `gpt-6-luna`、`openai_reasoning_effort = "none"`、
 `memory_capacity = 4`、`memory_overflow_summary_enabled = false`。
 短期窓から落ちるたびに別APIで要約せず、Turn ManagerのActive Episodeが話題と根拠を短く保持する。
 完了直後のrefractory中でも、別の明示的な質問は新しいEpisodeとして開始する。
@@ -365,6 +369,9 @@ AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Respo
 
 | 変数名 | 上書き対象 | 備考 |
 |---|---|---|
+| `VAC_ANTHROPIC_API_KEY` | `api_key` | Claude 用の既定の環境変数 |
+| `VAC_XAI_API_KEY` | `api_key` | Grok 用の既定の環境変数 |
+| `VAC_GEMINI_API_KEY` | `api_key` | Gemini 用の既定の環境変数 |
 | `VAC_OPENAI_API_KEY` | `api_key` | API キーは conf 直書きよりこちらを推奨 |
 | `VAC_OPENAI_MAX_OUTPUT_TOKENS` | `openai_max_output_tokens` | env > 新キー > legacy `max_tokens` の順で解決 |
 

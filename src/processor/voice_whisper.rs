@@ -36,6 +36,7 @@ pub(crate) fn spawn_from_flowgraph(
 		return None;
 	}
 
+	let diagnostic_state = state.clone();
 	let partial_preview = VoicePartialPreview::spawn(&tokio_handle, state, ingress.partial_channel.clone());
 	let sink = VoiceSink::new(
 		trigger,
@@ -49,6 +50,8 @@ pub(crate) fn spawn_from_flowgraph(
 		ingress.speech_floor_release_delay_ms,
 	);
 	let config = WhisperConfig {
+		diagnostic_state,
+		diagnostic_phrases: ingress.diagnostic_phrases.clone(),
 		model_spec: ingress.model_path.clone(),
 		source: ingress.source.clone(),
 		language: whisper_lang_primary(&ingress.language_code),
@@ -93,6 +96,8 @@ pub(crate) fn spawn_from_flowgraph(
 }
 
 struct WhisperConfig {
+	diagnostic_state: std::sync::Weak<tokio::sync::RwLock<crate::state::State>>,
+	diagnostic_phrases: Vec<String>,
 	model_spec: String,
 	source: String,
 	language: String,
@@ -265,7 +270,7 @@ fn run_whisper_loop(
 				if let (Some(interval), Some(deadline)) = (partial_interval, next_partial_at) {
 					if Instant::now() >= deadline {
 						if let Some(audio) = segmenter.active_audio(config.partial_min_audio_ms) {
-							match whisper.transcribe(audio) {
+							match whisper.transcribe(&audio) {
 								Ok((text, inference_ms)) => {
 									set_voice_worker_backend(&status, whisper.backend());
 									let text = crate::utility::normalize_interstitial_japanese_spaces(text.trim());
@@ -290,7 +295,7 @@ fn run_whisper_loop(
 			};
 			next_partial_at = None;
 			last_partial.clear();
-			let final_text = match whisper.transcribe(utterance) {
+			let final_text = match whisper.transcribe(&utterance) {
 				Ok((text, inference_ms)) => {
 					set_voice_worker_backend(&status, whisper.backend());
 					record_voice_worker_final(&status, Some(inference_ms));
@@ -303,10 +308,42 @@ fn run_whisper_loop(
 					String::new()
 				}
 			};
-			sink.on_final(&rt, final_text);
+			let save = config.diagnostic_phrases.iter().any(|phrase| final_text.contains(phrase));
+			let caption = save.then(|| final_text.clone());
+			if let (Some(id), Some(caption)) = (sink.on_final(&rt, final_text), caption)
+				&& let Some(state) = config.diagnostic_state.upgrade()
+			{
+				let at = jiff::Timestamp::now().to_string();
+				let dir = rt.block_on(async {
+					let state = state.read().await;
+					let paths = &state.runtime_paths;
+					paths.root.join("whisper-diagnostics").join(&paths.session_id)
+				});
+				let info = serde_json::json!({"utterance_id": id, "node": config.source_label, "caption": caption, "final_at": at,
+					"model": config.model_spec, "backend": whisper.backend(), "source": config.source,
+					"sample_count": utterance.len(), "sample_rate": SAMPLE_RATE});
+				rt.spawn_blocking(move || {
+					if let Err(e) = save_diagnostic(&dir, &utterance, &info) {
+						log::warn!("Whisper diagnostic write failed: {e}");
+					}
+				});
+			}
 		}
 	}
 	log::info!("《Voice》: Whisper shutdown ({})", config.source_label);
+	Ok(())
+}
+
+fn save_diagnostic(dir: &std::path::Path, audio: &[f32], info: &serde_json::Value) -> Result<(), Box<dyn std::error::Error>> {
+	std::fs::create_dir_all(dir)?;
+	let temp = tempfile::Builder::new().prefix("writing-").tempdir_in(dir)?;
+	let spec = hound::WavSpec { channels: 1, sample_rate: SAMPLE_RATE, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
+	let mut writer = hound::WavWriter::create(temp.path().join("input.wav"), spec)?;
+	for sample in audio { writer.write_sample(*sample)?; }
+	writer.finalize()?;
+	std::fs::write(temp.path().join("final.json"), serde_json::to_vec_pretty(info)?)?;
+	let name = format!("{}-{}", info["utterance_id"], temp.path().file_name().unwrap().to_string_lossy());
+	std::fs::rename(temp.path(), dir.join(name))?;
 	Ok(())
 }
 
@@ -439,6 +476,19 @@ fn whisper_lang_primary(language: &str) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn whisper_diagnostic_preserves_exact_samples_and_caption() {
+		let tmp = tempfile::tempdir().unwrap();
+		let samples = [-0.75_f32, 0.0, 0.12345679];
+		let info = serde_json::json!({"utterance_id": 12, "caption": "お疲れ様でした。"});
+		save_diagnostic(tmp.path(), &samples, &info).unwrap();
+		let path = tmp.path().read_dir().unwrap().next().unwrap().unwrap().path();
+		let wav = hound::WavReader::open(path.join("input.wav")).unwrap();
+		assert_eq!(wav.spec().sample_rate, 16000);
+		assert_eq!(wav.into_samples::<f32>().collect::<Result<Vec<_>, _>>().unwrap(), samples);
+		assert_eq!(serde_json::from_slice::<serde_json::Value>(&std::fs::read(path.join("final.json")).unwrap()).unwrap(), info);
+	}
 
 	fn config() -> VadConfig {
 		VadConfig {

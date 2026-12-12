@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FlowgraphSearchResults from "./FlowgraphSearchResults.svelte";
+	let searchRefresh = $state(0);
 	import { FEATURES } from "./featureCatalog";
 	import { TABS, tabNavStore } from "./tabs.svelte";
 	let query = $state("");
@@ -14,9 +16,10 @@
 <nav class="feature-outline" aria-label="機能から操作する">
 	<div class="outline-tools">
 		<label for="outline-search">機能を探す</label>
-		<input id="outline-search" type="search" bind:value={query} placeholder="例：音声、プロファイル" />
+		<input id="outline-search" type="search" bind:value={query} placeholder="メニュー・Flowgraph名" onfocus={() => searchRefresh++} />
 		<button type="button" aria-pressed={all} onclick={() => (all = !all)}>{all ? "作業中の項目を中心に表示" : "全項目を展開"}</button>
 	</div>
+	<FlowgraphSearchResults query={normalized} refreshKey={searchRefresh} />
 	{#each TABS as tab, index (tab.id)}
 		{@const children = matching.filter((feature) => feature.tab === tab.id)}
 		{@const active = tabNavStore.active === tab.id}
@@ -42,7 +45,7 @@
 			</div>
 		{/if}
 	{/each}
-	{#if normalized && !matching.length}<p class="outline-empty">該当する項目がありません。検索を消すと全区分を確認できます。</p>{/if}
+	{#if normalized && !matching.length}<p class="outline-empty">一致するメニューはありません。</p>{/if}
 </nav>
 
 <style>

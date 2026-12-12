@@ -40,7 +40,8 @@
 	import AiPartnersTab from "./lib/tabs/AiPartnersTab.svelte";
 	import DictionaryTab from "./lib/tabs/DictionaryTab.svelte";
 
-	import { tabNavStore } from "./lib/tabs.svelte";
+	import { tabNavStore, TABS } from "./lib/tabs.svelte";
+	import { closeBlockReason } from "./lib/closeBlockReason";
 	import { flowgraphStore } from "./lib/flowgraphStore.svelte";
 	import { api } from "./lib/api";
 	import { toastStore } from "./lib/toasts.svelte";
@@ -52,8 +53,30 @@
 		event.preventDefault();
 		event.returnValue = "";
 	}
+	let closeBlockedToast: number | null = null;
+	function showCloseBlocked() {
+		const files = [
+			...(flowgraphStore.isDirty ? [{ fq: flowgraphStore.currentFq, root: flowgraphStore.currentFile?.root_dir }] : []),
+			...flowgraphStore.workspaceDrafts.map(draft => ({ fq: draft.fq, root: draft.root })),
+		];
+		const detail = closeBlockReason({ files, mutating: flowgraphStore.mutating, linkedApps: !!linkedAppDraft.value,
+			currentPage: TABS.find(tab => tab.id === tabNavStore.active)?.label ?? "現在の画面" });
+		if (closeBlockedToast !== null) toastStore.dismiss(closeBlockedToast);
+		closeBlockedToast = toastStore.push({ tone: "warn", title: "終了を保留しました", detail, timeout_ms: 0,
+			action: files.length || linkedAppDraft.value ? { label: "未保存の編集を確認", onAction: async () => {
+				if (!tabNavStore.canLeaveCurrent()) throw Error("現在の処理や確認画面を完了してから開いてください。");
+				if (flowgraphStore.hasUnsavedDrafts) tabNavStore.openFeature("flowgraph", "flowgraph-studio");
+				else if (linkedAppDraft.value) tabNavStore.openFeature("resources", "run-with");
+				await tick();
+				const item = document.querySelector<HTMLElement>('[aria-label="保持中の編集"], [aria-label="ほかの未保存ファイル"], [aria-label="連携アプリの未保存編集"]');
+				if (item) {
+					for (let parent = item.parentElement; parent; parent = parent.parentElement) if (parent instanceof HTMLDetailsElement) parent.open = true;
+					item.tabIndex = -1; item.focus(); item.scrollIntoView({ block: "nearest" });
+				}
+			} } : undefined });
+	}
 	$effect(() => {
-		const blocked = () => toastStore.error("終了を保留しました", "未保存の編集や保存中の操作を確認してから、再度終了してください。");
+		const blocked = showCloseBlocked;
 		window.addEventListener("beforeunload", protectFlowgraphDraft);
 		window.addEventListener("vac-close-blocked", blocked);
 		document.documentElement.dataset.unCloseGuardReady = "true";

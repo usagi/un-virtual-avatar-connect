@@ -20,7 +20,7 @@ async fn concurrent_transport_mode_gap_without_inactive_request_rejects_old_note
     capture_concurrent_scope(true, true).await;
 }
 
-    fn receive(listener: &std::net::TcpListener) -> (std::net::TcpStream, serde_json::Value) {
+    pub(super) fn receive(listener: &std::net::TcpListener) -> (std::net::TcpStream, serde_json::Value) {
         let deadline=std::time::Instant::now()+std::time::Duration::from_secs(10);
         let mut connection=loop {
             if let Ok((connection,_))=listener.accept() {break connection;}

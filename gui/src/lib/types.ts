@@ -755,7 +755,12 @@ export type DesktopProfileMutationResponse = {
 	profile: DesktopProfileEntry;
 };
 
-export type DesktopAiSetupStatus = {
+type AiKeySettings = {
+	api_key_source?: "environment" | "file" | "inline" | null;
+	api_key_env?: string | null;
+};
+export type DesktopAiSetupStatus = AiKeySettings & {
+	has_inline_key?: boolean;
 	revision?: string;
 	configured: boolean;
 	enabled: boolean;
@@ -778,6 +783,9 @@ export type ConfigureDesktopAiRequest = {
 	display_name: string;
 	model: string;
 	api_key?: string;
+	api_key_env?: string;
+	api_key_source?: AiKeySettings["api_key_source"];
+	confirm_inline?: boolean;
 	custom_instructions: string;
 	observe_triggers: string[];
 	avatar_actions: boolean;
@@ -2532,6 +2540,8 @@ export type TriggerNodeResponse = {
 		phase: "pending" | "running" | "finished" | "failed";
 		generation: number | null;
 		outputs: [string, string][];
+		steps?: { node: string; status: "completed" | "suppressed" | "failed"; outputs: string[] }[];
+		truncated?: boolean;
 	};
 	accepted: boolean;
 	instance_id: string;

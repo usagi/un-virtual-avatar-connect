@@ -82,19 +82,10 @@ observe.triggers = ["user"]
 # 3. モデル
 # -------------------------------------------------------------------------
 # モデル ID: https://platform.openai.com/docs/models
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 openai_reasoning_effort = "none"
 
-# --- 料金の目安（試算のみ・一切保証しません）---
-# 2026-07-30 時点・OpenAI API Standard 掲載単価に基づく雑な試算。
-# 前提: 1 日あたり 入力 約 192k / 出力 約 9k トークン × 30 日。$1=150 円。
-#
-# | モデル（例）   | 約 USD / 30 日 | 約円（※150 円/ドル） |
-# |----------------|----------------|----------------------|
-# | GPT-5.6 Luna   | 約 $1.5        | 約 220 円            |
-# | GPT-5.6 Terra  | 約 $14.8       | 約 2,220 円          |
-# | GPT-5.6 Sol    | 約 $36.9       | 約 5,540 円          |
-
+# モデル別の最新の利用料金は https://developers.openai.com/api/docs/pricing を確認してください。
 
 # -------------------------------------------------------------------------
 # 4. 人格・長期メモ（system prompt 群）
@@ -152,7 +143,7 @@ openai_reasoning_effort = "none"
 #
 # --- あふれ要約（別 API で old turn を要約し long-term memory 先頭に連結）---
 # memory_overflow_summary_enabled = true
-# memory_overflow_summary_model = "gpt-5.6-luna"            # 未指定なら上の model と同じ
+# memory_overflow_summary_model = "gpt-6-luna"            # 未指定なら上の model と同じ
 # memory_overflow_summary_max_output_tokens = 256           # χ-6 推奨（Responses API `max_output_tokens`）
 # # memory_overflow_summary_max_completion_tokens = 256     # legacy (u16)。上が未指定時のみ fallback
 # memory_overflow_summary_max_input_chars = 16000
@@ -240,7 +231,7 @@ openai_reasoning_effort = "none"
 #
 # # 高負荷な入力だけ別モデルへ昇格する。channel は完全一致、regex は本文へ適用。
 # [ai.personas.openai_model_policy]
-# model = "gpt-5.6-terra"
+# model = "gpt-6.3-astra"
 # reasoning_effort = "medium"
 # max_output_tokens = 1200
 # trigger_channels = ["runtime.operator_request"]

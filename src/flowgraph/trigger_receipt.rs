@@ -2,6 +2,7 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 use serde::Serialize;
+pub const MAX_RECEIPT_WAIT_MS: u64 = 30_000;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -12,6 +13,15 @@ pub struct ReceiptSnapshot {
     pub phase: ReceiptPhase,
     pub generation: Option<u64>,
     pub outputs: BTreeSet<(String, String)>,
+    pub steps: Vec<ReceiptStep>,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReceiptStep {
+    pub node: String,
+    pub status: String,
+    pub outputs: Vec<String>,
 }
 
 /// Owned by the exact trigger and its caller, never looked up by latest node.
@@ -27,12 +37,12 @@ impl TriggerReceipt {
         if watched.is_empty() || watched.len() > 16 || watched.iter().any(|(n,p)| n.is_empty() || n.len()>512 || p.is_empty() || p.len()>128) {
             return Err("receipt requires 1..16 bounded output port identities");
         }
-        Ok(Self { watched: watched.into_iter().collect(), state: Mutex::new(ReceiptSnapshot { phase: ReceiptPhase::Pending, generation: None, outputs: BTreeSet::new() }) })
+        Ok(Self { watched: watched.into_iter().collect(), state: Mutex::new(ReceiptSnapshot { phase: ReceiptPhase::Pending, generation: None, outputs: BTreeSet::new(), steps: Vec::new(), truncated: false }) })
     }
     pub fn snapshot(&self) -> Option<ReceiptSnapshot> { self.state.lock().ok().map(|s| s.clone()) }
     /// Timeout is an observation boundary, never cancellation or success.
     pub async fn wait_snapshot(&self, wait: std::time::Duration) -> Option<ReceiptSnapshot> {
-        let deadline=tokio::time::Instant::now()+wait.min(std::time::Duration::from_secs(2));
+        let deadline=tokio::time::Instant::now()+wait.min(std::time::Duration::from_millis(MAX_RECEIPT_WAIT_MS));
         loop {
             let snapshot=self.snapshot()?;
             if matches!(snapshot.phase,ReceiptPhase::Finished|ReceiptPhase::Failed) || tokio::time::Instant::now()>=deadline {
@@ -43,6 +53,14 @@ impl TriggerReceipt {
     }
     pub(crate) fn begin(&self, generation: u64) {
         if let Ok(mut s)=self.state.lock() { s.phase=ReceiptPhase::Running; s.generation=Some(generation); }
+    }
+    // Only execution identities are retained; never input values or credentials.
+    pub(crate) fn step(&self, node: &str, status: &str, outputs: Vec<String>) {
+        if let Ok(mut s) = self.state.lock() {
+            if s.steps.len() < 256 {
+                s.steps.push(ReceiptStep { node: node.into(), status: status.into(), outputs });
+            } else { s.truncated = true; }
+        }
     }
     pub(crate) fn observe(&self, node: &str, port: &str) {
         let key=(node.to_owned(),port.to_owned());
@@ -58,6 +76,16 @@ impl TriggerReceipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn receipt_steps_are_bounded_and_request_local() {
+        let a=TriggerReceipt::new(vec![("in".into(),"exec_out".into())]).unwrap();
+        let b=TriggerReceipt::new(vec![("in".into(),"exec_out".into())]).unwrap();
+        a.begin(1);
+        for _ in 0..300 { a.step("branch", "completed", vec!["else".into()]); }
+        assert_eq!(a.snapshot().unwrap().steps.len(),256);
+        assert!(a.snapshot().unwrap().truncated);
+        assert!(b.snapshot().unwrap().steps.is_empty());
+    }
     #[tokio::test]
     async fn receipt_timeout_remains_pending_and_does_not_cancel() {
         let receipt=TriggerReceipt::new(vec![("save".into(),"on_success".into())]).unwrap();

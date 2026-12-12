@@ -18,7 +18,7 @@ use super::observe::{Observation, ObserveSet};
 use super::reload::make_responses_request_template;
 use super::streaming_turn::{SpeechSegmenter, TurnStreamDecoder};
 use super::tools::{self, ToolContext};
-use super::{ENV_OPENAI_API_KEY, ENV_OPENAI_MAX_OUTPUT_TOKENS};
+use super::{Provider, ENV_OPENAI_MAX_OUTPUT_TOKENS};
 
 use crate::ai::openai_responses::types::input::InputItem;
 use crate::ai::openai_responses::types::request::{
@@ -342,7 +342,7 @@ impl AiService {
 			log::warn!("================================================================");
 			log::warn!(
     "api_key が設定ファイルで直接設定されています。設定ファイルを共有したり一般に公開する際は不慮の漏出に十分に注意して下さい。または環境変数 {} での設定も検討して下さい。",
-    ENV_OPENAI_API_KEY
+    Provider::for_model(persona.model.as_deref().unwrap_or_default()).env()
    );
 			log::warn!("================================================================");
 		}
@@ -1538,9 +1538,9 @@ impl AiService {
 				usage.last_model = Some(selected_model.model.to_string());
 				usage.last_latency_ms = Some(drive_started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
 				usage.last_updated_at = Some(jiff::Timestamp::now().to_string());
-				log::error!("《AI[{}]》 OpenAI Responses API 呼び出しに失敗しました: {:?}", persona_label, e);
+				log::error!("《AI[{}]》 AI API 呼び出しに失敗しました: {:?}", persona_label, e);
 				eprint_openai_usage_hint_if_needed(&format!("{e:?}"));
-				bail!("{e:?}");
+				return Err(e);
 			}
 		};
 
@@ -2839,7 +2839,7 @@ async fn drive_responses_tool_loop(
 		// （"all items between the last user message and your function call output are
 		//   passed into the next response untouched"）に従う。
 		// 壊れた / 欠落 blob は warn + そのまま透過（item 自体は落とさない）。
-		if reasoning_passthrough {
+		if reasoning_passthrough || super::gemini(&request.model) {
 			let (reasoning_items, missing_blob) = collect_reasoning_input_items(&response.output);
 			let pushed = reasoning_items.len();
 			for item in reasoning_items {
@@ -3000,17 +3000,20 @@ fn make_client(conf: &AiPersonaConf) -> Result<ResponsesClient> {
 
 #[cfg(not(feature="desktop-native-review"))]
 fn make_production_client(conf: &AiPersonaConf) -> Result<ResponsesClient> {
-	let api_key = super::resolve_openai_api_key(conf)?;
+	let api_key = super::resolve_ai_key(conf)?;
 	let Some(api_key) = api_key else {
 		bail!(
-   "OpenAI の API KEY が設定されていません。環境変数 VAC_OPENAI_API_KEY、api_key_file、または `[[ai.personas]]` の api_key を指定して下さい。"
+   "AIのAPIキーが未設定です。選択中のサービスの環境変数またはキーファイルを確認してください。"
   );
 	};
-	let cfg = ResponsesClientConfig {
-		api_key,
-		..Default::default()
-	};
-	ResponsesClient::new(cfg).map_err(|e| anyhow!("ResponsesClient の構築に失敗しました: {e}"))
+	let primary = Provider::for_model(conf.model.as_deref().unwrap_or_default());
+	let mut client = ResponsesClient::new(ResponsesClientConfig::default())?.with_key(primary, api_key);
+	for provider in conf.openai_model_policy.as_ref().map(|p| p.model.as_str()).into_iter()
+		.chain(conf.memory_overflow_summary_model.as_deref()).map(Provider::for_model)
+		.filter(|p| *p != primary) {
+		client = client.with_key(provider, std::env::var(provider.env()).unwrap_or_default());
+	}
+	Ok(client)
 }
 
 #[cfg(test)]
@@ -3020,6 +3023,10 @@ mod empty_response_tests;
 #[cfg(test)]
 #[path = "request_capture_tests.rs"]
 mod request_capture_tests;
+
+#[cfg(all(test, feature = "voice-whisper"))]
+#[path = "companion_comparison.rs"]
+mod companion_comparison;
 
 #[cfg(test)]
 mod chi6_resolver_tests {
@@ -3128,6 +3135,20 @@ mod chi6_resolver_tests {
 
 	#[tokio::test]
 	async fn initiative_cancelled_for_new_human_speech_preserves_attempt_budget() {
+		// This test spans two real timer ticks and depends on strictly increasing
+		// datum IDs. Other tests reset the process-wide ID counter when loading
+		// fixtures. Keep both turns in the same scheduler in an isolated process.
+		const ISOLATED: &str = "UNVAC_TEST_ISOLATED_INITIATIVE";
+		if std::env::var_os(ISOLATED).is_none() {
+			let current = std::thread::current();
+			let name = current.name().expect("libtest test name");
+			let output = std::process::Command::new(std::env::current_exe().unwrap())
+				.args(["--exact", name, "--nocapture"])
+				.env(ISOLATED, "1")
+				.output().unwrap();
+			assert!(output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+			return;
+		}
 		let mut conf: crate::Conf = toml::from_str("").unwrap();
 		conf.runtime_dir = Some(std::env::temp_dir().join(format!("vac_initiative_cancel_{}", rand::random::<u64>())));
 		let audio = Arc::new(Mutex::new(crate::AudioSink::disconnected_for_test()));
@@ -3143,7 +3164,18 @@ mod chi6_resolver_tests {
 		});
 		let mut service = AiService::new(persona, state.clone(), None, None, None,
 			Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
-		service.client = ResponsesClient::new(ResponsesClientConfig { api_key: "local-test".into(), base_url: "http://127.0.0.1:9".into(), ..Default::default() }).unwrap();
+		// Observe the actual dispatch without relying on the OS refusing port 9
+		// quickly enough under load. A local 400 completes the failure path.
+		let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+		listener.set_nonblocking(true).unwrap();
+		let base_url = format!("http://{}", listener.local_addr().unwrap());
+		let provider = tokio::task::spawn_blocking(move || {
+			use std::io::Write;
+			let (mut client, body) = super::request_capture_tests::receive(&listener);
+			assert_eq!(body["model"], "gpt-5-mini");
+			client.write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}").unwrap();
+		});
+		service.client = ResponsesClient::new(ResponsesClientConfig { api_key: "local-capture-only".into(), base_url, ..Default::default() }).unwrap();
 		state.read().await.speech_floor.set_held("fixture", true);
 		let mut events = state.read().await.control_event_tx.subscribe();
 		let task = tokio::spawn(service.clone().run_initiative(1));
@@ -3183,6 +3215,7 @@ mod chi6_resolver_tests {
 		task.abort();
 		let _ = task.await;
 		assert!(resumed.is_ok(), "cancelled initiative prevented the next candidate from dispatching");
+		tokio::time::timeout(Duration::from_secs(1), provider).await.unwrap().unwrap();
 		assert_eq!(requests, 1);
 		assert_eq!(failures, 1);
 		assert_eq!(service.initiative_runtime.lock().await.attempt_times_ms.len(), 1);
@@ -3246,6 +3279,8 @@ mod chi6_resolver_tests {
 			observation_buffer: None,
 			api_key: None,
 			api_key_file: None,
+			api_key_env: None,
+			api_key_source: None,
 			model: Some("gpt-5-mini".to_string()),
 			openai_model_policy: None,
 			custom_instructions: None,

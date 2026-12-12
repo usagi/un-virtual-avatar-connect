@@ -333,6 +333,10 @@ impl ObservationBufferConf {
 	}
 }
 
+#[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all="snake_case")]
+pub enum KeySource { Environment, File, Inline }
+
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct AiPersonaConf {
 	/// 任意の識別子。ログ・CLI の `--persona-id` 指定に使う。未指定でもサービスは起動するが、Fine-tune 等の CLI 指定が効かない。
@@ -367,6 +371,10 @@ pub struct AiPersonaConf {
 
 	// --- OpenAI API ---
 	pub api_key: Option<String>,
+	#[serde(skip_serializing_if="Option::is_none")]
+	pub api_key_env: Option<String>,
+	#[serde(skip_serializing_if="Option::is_none")]
+	pub api_key_source: Option<KeySource>,
 	/// API keyを格納したUTF-8 text file。相対pathはprocessの作業directory基準。
 	/// desktop managed profileでは `credentials/openai-api-key.txt` を使用する。
 	pub api_key_file: Option<PathBuf>,

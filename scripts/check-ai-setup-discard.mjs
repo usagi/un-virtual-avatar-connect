@@ -18,8 +18,8 @@ h=make();h.requestDiscard('reload');await h.confirmDiscard();assert.equal(h.stat
 h=make();h.requestDiscard('cancel');await h.confirmDiscard();assert.equal(h.state().applied,1);assert.equal(h.state().apiKey,'');assert.equal(h.state().editing,false);
 console.log('AI setup discard: navigation retains input; cancellation, stale input, pending save, explicit reload and cancel verified.');
 // Empty initial profiles must reset absent saved fields, not adopt the edited draft.
-const applyCode=ts.transpileModule(ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='applyStatus').getText(ast),{compilerOptions:{target:ts.ScriptTarget.ESNext}}).outputText;
-const apply=new Function(`const defaultInstructions='default role';let displayName='edited',model='edited',instructions='edited',observeUser=false,observeTwitchChat=false,observeChannelPoints=false,observeRuntime=false,extraTriggers='',avatarActions=false,avatarLinkId='edited',avatarBaseKey='edited',avatarPublish=false;${applyCode};return next=>{applyStatus(next);return {displayName,instructions,avatarLinkId,avatarBaseKey};};`)();
+const applyCode=ts.transpileModule(ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&['applyStatus','defaultEnv','providerOf'].includes(n.name?.text)).map(n=>n.getText(ast)).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ESNext}}).outputText;
+const apply=new Function(`const defaultInstructions='default role';let provider,keyEnv,keySource,confirmed,displayName='edited',model='edited',instructions='edited',observeUser=false,observeTwitchChat=false,observeChannelPoints=false,observeRuntime=false,extraTriggers='',avatarActions=false,avatarLinkId='edited',avatarBaseKey='edited',avatarPublish=false;${applyCode};return next=>{applyStatus(next);return {displayName,instructions,avatarLinkId,avatarBaseKey};};`)();
 assert.deepEqual(apply({observe_triggers:[],avatar_actions:false,avatar_publish:false}),{displayName:'AIパートナー',instructions:'default role',avatarLinkId:'ai_avatar',avatarBaseKey:'un-motion/frame/ai-avatar'});
 assert.deepEqual(apply({display_name:'saved',custom_instructions:'saved role',avatar_link_id:'saved link',avatar_base_key:'saved key',observe_triggers:[]}),{displayName:'saved',instructions:'saved role',avatarLinkId:'saved link',avatarBaseKey:'saved key'});
 console.log('AI setup reload: absent saved values restore defaults; explicit saved values retained.');
@@ -40,7 +40,7 @@ console.log('AI setup identity: running profile shown even when next default dif
 
 // A failed read must never enable an unversioned save of the default form.
 // Exercise the real load/save functions, including failure after a prior read.
-const saveCode=ts.transpileModule(ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='saveAndRestart').getText(ast),{compilerOptions:{target:ts.ScriptTarget.ESNext}}).outputText;
+const saveCode=ts.transpileModule(ast.statements.filter(n=>ts.isFunctionDeclaration(n)&&['providerOf','saveAndRestart'].includes(n.name?.text)).map(n=>n.getText(ast)).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ESNext}}).outputText;
 const recoveryFixture=new Function(`let busy=false,loading=false,error=null,loadError=null,available=false,currentProfile=null,status=null,apiKey='retained',baseline='',editing=false,discardReview=null;
 let failure='settings',applied=0,saveReached=0;
 const api={desktopProfiles:async()=>{if(failure==='inventory')throw Error('inventory unavailable');return {managed_mode:true,profiles:[]};},desktopAiSetup:async()=>{if(failure==='settings')throw Error('settings unavailable');return {configured:true,enabled:true,credential_source:'profile_file',revision:'saved-revision'};}};
@@ -62,7 +62,7 @@ console.log('AI setup read recovery: inventory/settings failures block save; ret
 const draftCode=ts.transpileModule(ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='draft').getText(ast),{compilerOptions:{target:ts.ScriptTarget.ESNext}}).outputText;
 const pendingSaveFixture=new Function(`
 let busy=false,loading=false,loadError=null,status={revision:'v1',persona_id:'companion'},discardReview=null,error=null;
-let displayName='submitted',model='test-model',apiKey='first-test-key',instructions='role',observeUser=true,observeTwitchChat=false,observeChannelPoints=false,observeRuntime=false,extraTriggers='',avatarActions=false,avatarLinkId='link',avatarBaseKey='base',avatarPublish=false;
+let provider='openai',keySource='file',keyEnv='',confirmed=false,displayName='submitted',model='test-model',apiKey='first-test-key',instructions='role',observeUser=true,observeTwitchChat=false,observeChannelPoints=false,observeRuntime=false,extraTriggers='',avatarActions=false,avatarLinkId='link',avatarBaseKey='base',avatarPublish=false;
 let baseline='',savedPending=false,restartOpen=false,currentProfile=null,onsaved=null;
 const confSyncStore={markSavedRequiringRestart(){}},toastStore={success(){}};
 let resolve,reject,payload;

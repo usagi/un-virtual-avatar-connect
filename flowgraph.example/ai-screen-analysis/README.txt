@@ -3,7 +3,7 @@
 main.flowgraph.toml は「Web入力 → 指定OBSソースの撮影 → AI Analyze → ログ」の例。
 AI persona、音声、Twitchへの投稿、アバター操作は行わない。
 scene/sourceのSET_...を実際の名称へ変更し、必要ならOBSのurl/passwordを接続する。
-OpenAI認証はVAC_OPENAI_API_KEY、またはanalysisノードのapi_key_file（絶対パス）を使用する。
+モデルに対応した環境変数（OpenAI は VAC_OPENAI_API_KEY、Gemini は VAC_GEMINI_API_KEY、Grok は VAC_XAI_API_KEY、Claude は VAC_ANTHROPIC_API_KEY）、または analysis ノードの api_key_file（絶対パス）を使用する。
 キー本文をグラフに保存しない。配布時は認証ファイルも含めない。
 起動だけではAPIを呼ばず、Web入力から質問を送った時に1回呼ぶ。
 
@@ -14,9 +14,11 @@ model / reasoning_effort / instructions / 出力上限 / timeoutを固定propert
 6L: gpt-6-luna / none または low
 6.1T: gpt-6.1-terra / none または low（例の初期値）
 6.2S: gpt-6.2-sol / low
-6.2A: gpt-6.2-astra / low
-6.1S: gpt-6.1-sol / low
-6A: gpt-6-astra / low
+6.3A: gpt-6.3-astra / low または medium（none は非対応）
+Claude では claude-haiku-5-5 / claude-sonnet-5-5 / claude-opus-5-5 / claude-fable-5-2 のいずれかと low を指定する。
+Grok では grok-4.7 または grok-4.3 を指定し、reasoning_effort は low で始める。
+既存設定の 6.2A / 6.1S / 6A も利用可能。
+
 これは用途の固定割当ではない。Sol/Astraにnoneを指定するとエラーになる。
 
 入力と出力

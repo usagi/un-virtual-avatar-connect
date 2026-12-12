@@ -57,6 +57,7 @@ pub struct FlowgraphVoiceIngress {
 	pub vad_pre_roll_ms: u64,
 	#[allow(dead_code)]
 	pub vad_min_speech_ms: u64,
+	pub diagnostic_phrases: Vec<String>,
 }
 
 impl FlowgraphVoiceIngress {
@@ -167,6 +168,7 @@ impl FlowgraphVoiceIngress {
 					value.clamp(0, 2_000) as u64
 				}
 			},
+			diagnostic_phrases: get_str("diagnostic_phrases").lines().map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect(),
 			vad_min_speech_ms: {
 				let value = get_int("vad_min_speech_ms");
 				if value == 0 {

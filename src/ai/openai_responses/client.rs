@@ -15,7 +15,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures::{Stream, StreamExt};
+use futures::{StreamExt, stream::BoxStream};
+use crate::ai::{gemini_api, Provider};
+pub(crate) type Events = BoxStream<'static, Result<StreamEvent, ResponsesClientError>>;
 use serde::Serialize;
 
 use super::sse::{stream_events, SseError};
@@ -61,13 +63,83 @@ impl Default for ResponsesClientConfig {
 /// `/v1/responses` を叩く自前 client。`crate::*` には依存しない。
 ///
 /// 複数クエリで `http` を共有できるよう `Arc` 保持している。
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ResponsesClient {
+	google: Arc<str>,
+	xai: Arc<str>,
+	anthropic: Arc<str>,
 	http: Arc<reqwest::Client>,
 	cfg: Arc<ResponsesClientConfig>,
 }
 
+impl std::fmt::Debug for ResponsesClient {
+	fn fmt(&self,f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("ResponsesClient(..)") }
+}
 impl ResponsesClient {
+	pub(crate) fn with_key(mut self, provider: Provider, key: String) -> Self {
+		match provider {
+			Provider::OpenAi => Arc::make_mut(&mut self.cfg).api_key = key,
+			Provider::Gemini => self.google = key.into(),
+			Provider::Xai => self.xai = key.into(),
+			Provider::Anthropic => self.anthropic = key.into(),
+		}
+		self
+	}
+
+	fn prepare(&self, request: &mut CreateResponseRequest) -> Result<(String, reqwest::RequestBuilder), ResponsesClientError> {
+		let (url, req) = if crate::ai::grok(&request.model) {
+			if self.xai.trim().is_empty() {
+				return Err(ResponsesClientError::Build("xAI APIキーが未設定です。VAC_XAI_API_KEY を確認してください".into()));
+			}
+			// xAI rejects allowed_tools. Send only authorized local functions.
+			use super::types::request::{Tool, ToolChoice, ToolChoiceMode};
+			if let Some(ToolChoice::Allowed(allowed)) = &request.tool_choice {
+				let tools = request.tools.get_or_insert_with(Vec::new);
+				tools.retain(|tool| matches!(tool, Tool::Function { name, .. }
+					if allowed.tools.iter().any(|a| a.kind == "function" && a.name.as_ref() == Some(name))));
+				if tools.is_empty() || allowed.tools.iter().any(|a| a.kind != "function") {
+					return Err(ResponsesClientError::Encode("Grokでは許可された関数ツールのみ使用できます".into()));
+				}
+				request.tool_choice = Some(ToolChoice::Mode(allowed.mode));
+			}
+			if matches!(request.tool_choice, Some(ToolChoice::Mode(ToolChoiceMode::None))) {
+				request.tools = None;
+				request.tool_choice = None;
+				request.parallel_tool_calls = None;
+			}
+			if request.tools.iter().flatten().any(|t| !matches!(t, Tool::Function { .. })) {
+				return Err(ResponsesClientError::Encode("Grokは関数ツールにのみ対応しています".into()));
+			}
+			for tool in request.tools.iter_mut().flatten() {
+				if let Tool::Function { name, description, .. } = tool {
+					if name == "vac_emit_effect" {
+						description.get_or_insert_with(String::new).push_str(
+							" Every call produces a real effect. If no effect is requested, omit this call entirely. Never send none or a placeholder."
+						);
+					}
+				}
+			}
+			request.store = Some(false);
+			request.prompt_cache_key = None;
+			request.prompt_cache_options = None;
+			request.include = None;
+			let url = "https://api.x.ai/v1/responses";
+			(url.to_owned(), self.http.post(url).bearer_auth(self.xai.as_ref()))
+		} else {
+			self.check_openai()?;
+			let url = format!("{}/responses", self.cfg.base_url.trim_end_matches('/'));
+			let mut req = self.http.post(&url).bearer_auth(&self.cfg.api_key);
+			if let Some(org) = &self.cfg.organization {
+				req = req.header("OpenAI-Organization", org);
+			}
+			if let Some(project) = &self.cfg.project {
+				req = req.header("OpenAI-Project", project);
+			}
+			(url, req)
+		};
+		Ok((url, req.header(reqwest::header::CONTENT_TYPE, "application/json")))
+	}
+
 	/// 内部 `reqwest::Client` を自前で構築する。
 	pub fn new(cfg: ResponsesClientConfig) -> Result<Self, ResponsesClientError> {
 		// χ-8 diag: connect と total を別々に設定しておく。total だけだと
@@ -75,11 +147,15 @@ impl ResponsesClient {
 		// connect_timeout を明示する。
 		let connect_timeout = Duration::from_secs(10).min(cfg.timeout);
 		let http = reqwest::Client::builder()
+			.redirect(reqwest::redirect::Policy::none())
 			.timeout(cfg.timeout)
 			.connect_timeout(connect_timeout)
 			.build()
 			.map_err(|e| ResponsesClientError::Build(e.to_string()))?;
 		Ok(Self {
+			google: "".into(),
+			xai: "".into(),
+			anthropic: "".into(),
 			http: Arc::new(http),
 			cfg: Arc::new(cfg),
 		})
@@ -87,7 +163,7 @@ impl ResponsesClient {
 
 	/// 既存の `reqwest::Client` を使い回す。VAC 内で http client を共有したい場合に使う。
 	pub fn with_http(http: Arc<reqwest::Client>, cfg: ResponsesClientConfig) -> Self {
-		Self { http, cfg: Arc::new(cfg) }
+		Self { anthropic: "".into(), xai: "".into(), google:"".into(), http, cfg: Arc::new(cfg) }
 	}
 
 	pub fn config(&self) -> &ResponsesClientConfig {
@@ -102,8 +178,15 @@ impl ResponsesClient {
 	///
 	/// 呼び出し時に `request.stream` は強制的に `Some(false)` に上書きされる。
 	pub async fn create(&self, mut request: CreateResponseRequest) -> Result<Response, ResponsesClientError> {
+		if matches!(Provider::for_model(&request.model), Provider::Gemini | Provider::Anthropic) {
+			let mut events = self.create_stream(request).await?;
+			while let Some(event) = events.next().await {
+				if let StreamEvent::Completed{response} = event? { return Ok(response); }
+			}
+			return Err(ResponsesClientError::Transport("incomplete stream".into()));
+		}
 		request.stream = Some(false);
-		let url = format!("{}/responses", self.cfg.base_url.trim_end_matches('/'));
+		let (url, req) = self.prepare(&mut request)?;
 		let body = serde_json::to_vec(&request).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
 		log::debug!(
 			"《ResponsesClient》 POST {} (body={}B, stream=false, timeout={:?})",
@@ -112,18 +195,7 @@ impl ResponsesClient {
 			self.cfg.timeout
 		);
 
-		let mut req = self
-			.http
-			.post(&url)
-			.bearer_auth(&self.cfg.api_key)
-			.header(reqwest::header::CONTENT_TYPE, "application/json")
-			.body(body);
-		if let Some(org) = &self.cfg.organization {
-			req = req.header("OpenAI-Organization", org);
-		}
-		if let Some(project) = &self.cfg.project {
-			req = req.header("OpenAI-Project", project);
-		}
+		let req = req.body(body);
 		let send_start = std::time::Instant::now();
 		let res = req.send().await.map_err(|e| {
 			log::error!(
@@ -172,9 +244,15 @@ impl ResponsesClient {
 	pub async fn create_stream(
 		&self,
 		mut request: CreateResponseRequest,
-	) -> Result<impl Stream<Item = Result<StreamEvent, ResponsesClientError>> + Send + 'static + use<>, ResponsesClientError> {
+	) -> Result<Events, ResponsesClientError> {
+		if Provider::for_model(&request.model) == Provider::Anthropic {
+			return crate::ai::anthropic_api::send(&self.http, &self.anthropic, request).await;
+		}
+		if crate::ai::gemini(&request.model) {
+			return gemini_api::send(&self.http,&self.google,request).await;
+		}
 		request.stream = Some(true);
-		let url = format!("{}/responses", self.cfg.base_url.trim_end_matches('/'));
+		let (url, req) = self.prepare(&mut request)?;
 		let body = serde_json::to_vec(&request).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
 		log::debug!(
 			"《ResponsesClient》 POST {} (body={}B, stream=true, timeout={:?})",
@@ -183,20 +261,7 @@ impl ResponsesClient {
 			self.cfg.timeout
 		);
 
-		let mut req = self
-			.http
-			.post(&url)
-			.bearer_auth(&self.cfg.api_key)
-			.header(reqwest::header::CONTENT_TYPE, "application/json")
-			.header(reqwest::header::ACCEPT, "text/event-stream")
-			.body(body);
-		if let Some(org) = &self.cfg.organization {
-			req = req.header("OpenAI-Organization", org);
-		}
-		if let Some(project) = &self.cfg.project {
-			req = req.header("OpenAI-Project", project);
-		}
-
+		let req = req.header(reqwest::header::ACCEPT, "text/event-stream").body(body);
 		let send_start = std::time::Instant::now();
 		let res = req.send().await.map_err(|e| {
 			log::error!(
@@ -229,8 +294,41 @@ impl ResponsesClient {
 		}
 
 		let bytes = res.bytes_stream();
-		Ok(stream_events(bytes).map(|item: Result<StreamEvent, SseError>| item.map_err(ResponsesClientError::from)))
+		Ok(stream_events(bytes).map(|item: Result<StreamEvent, SseError>| item.map_err(ResponsesClientError::from)).boxed())
 	}
+
+	fn check_openai(&self) -> Result<(), ResponsesClientError> {
+		if self.cfg.api_key.trim().is_empty() && self.cfg.base_url == DEFAULT_BASE_URL {
+			return Err(ResponsesClientError::Build("OpenAI API key missing".into()));
+		}
+		Ok(())
+	}
+}
+
+#[test]
+fn xai_credentials_are_isolated() {
+	let client = ResponsesClient::new(ResponsesClientConfig {
+		api_key: "test-openai".into(), organization: Some("test-org".into()), ..Default::default()
+	}).unwrap();
+	let mut req = CreateResponseRequest {model:"grok-4.7".into(), ..Default::default()};
+	assert!(client.prepare(&mut req).is_err());
+	let client = client.with_key(Provider::Xai,"test-xai".into());
+	use super::types::request::{Tool, ToolChoice, ToolChoiceMode};
+	let tools: Vec<_> = ["allowed","blocked"].iter().map(|s| Tool::function(*s, serde_json::json!({}), None, None)).collect();
+	req.tool_choice = Some(crate::ai::tools::apply_allowed_tools(&tools, &["allowed".into()]).unwrap().0);
+	req.tools = Some(tools);
+	let x = client.prepare(&mut req).unwrap().1.build().unwrap();
+	assert_eq!(req.tools.as_ref().unwrap().len(), 1);
+	assert_eq!(req.tools.as_ref().unwrap()[0].name(), "allowed");
+	assert_eq!(req.tool_choice, Some(ToolChoice::Mode(ToolChoiceMode::Auto)));
+	assert_eq!(x.url().host_str(),Some("api.x.ai"));
+	assert_eq!(x.headers()["authorization"],"Bearer test-xai");
+	assert!(!x.headers().contains_key("OpenAI-Organization"));
+	req.model="gpt-6-luna".into();
+	let o = client.prepare(&mut req).unwrap().1.build().unwrap();
+	assert_eq!(o.headers()["authorization"],"Bearer test-openai");
+	assert!(crate::ai::key_name("grok-4.3",Some("vac_openai_api_key")).is_err());
+	assert!(crate::ai::key_name("gemini-4-neon",Some("VAC_XAI_API_KEY")).is_err());
 }
 
 impl From<SseError> for ResponsesClientError {
@@ -262,7 +360,7 @@ pub enum ResponsesClientError {
 	#[error("transport error: {0}")]
 	Transport(String),
 
-	#[error("OpenAI API error ({status}): {body}")]
+	#[error("AI API error ({status}): {body}")]
 	Api { status: u16, body: String },
 
 	#[error("failed to decode response: {error} (body: {body})")]

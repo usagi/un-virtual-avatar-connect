@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { closeBlockReason } from '../src/lib/closeBlockReason.ts';
+const base={files:[],mutating:false,linkedApps:false,currentPage:'ライブ'};
+const text=closeBlockReason({...base,files:[{fq:'stream/event-notices',root:'a'},{fq:'stream/channel-points',root:'a'},{fq:'stream/event-notices',root:'a'}]});
+assert.match(text,/2件/);assert.match(text,/stream\/event-notices/);assert.match(text,/stream\/channel-points/);
+assert.match(closeBlockReason({...base,files:[{fq:'same',root:'a'},{fq:'same',root:'b'}]}),/保存先: b/);
+assert.match(closeBlockReason({...base,linkedApps:true}),/連携アプリ設定/);
+assert.match(closeBlockReason({...base,mutating:true}),/処理の完了/);
+assert.match(closeBlockReason(base),/「ライブ」/);
+console.log('PASS: exit blocker files, deduplication, distinct roots, linked settings, pending operation and fallback page');

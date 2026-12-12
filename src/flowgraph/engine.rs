@@ -513,8 +513,10 @@ impl FlowgraphProgram {
 		queue.push_back((event.node_id, fired, event.data_overrides, EventContext { receipt: event.receipt, ..Default::default() }));
 
 		while let Some((node_id, fired, overrides, mut event)) = queue.pop_front() {
-			self.fire_node(&node_id, fired, overrides, generation, ctx, run, &mut queue, &mut event)
-				.await?;
+			if let Err(error) = self.fire_node(&node_id, fired, overrides, generation, ctx, run, &mut queue, &mut event).await {
+				if let Some(receipt) = &event.receipt { receipt.step(&node_id, "failed", vec![]); }
+				return Err(error);
+			}
 		}
 		Ok(())
 	}
@@ -547,6 +549,7 @@ impl FlowgraphProgram {
 					);
 				}
 				log::debug!("《Flowgraph》 exec 抑止 (RM-3 inactive): node={node_id}");
+				if let Some(receipt) = &event.receipt { receipt.step(node_id, "suppressed", vec![]); }
 				return Ok(());
 			}
 		}
@@ -618,6 +621,7 @@ impl FlowgraphProgram {
 		};
 		ctx.node_id = prev_node_id;
 		if let Some(receipt)=&event.receipt {
+			receipt.step(node_id, "completed", result.fired_exec.iter().cloned().collect());
 			for port in &result.fired_exec { receipt.observe(node_id,port); }
 		}
 		// Only an explicit Log node publishes its value. Ordinary data output
@@ -1263,10 +1267,53 @@ mod tests {
 		assert_eq!(first.outputs.into_iter().collect::<Vec<_>>(),vec![("branch".into(),"then".into())]);
 		assert_eq!(second.outputs.into_iter().collect::<Vec<_>>(),vec![("branch".into(),"else".into())]);
 		assert_ne!(first.generation,second.generation);
+		assert_eq!(first.steps[0].outputs,vec!["then"]);
+		assert_eq!(second.steps[0].outputs,vec!["else"]);
+		assert_eq!(first.steps[0].status,"completed");
 		let missing=Arc::new(TriggerReceipt::new(watch).unwrap());
 		let mut event=TriggerEvent::new("missing");event.receipt=Some(missing.clone());
 		assert!(program.handle_trigger(event,&mut ctx,&mut run).await.is_err());
 		assert_eq!(missing.snapshot().unwrap().phase,ReceiptPhase::Failed);
+	}
+
+	#[tokio::test]
+	async fn twitch_trial_receipt_follows_real_notice_chain_and_suppression() {
+		use crate::flowgraph::{nodes::{ingress::TwitchEventsubIngressNode, twitch_notice::TwitchNoticeNode}, trigger_receipt::{TriggerReceipt, ReceiptPhase}};
+		let mut builder=FlowgraphBuilder::new();
+		builder.add_node("events",NodeImpl::pure(Arc::new(TwitchEventsubIngressNode)),InputMap::new());
+		builder.add_node("notice",NodeImpl::stateful(Arc::new(TwitchNoticeNode)),InputMap::new());
+		builder.add_node("output",NodeImpl::effectful(Arc::new(LogNode)),InputMap::new());
+		builder.connect_exec(PortRef::new("events","exec_out"),PortRef::new("notice","exec_in"));
+		for port in ["event_type","payload","meta"] { builder.connect(PortRef::new("events",port),PortRef::new("notice",port)); }
+		builder.connect_exec(PortRef::new("notice","on_notice"),PortRef::new("output","exec_in"));
+		builder.connect(PortRef::new("notice","content"),PortRef::new("output","value"));
+		let mut program=builder.build().unwrap();
+		let gate=crate::flowgraph::activation::TriggerGate::all_exec_active();
+		let mut ctx=ExecCtx { trigger_gate:Some(gate.clone()), ..Default::default() };
+		let mut run=ProgramRun::default();
+		for (kind,payload) in [
+			("channel.raid",serde_json::json!({"from_broadcaster_user_name":"Guest","from_broadcaster_user_login":"guest","to_broadcaster_user_id":"123","viewers":12})),
+			("channel.follow",serde_json::json!({"user_name":"Guest","user_login":"guest","broadcaster_user_id":"123"})),
+			("channel.channel_points_custom_reward_redemption.add",serde_json::json!({"id":"trial-reward","user_name":"Guest","broadcaster_user_id":"123","reward":{"title":"ズーム"}})),
+		] {
+			let receipt=Arc::new(TriggerReceipt::new(vec![("events".into(),"exec_out".into())]).unwrap());
+			let mut event=TriggerEvent::new("events").with_exec("__trigger__")
+				.with_override("__event_type__",SocketValue::String(kind.into()))
+				.with_override("__payload__",SocketValue::Json(payload))
+				.with_override("__meta__",SocketValue::Json(serde_json::json!({"message_id":kind,"simulated":true})));
+			event.receipt=Some(receipt.clone());
+			program.handle_trigger(event,&mut ctx,&mut run).await.unwrap();
+			let result=receipt.snapshot().unwrap();
+			assert_eq!(result.phase,ReceiptPhase::Finished);
+			assert_eq!(result.steps.iter().map(|s|s.node.as_str()).collect::<Vec<_>>(),vec!["events","notice","output"]);
+			assert!(result.steps[1].outputs.contains(&"on_notice".into()));
+		}
+		gate.set_global_exec_suppress(true);
+		let receipt=Arc::new(TriggerReceipt::new(vec![("events".into(),"exec_out".into())]).unwrap());
+		let mut event=TriggerEvent::new("events").with_exec("__trigger__");event.receipt=Some(receipt.clone());
+		program.handle_trigger(event,&mut ctx,&mut run).await.unwrap();
+		assert_eq!(receipt.snapshot().unwrap().steps[0].status,"suppressed");
+		assert!(receipt.snapshot().unwrap().outputs.is_empty());
 	}
 
 	/// Acceptance gate for event-value preservation before adding event merging.

@@ -247,8 +247,8 @@ pub async fn post_trigger_node(
 
 	let mut event = TriggerEvent::new(node_id.clone()).with_exec(exec_port.clone());
 	event.data_overrides = overrides;
-	if body.wait_ms > 2000 {
-		return err_json(actix_web::http::StatusCode::BAD_REQUEST,"invalid_receipt_wait","結果の待機は最大2000msです");
+	if body.wait_ms > crate::flowgraph::trigger_receipt::MAX_RECEIPT_WAIT_MS {
+		return err_json(actix_web::http::StatusCode::BAD_REQUEST,"invalid_receipt_wait","結果の待機は最大30000msです");
 	}
 	let receipt = if body.observe.is_empty() { None } else {
 		let receipt=match crate::flowgraph::trigger_receipt::TriggerReceipt::new(body.observe.clone()) {
@@ -418,6 +418,59 @@ mod tests {
         assert!(matches!(values.get("flags"), Some(SocketValue::List(items)) if items.len() == 1));
         assert!(coerce_input_overrides(&spec, &serde_json::from_value(json!({"flags":{"dictionary.write":true}})).unwrap()).is_err());
         assert!(coerce_input_overrides(&spec, &serde_json::from_value(json!({"exec_in":true})).unwrap()).is_err());
+    }
+
+    #[actix_web::test]
+    async fn twitch_trial_http_checks_target_and_returns_its_receipt() {
+        use actix_web::{test as http, App};
+        use std::sync::Arc;
+        use crate::web_interface::control::auth::{ControlApiRuntime, TokenSource, control_api_auth};
+        let root = std::env::temp_dir().join(format!("vac-twitch-trial-{}", rand::random::<u64>()));
+        let graphs=root.join("graphs"); std::fs::create_dir_all(&graphs).unwrap();
+        std::fs::write(graphs.join("main.flowgraph.toml"), r#"
+[[nodes]]
+id="events"
+feature="flowgraph.ingress.twitch_eventsub"
+[[nodes]]
+id="log"
+feature="flowgraph.util.log"
+[[edges]]
+from="events:exec_out"
+to="log:exec_in"
+[[edges]]
+from="events:event_type"
+to="log:value"
+"#).unwrap();
+        let mut conf:crate::Conf=toml::from_str("").unwrap();conf.runtime_dir=Some(root.join("runtime"));
+        let state=crate::State::new(&conf,Arc::new(tokio::sync::Mutex::new(crate::AudioSink::disconnected_for_test())),crate::shutdown::ShutdownBroker::new()).await.unwrap();
+        let runtime=crate::flowgraph::runtime::FlowgraphRuntime::load_and_spawn(&graphs,Arc::downgrade(&state),None,None,None,None);
+        assert!(runtime.ok,"{:?}",runtime.diagnostics);
+        let expected_root=super::super::graph_root_identity(&runtime.root_dir);
+        let digest=runtime.source_digests["main"].clone();
+        let worker=runtime.handle.clone().unwrap();
+        *state.read().await.flowgraph.write().await=Some(runtime);
+        let policy=ControlApiRuntime {token:"trial-only".into(),token_source:TokenSource::Config,
+            require_token_for_loopback:true,require_token_for_non_loopback:true,written_token_file:None,tables:vec![]};
+        let app=http::init_service(App::new().app_data(Data::new(state.clone())).app_data(Data::new(policy))
+            .service(web::scope("/api/v1/control").wrap(actix_web::middleware::from_fn(control_api_auth)).service(post_trigger_node))).await;
+        let uri="/api/v1/control/flowgraph/default/trigger/main::events";
+        let body=json!({"inputs":{"__event_type__":"channel.raid","__payload__":{"viewers":12}},"expected_root":expected_root,"expected_source_digest":digest,"observe":[["main::events","exec_out"]],"wait_ms":2000});
+        let response=http::call_service(&app,http::TestRequest::post().uri(uri).peer_addr("127.0.0.1:12345".parse().unwrap()).set_json(&body).to_request()).await;
+        assert_eq!(response.status().as_u16(),401);
+        for (field,value,status) in [("expected_root",json!("wrong"),409),("expected_source_digest",json!("wrong"),409),("inputs",json!({"__event_type__":{}}),422)] {
+            let mut bad=body.clone();bad[field]=value;
+            let response=http::call_service(&app,http::TestRequest::post().uri(uri).peer_addr("127.0.0.1:12345".parse().unwrap()).insert_header(("Authorization","Bearer trial-only")).set_json(bad).to_request()).await;
+            assert_eq!(response.status().as_u16(),status);
+        }
+        let response=http::call_service(&app,http::TestRequest::post().uri(uri).peer_addr("127.0.0.1:12345".parse().unwrap()).insert_header(("Authorization","Bearer trial-only")).set_json(body).to_request()).await;
+        assert_eq!(response.status().as_u16(),202);
+        let response:serde_json::Value=http::read_body_json(response).await;
+        assert_eq!(response["receipt"]["phase"],"finished");
+        assert_eq!(response["receipt"]["steps"][0]["node"],"main::events");
+        assert_eq!(response["receipt"]["steps"][1]["node"],"main::log");
+        worker.shutdown().await;
+        drop(app);drop(state);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[actix_web::test]

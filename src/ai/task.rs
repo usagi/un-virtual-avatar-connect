@@ -105,14 +105,14 @@ pub(crate) async fn execute(
 	let req = request(settings, content, image)?;
 	let mut credential: super::config::AiPersonaConf = toml::from_str("id = 'flowgraph-task'")?;
 	credential.api_key_file = credential_file;
-	let Some(api_key) = super::resolve_openai_api_key(&credential)? else {
-		bail!("OpenAI credential is not configured");
+	credential.model = Some(settings.model.clone());
+	let Some(api_key) = super::resolve_ai_key(&credential)? else {
+		bail!("AI credential is not configured");
 	};
 	let client = ResponsesClient::new(ResponsesClientConfig {
-		api_key,
 		timeout: std::time::Duration::from_millis(settings.timeout_ms),
 		..Default::default()
-	})?;
+	})?.with_key(super::Provider::for_model(&settings.model), api_key);
 	execute_with_client(&client, settings, req).await
 }
 
@@ -121,7 +121,7 @@ pub(crate) async fn execute_with_client(client: &ResponsesClient, settings: &Tas
 	let response = tokio::time::timeout(std::time::Duration::from_millis(settings.timeout_ms), client.create(req))
 		.await
 		.context("AI task timed out")?
-		.context("OpenAI task request failed")?;
+		.context("AI task request failed")?;
 	let analysis = result(&response)?;
 	Ok(
 		json!({"analysis":analysis,"model":response.model,"requested_model":settings.model,"reasoning_effort":settings.reasoning_effort,"response_id":response.id,"usage":response.usage,"latency_ms":started.elapsed().as_millis()}),
@@ -131,6 +131,22 @@ pub(crate) async fn execute_with_client(client: &ResponsesClient, settings: &Tas
 #[cfg(test)]
 mod tests {
 	use super::*;
+	#[tokio::test]
+	#[ignore = "Paid xAI requests"]
+	async fn xai_analysis() {
+		for m in ["grok-4.3","grok-4.7"] {
+			let result=execute(&settings(m,ReasoningEffort::Low),"Read the score. SCORE 150", "",None).await.unwrap();
+			assert!(result["analysis"].to_string().contains("150"));
+		}
+	}
+	#[tokio::test]
+	#[ignore = "Paid Anthropic requests"]
+	async fn claude_analysis() {
+		for m in ["claude-haiku-5-5","claude-sonnet-5-5","claude-opus-5-5","claude-fable-5-2"] {
+			let result = execute(&settings(m,ReasoningEffort::Low),"Read the score. SCORE 150", "",None).await.unwrap();
+			assert!(result["analysis"].to_string().contains("150"));
+		}
+	}
 	fn settings(model: &str, effort: ReasoningEffort) -> TaskSettings {
 		TaskSettings {
 			model: model.into(),
@@ -143,12 +159,15 @@ mod tests {
 	#[test]
 	fn task_contract_models_images_and_no_side_effects() {
 		for (m, e) in [
+			("grok-4.3", ReasoningEffort::Low),
+			("grok-4.7", ReasoningEffort::Low),
 			("gpt-6-luna", ReasoningEffort::None),
 			("gpt-6.1-terra", ReasoningEffort::None),
 			("gpt-6.1-terra", ReasoningEffort::Low),
 			("gpt-6.1-sol", ReasoningEffort::Low),
 			("gpt-6.2-sol", ReasoningEffort::Low),
 			("gpt-6.2-astra", ReasoningEffort::Low),
+			("gpt-6.3-astra", ReasoningEffort::Low),
 			("gpt-6-astra", ReasoningEffort::Low),
 		] {
 			let req = request(&settings(m, e), "DMG?", "data:image/png;base64,eA==").unwrap();
@@ -160,6 +179,7 @@ mod tests {
 			assert!(v.get("previous_response_id").is_none());
 			assert_eq!(v["text"]["format"]["strict"], true);
 		}
+		assert!(request(&settings("gpt-6.3-astra", ReasoningEffort::None), "test", "").is_err());
 		assert!(request(&settings("gpt-6-astra", ReasoningEffort::None), "test", "").is_err());
 		assert!(request(
 			&settings("gpt-6.1-terra", ReasoningEffort::Low),

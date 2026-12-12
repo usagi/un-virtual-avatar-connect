@@ -1,4 +1,4 @@
-UN Virtual Avatar Connect 2.0.0 — はじめに
+UN Virtual Avatar Connect 2.1.0 — はじめに
 
 1. 起動
 配布ZIPをフォルダーへ展開し、virtual-avatar-connect-desktop.exe を起動します。

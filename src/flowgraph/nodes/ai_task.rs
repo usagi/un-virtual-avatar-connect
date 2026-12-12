@@ -190,10 +190,18 @@ impl EffectfulNode for AiAnalyzeNode {
 				"AI Analyze requires an explicit real execution; no provider calls in mock mode",
 			));
 		}
+		let model = get_optional_string(properties, "model", "gpt-6.1-terra")?;
+		let effort = get_optional_string(properties, "reasoning_effort", "none")?;
+		let Ok(reasoning_effort) = serde_json::from_value(json!(effort)) else {
+			return Ok(error("Reasoning effort の指定を確認してください"));
+		};
+		if !crate::ai::reasoning_effort_supported(&model, reasoning_effort) {
+			return Ok(error("このモデルでは指定した Reasoning effort を使えません。low を試してください"));
+		}
 		let work = async {
 			let settings = crate::ai::task::TaskSettings {
-				model: get_optional_string(properties, "model", "gpt-6.1-terra")?,
-				reasoning_effort: serde_json::from_value(json!(get_optional_string(properties, "reasoning_effort", "none")?))?,
+				model,
+				reasoning_effort,
 				instructions: get_optional_string(properties, "instructions", "質問で求められた情報を日本語で簡潔に抽出する。")?,
 				max_output_tokens: u32::try_from(get_optional_int(properties, "max_output_tokens", 1600)?)?,
 				timeout_ms: u64::try_from(get_optional_int(properties, "timeout_ms", 30000)?)?,
@@ -351,6 +359,7 @@ mod tests {
 			("gpt-6.1-sol", "low"),
 			("gpt-6.2-sol", "low"),
 			("gpt-6.2-astra", "low"),
+			("gpt-6.3-astra", "low"),
 			("gpt-6-astra", "low"),
 		] {
 			for image in ["warning.jpg", "story.jpg"] {

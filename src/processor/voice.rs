@@ -321,14 +321,14 @@ impl VoiceSink {
 	}
 
 	/// 確定テキストを `TriggerHandle::send` で投入する。
-	pub(crate) fn on_final(&mut self, rt: &tokio::runtime::Handle, text: String) {
+	pub(crate) fn on_final(&mut self, rt: &tokio::runtime::Handle, text: String) -> Option<u64> {
 		if self.voice_input.is_muted() {
 			self.suppress_current_utterance = true;
 		}
 		if self.suppress_current_utterance {
 			self.suppress_current_utterance = false;
 			self.discard_current_utterance();
-			return;
+			return None;
 		}
 		if text.is_empty() {
 			if let Some(utterance) = self.current_utterance.take() {
@@ -341,7 +341,7 @@ impl VoiceSink {
 			}
 			self.partial_preview.clear();
 			self.release_speech_floor_after_delay(rt);
-			return;
+			return None;
 		}
 		let utterance = self.current_utterance.take().unwrap_or_else(|| {
 			let id = self.next_utterance_id;
@@ -378,7 +378,9 @@ impl VoiceSink {
 			})));
 		if let Err(e) = self.trigger.send(event) {
 			log::warn!("《Flowgraph/Voice》 trigger 送信失敗 node={}: {:?}", self.node_id, e);
+			return None;
 		}
+		Some(utterance.id)
 	}
 
 	fn discard_current_utterance(&mut self) {

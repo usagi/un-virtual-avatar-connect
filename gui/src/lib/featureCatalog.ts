@@ -20,7 +20,7 @@ export const FEATURES: FeatureEntry[] = [
 	{ id: "live-ai", tab: "live", label: "AIの個別停止・再開", keywords: "共演者 ミュート" },
 	{ id: "voice", tab: "live", label: "マイク入力", keywords: "音声認識 ミュート" },
 	{ id: "effects", tab: "live", label: "クイック演出", keywords: "効果" },
-	{ id: "preflight", tab: "live", label: "配信前の動作確認", keywords: "自己診断 テスト" },
+	{ id: "preflight", tab: "live", label: "配信前の動作確認", keywords: "自己診断 テスト Twitch Raid フォロー チャネポ イベント 試す" },
 	{ id: "ingress", tab: "live", label: "入力を送る", keywords: "テキスト イベント" },
 	{ id: "obs", tab: "live", label: "OBS操作", keywords: "配信 シーン 録画" },
 	{ id: "preview", tab: "live", label: "出力プレビュー", keywords: "字幕 画面" },

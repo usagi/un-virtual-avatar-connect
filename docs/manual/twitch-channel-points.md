@@ -56,7 +56,7 @@ persona設定では、同じ依頼種別を昇格条件とtool許可条件へ使
 
 ```toml
 # 対象の [[ai.personas]] 内
-openai_model_policy = { model = "gpt-5.6-terra", reasoning_effort = "medium", max_output_tokens = 1200, trigger_request_classes = ["twitch_channel_points_reward"] }
+openai_model_policy = { model = "gpt-6.3-astra", reasoning_effort = "medium", max_output_tokens = 1200, trigger_request_classes = ["twitch_channel_points_reward"] }
 openai_tool_policy = { require_strict = true, default_allowed = ["vac_ping"], by_request_class = { twitch_channel_points_reward = ["web_search"] } }
 ```
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TwitchTrialPanel from "../live/TwitchTrialPanel.svelte";
 	import FeatureAnchor from "../FeatureAnchor.svelte";
 	/** 配信中の操作を主面に置き、構成・互換機能は段階的に開示する。 */
 	import BigPauseButtons from "../BigPauseButtons.svelte";
@@ -54,7 +55,7 @@
 			</summary>
 			<div class="grid gap-4 pb-5">
 				<ReadinessPanel requiredOnly currentTab="live" />
-				<FeatureAnchor id="preflight"><PreflightSelfTestPanel /></FeatureAnchor>
+				<FeatureAnchor id="preflight"><div class="grid gap-4"><TwitchTrialPanel /><PreflightSelfTestPanel /></div></FeatureAnchor>
 			</div>
 		</details>
 

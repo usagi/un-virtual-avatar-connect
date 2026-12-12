@@ -31,7 +31,7 @@ impl WhisperWorkerClient {
 		self.active.as_ref().map(|worker| worker.backend.as_str()).unwrap_or("unavailable")
 	}
 
-	pub(crate) fn transcribe(&mut self, pcm_16khz: Vec<f32>) -> Result<(String, u64), String> {
+	pub(crate) fn transcribe(&mut self, pcm_16khz: &[f32]) -> Result<(String, u64), String> {
 		let request_id = self.next_request_id;
 		self.next_request_id = self.next_request_id.wrapping_add(1).max(1);
 		let mut last_error = None;
@@ -46,7 +46,7 @@ impl WhisperWorkerClient {
 				.active
 				.as_mut()
 				.expect("worker exists after startup")
-				.transcribe(request_id, &pcm_16khz);
+				.transcribe(request_id, pcm_16khz);
 			match result {
 				Ok(transcript) => return Ok(transcript),
 				Err(error) => {

@@ -81,7 +81,7 @@ observe.include_additional = ["twitch:stream_state", "obs:game_frame", "game.eve
 observe.exclude = ["debug", "trace", "avatar_intent"]
 
 # api_key = "sk-..."  # 通常は OPENAI_API_KEY 環境変数を使う。
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 openai_max_output_tokens = 700
 openai_reasoning_effort = "none"
 openai_stream = true
@@ -147,7 +147,7 @@ openai_few_shot = [
 # 日常会話は上の常用モデルで処理し、判断負荷の高い入力だけ上位モデルへ昇格する。
 # trigger_channels / trigger_request_classes は完全一致、trigger_regex_pattern は本文への正規表現一致。
 [ai.personas.openai_model_policy]
-model = "gpt-5.6-terra"
+model = "gpt-6.3-astra"
 reasoning_effort = "medium"
 max_output_tokens = 1200
 trigger_channels = ["twitch.moderation", "runtime.operator_request"]

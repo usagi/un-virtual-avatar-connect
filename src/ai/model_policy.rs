@@ -64,7 +64,7 @@ pub(crate) fn select_model<'a>(
 	request_class: Option<&str>,
 	routine_max_output_tokens: Option<u32>,
 ) -> Result<ModelSelection<'a>> {
-	let routine_model = persona.model.as_deref().unwrap_or("gpt-5.6-luna");
+	let routine_model = persona.model.as_deref().unwrap_or("gpt-6-luna");
 	if let Some(policy) = persona.openai_model_policy.as_ref() {
 		if escalation_matches(policy, channel, content, request_class)? {
 			return Ok(ModelSelection {
@@ -93,17 +93,30 @@ pub(crate) fn supports_explicit_prompt_cache(model_id: Option<&str>) -> bool {
 	model_id.is_some_and(|m| m.starts_with("gpt-5.6"))
 }
 
-fn is_sol_astra_62(model: &str) -> bool {
+fn requires_fixed_sampling(model: &str) -> bool {
 	is_model_or_snapshot(model, "gpt-6.2-sol") || is_model_or_snapshot(model, "gpt-6.2-astra")
+		|| is_model_or_snapshot(model, "gpt-6.3-astra")
 }
 
-pub(super) fn reasoning_effort_supported(model: &str, effort: ReasoningEffort) -> bool {
-	// OpenAI model docs checked 2026-10-21: Luna permits none; Astra/Sol start at low.
+pub(crate) fn reasoning_effort_supported(model: &str, effort: ReasoningEffort) -> bool {
+	// Luna permits none; Astra/Sol start at low.
 	// Keep request compatibility separate from GPT-5-specific retry/cache behavior.
+	if super::Provider::for_model(model) == super::Provider::Anthropic {
+		return matches!(effort, ReasoningEffort::Low | ReasoningEffort::Medium | ReasoningEffort::High);
+	}
+	if super::grok(model) {
+		return matches!(effort, ReasoningEffort::Low | ReasoningEffort::Medium)
+			|| (model == "grok-4.3" && effort == ReasoningEffort::None)
+			|| (model == "grok-4.7" && matches!(effort, ReasoningEffort::High | ReasoningEffort::Xhigh));
+	}
+	if super::gemini(model) {
+		return matches!(effort, ReasoningEffort::Low | ReasoningEffort::Medium | ReasoningEffort::High)
+			|| (effort == ReasoningEffort::Xhigh && matches!(model,"gemini-4-neon"|"gemini-4-hydrogen"));
+	}
 	if is_model_or_snapshot(model, "gpt-6-luna") || is_model_or_snapshot(model, "gpt-6.1-terra") {
 		return !matches!(effort, ReasoningEffort::Minimal);
 	}
-	if is_sol_astra_62(model) || is_model_or_snapshot(model, "gpt-6-astra") || is_model_or_snapshot(model, "gpt-6.1-sol") {
+	if requires_fixed_sampling(model) || is_model_or_snapshot(model, "gpt-6-astra") || is_model_or_snapshot(model, "gpt-6.1-sol") {
 		return !matches!(effort, ReasoningEffort::None | ReasoningEffort::Minimal);
 	}
 	if model.starts_with("gpt-5.6") {
@@ -130,8 +143,8 @@ fn is_model_or_snapshot(model: &str, name: &str) -> bool {
 }
 
 fn supports_reasoning_options(model: &str) -> bool {
-	is_gpt5_family(Some(model))
-		|| is_sol_astra_62(model)
+	super::Provider::for_model(model) != super::Provider::OpenAi || is_gpt5_family(Some(model))
+		|| requires_fixed_sampling(model)
 		|| ["gpt-6-luna", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"].iter().any(|name| is_model_or_snapshot(model, name))
 }
 
@@ -190,7 +203,11 @@ pub(crate) fn apply_model_responses_options(
 			log::warn!("openai_reasoning_effort の対応を確認していないモデルです（指定モデル: {model}）。無視します。");
 		}
 	}
-	if is_sol_astra_62(model) {
+	if requires_fixed_sampling(model) || super::Provider::for_model(model) != super::Provider::OpenAi {
+		// A cloned routine template can still contain Luna's "none" during escalation.
+		if let Some(r) = request.reasoning.as_mut() {
+			r.effort = reasoning_effort.filter(|e| reasoning_effort_supported(model, *e));
+		}
 		request.temperature = None;
 		request.top_p = None;
 	}
@@ -211,6 +228,14 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn grok_effort_is_model_specific() {
+		assert!(reasoning_effort_supported("grok-4.3", ReasoningEffort::None));
+		assert!(!reasoning_effort_supported("grok-4.7", ReasoningEffort::None));
+		assert!(!reasoning_effort_supported("grok-4.3", ReasoningEffort::High));
+		assert!(reasoning_effort_supported("grok-4.7", ReasoningEffort::Xhigh));
+	}
+
+	#[test]
 	fn gpt6_explicit_reasoning_survives_request_serialization() {
 		for model in ["gpt-6-luna", "gpt-6-luna-2026-10-01"] {
 			let mut req = CreateResponseRequest { model: model.into(), ..Default::default() };
@@ -219,7 +244,7 @@ mod tests {
 			assert_eq!(wire["reasoning"]["effort"], "none");
 			assert_eq!(wire["max_output_tokens"], 512);
 		}
-		for model in ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"] {
+		for model in ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"] {
 			let mut req = CreateResponseRequest { model: model.into(), ..Default::default() };
 			apply_model_responses_options(&mut req, model, None, Some(ReasoningEffort::Low));
 			assert_eq!(serde_json::to_value(&req).unwrap()["reasoning"]["effort"], "low");
@@ -230,8 +255,8 @@ mod tests {
 	}
 
 	#[test]
-	fn sol_astra_62_omit_unsupported_sampling() {
-		for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.2-sol-2026-11-19"] {
+	fn sol_astra_omit_unsupported_sampling() {
+		for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.2-sol-2026-11-19", "gpt-6.3-astra", "gpt-6.3-astra-2026-12-12"] {
 			for effort in [None, Some(ReasoningEffort::Low), Some(ReasoningEffort::Max)] {
 				let mut req = CreateResponseRequest { model: model.into(), temperature: Some(0.7), top_p: Some(0.9), ..Default::default() };
 				apply_model_responses_options(&mut req, model, Some(256), effort);
@@ -240,6 +265,14 @@ mod tests {
 				assert_eq!(wire["reasoning"]["effort"], serde_json::to_value(effort).unwrap());
 			}
 		}
+	}
+
+	#[test]
+	fn astra_escalation_clears_luna_effort() {
+		let mut req = CreateResponseRequest::default();
+		apply_model_responses_options(&mut req, "gpt-6-luna", None, Some(ReasoningEffort::None));
+		apply_model_responses_options(&mut req, "gpt-6.3-astra", None, None);
+		assert!(req.reasoning.and_then(|r| r.effort).is_none());
 	}
 
 	#[test]
@@ -264,10 +297,10 @@ mod tests {
 	}
 
 	#[test]
-	fn missing_persona_model_defaults_to_gpt56_luna() {
+	fn missing_persona_model_defaults_to_gpt6_luna() {
 		let persona: AiPersonaConf = toml::from_str("id = \"default-model\"").unwrap();
 		let selected = select_model(&persona, "user", "hello", None, Some(512)).unwrap();
-		assert_eq!(selected.model, "gpt-5.6-luna");
+		assert_eq!(selected.model, "gpt-6-luna");
 		assert_eq!(selected.max_output_tokens, Some(512));
 		assert!(!selected.escalated);
 	}
@@ -363,6 +396,7 @@ mod tests {
 			("gpt-6.1-sol", "low"),
 			("gpt-6.2-sol", "low"),
 			("gpt-6.2-astra", "low"),
+			("gpt-6.3-astra", "medium"),
 			("gpt-6-astra", "low"),
 		] {
 			let conf = format!(r#"

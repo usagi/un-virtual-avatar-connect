@@ -43,6 +43,7 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 - [tts-voicepeak](./tutorials/tts-voicepeak.md)：VoicePeak CLI
 - [tts-bouyomichan](./tutorials/tts-bouyomichan.md)：棒読みちゃん
 - [twitch-echo](./tutorials/twitch-echo.md)：Twitch チャット取り込み
+- [Twitchイベントの試験入力](./tutorials/twitch-event-trial.md)：Raid・フォロー・チャネポ交換を待たずに自分の演出を確認
 - [twitch-chat-send](./tutorials/twitch-chat-send.md)：rate_limit + chat_send
 - [twitch-moderation](./tutorials/twitch-moderation.md)：user_id_by_login + timeout
 - [stream-control](./tutorials/stream-control.md)：command set / Twitch stream tools / OBS scene control
@@ -56,8 +57,8 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 - [voice-observe-to-avatar-nod](./tutorials/avatar-ai-control.md#twitch-chat-起点の-preset-reaction)：Voice observe → preset AvatarIntent → UNMF/Z
 - [dictionary-editor-and-quick-add](./tutorials/dictionary-editor-and-quick-add.md)：GUI から TSV 用語集を直接編集する / Live Quick-Add で `glossary.learn` を即発火する（Phase φ / GRN）
 - [gui-e2e](./tutorials/gui-e2e.md)：Playwright で GUI の回帰テストを実行する / fixture 構成と失敗時の切り分け（Phase ν）
-- [flowgraph-fixtures](./tutorials/flowgraph-fixtures.md)：CLI から Flowgraph fixture を実行し、mock IO と recorded effects で言語コアを検証する
 - [un-suite-vmc-hub](./tutorials/un-suite-vmc-hub.md)：U.N. Motion → VAC → U.N. Avatar を VMC/UDP で接続する
+- [flowgraph-fixtures](./tutorials/flowgraph-fixtures.md)：CLI から Flowgraph fixture を実行し、mock IO と recorded effects で言語コアを検証する
 
 ---
 

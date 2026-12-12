@@ -4,7 +4,23 @@ AI Persona（OpenAI Responses API）を独立サービスとして運用し、�
 
 > ソース: [`flowgraph.example/openai-persona/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/openai-persona/main.flowgraph.toml) + [`conf.example-openai-chat.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-openai-chat.toml)
 
-> **注記 (Phase χ)**: VAC の AI ペルソナは OpenAI **Responses API (`/v1/responses`)** を使う。旧 Chat Completions (`/v1/chat/completions`) 経路は撤去済み。設定ファイル名に `-chat` が残っているのは歴史的経緯で、内容は Responses API 用。
+> **注記 (Phase χ)**: このサンプルの AI ペルソナは OpenAI **Responses API (`/v1/responses`)** を使う。旧 Chat Completions (`/v1/chat/completions`) 経路は撤去済み。設定ファイル名に `-chat` が残っているのは歴史的経緯で、内容は Responses API 用。
+
+## GUIでAIサービスを選ぶ（2.1.0）
+
+「AIセットアップ」で AIサービスとモデルを選ぶ。
+
+Anthropic Claude では Haiku 5.5、Sonnet 5.5、Opus 5.5、Fable 5.2 を選べる。[Claude Console](https://platform.claude.com/) で発行した API キーを使う。会話・添付画像・ツール結果は選択したサービスに送信される。AI Analyze では `claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5`、`claude-fable-5-2` と low / medium / high を指定できる。
+
+xAI Grok では `grok-4.7` または `grok-4.3` を選べる。[xAI Console](https://console.x.ai/) で発行したAPIキーを使う。新規設定では4.3は応答速度を優先して推論なし、4.7は low で開始する。既存の対応する推論設定は保持される。AI Analyze ではモデル名と `reasoning_effort` を指定する。4.3 は none / low / medium、4.7 は low / medium / high / xhigh に対応。
+
+Google Gemini では Hydrogen、Neon、Carbon を選択できる。APIキーは [Google AI Studio](https://aistudio.google.com/apikey) で発行する。複数アカウントを使う場合は、発行先のプロジェクトとその請求階層を確認する。
+
+- **環境変数（推奨）**　OpenAI は VAC_OPENAI_API_KEY、Gemini は VAC_GEMINI_API_KEY、xAI は VAC_XAI_API_KEY、Claude は VAC_ANTHROPIC_API_KEY が初期値。別名も指定できる。OS に登録したら VAC を起動し直し、GUI には変数名だけを入力する。
+- **専用ファイル**　GUI に入力したキーをプロファイルの credentials にサービス別に平文保存する。
+- **⚠ 直接記述**　確認すると conf.toml に平文で保存される。設定やバックアップを公開・共有しないこと。
+
+保存したら再起動して適用する。切り替え前のサービスのキーは引き継がない。従来の取得方法を指定していない設定は環境変数、ファイル、直接記述の順で参照する。Flowgraph の AI Task はノードのモデルに対応した標準環境変数またはノード指定ファイルを使う。
 
 ## ねらい
 
@@ -17,12 +33,12 @@ AI Persona（OpenAI Responses API）を独立サービスとして運用し、�
 - OpenAI API key（`VAC_OPENAI_API_KEY` 環境変数 or `conf.toml` の `api_key`）
 - conf.toml に `[[ai.personas]]` を 1 つ以上定義（`conf.example-openai-chat.toml` を参照）
 
-例（GPT-5.6 Luna、最小）:
+例（GPT-6 Luna、最小）:
 
 ```toml
 [[ai.personas]]
 id = "main"
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 observe.triggers = ["user"]
 channel_utterance = "ai"
 custom_instructions = "あなたは配信のアシスタントです..."
@@ -35,7 +51,7 @@ openai_reasoning_effort = "none"
 ```toml
 [[ai.personas]]
 id = "main"
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 observe.triggers = ["user"]
 channel_utterance = "ai"
 custom_instructions = "あなたは配信のアシスタントです..."

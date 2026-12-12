@@ -15,12 +15,15 @@ pub(crate) mod config;
 pub(crate) mod observe;
 
 mod completion;
+mod anthropic_api;
+mod gemini_api;
 mod failure_diagnostic;
 mod context;
 #[cfg(test)]
 pub(crate) use context::{assemble_openai_responses_dynamic_input, assemble_openai_responses_static_input};
 #[cfg(test)]
 pub(crate) use model_policy::apply_model_responses_options;
+pub(crate) use model_policy::reasoning_effort_supported;
 mod decision;
 mod episode;
 mod initiative;
@@ -46,6 +49,39 @@ pub use observe::Observation;
 pub use reload::{AiReloadHandle, AiReloadReport, AiReloadRequest};
 pub use service::spawn_all;
 
+pub(crate) const ENV_GEMINI_API_KEY: &str = "VAC_GEMINI_API_KEY";
+pub(crate) const ENV_XAI_API_KEY: &str = "VAC_XAI_API_KEY";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Provider { OpenAi, Gemini, Xai, Anthropic }
+impl Provider {
+	pub(crate) fn for_model(model: &str) -> Self {
+		if model.trim().starts_with("gemini-") { Self::Gemini }
+		else if model.trim().starts_with("grok-") { Self::Xai }
+		else if model.trim().starts_with("claude-") { Self::Anthropic }
+		else { Self::OpenAi }
+	}
+	pub(crate) fn env(self) -> &'static str {
+		match self {
+			Self::OpenAi => ENV_OPENAI_API_KEY,
+			Self::Gemini => ENV_GEMINI_API_KEY,
+			Self::Xai => ENV_XAI_API_KEY,
+			Self::Anthropic => "VAC_ANTHROPIC_API_KEY",
+		}
+	}
+}
+pub(crate) fn gemini(model: &str) -> bool { Provider::for_model(model) == Provider::Gemini }
+pub(crate) fn grok(model: &str) -> bool { Provider::for_model(model) == Provider::Xai }
+pub(crate) fn key_name(model: &str, custom: Option<&str>) -> anyhow::Result<String> {
+	let provider = Provider::for_model(model);
+	let name = custom.unwrap_or(provider.env());
+	anyhow::ensure!(!name.is_empty() && name.len() <= 128 && !name.starts_with(|c: char| c.is_ascii_digit())
+		&& name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'), "環境変数名は英字または _ で始まる英数字と _ で指定してください");
+	let reserved = [Provider::OpenAi, Provider::Gemini, Provider::Xai, Provider::Anthropic];
+	anyhow::ensure!(!reserved.into_iter().any(|p| p != provider && (name.eq_ignore_ascii_case(p.env())
+		|| name.eq_ignore_ascii_case(p.env().trim_start_matches("VAC_"))))
+		&& (provider == Provider::Gemini || !name.eq_ignore_ascii_case("GOOGLE_API_KEY")), "別のAIサービスの環境変数は指定できません");
+	Ok(name.into())
+}
 pub(crate) const ENV_OPENAI_API_KEY: &str = "VAC_OPENAI_API_KEY";
 /// Flowgraph が信頼済みの経路設定として付与する AI 依頼種別。
 /// 外部入力本文から推測せず、`flowgraph.ai.observe` の property だけが設定する。
@@ -99,7 +135,30 @@ fn resolve_profile_path(profile_dir: &std::path::Path, path: &std::path::Path) -
 }
 
 pub(crate) fn resolve_openai_api_key(persona: &config::AiPersonaConf) -> anyhow::Result<Option<String>> {
-	resolve_openai_api_key_with_env(persona, std::env::var(ENV_OPENAI_API_KEY).ok())
+	anyhow::ensure!(Provider::for_model(persona.model.as_deref().unwrap_or_default()) == Provider::OpenAi, "他サービスのキーはOpenAI専用操作に使用できません");
+	resolve_ai_key(persona)
+}
+
+pub(crate) fn resolve_ai_key(persona: &config::AiPersonaConf) -> anyhow::Result<Option<String>> {
+	use config::KeySource::*;
+	let model = persona.model.as_deref().unwrap_or_default();
+	let name = key_name(model, persona.api_key_env.as_deref())?;
+	if let Some(file) = persona.api_key_file.as_deref().and_then(|p| p.file_name()).and_then(|f| f.to_str()) {
+		for (source, reserved) in [(Provider::OpenAi,"openai-api-key.txt"),(Provider::Gemini,"gemini-api-key.txt"),(Provider::Xai,"xai-api-key.txt"),(Provider::Anthropic,"anthropic-api-key.txt")] {
+			anyhow::ensure!(Provider::for_model(model)==source || !file.eq_ignore_ascii_case(reserved), "別のAIサービスのキーファイルは指定できません");
+		}
+	}
+	let value = std::env::var(name).ok().filter(|v| !v.trim().is_empty());
+	match persona.api_key_source {
+		Some(Environment) => Ok(value),
+		Some(Inline) => Ok(persona.api_key.clone().filter(|v| !v.trim().is_empty())),
+		Some(File) => {
+			anyhow::ensure!(persona.api_key_file.is_some(), "APIキーファイル未指定");
+			resolve_openai_api_key_with_env(persona, None)
+		}
+		None if persona.api_key_env.is_some() => Ok(value),
+		None => resolve_openai_api_key_with_env(persona, value),
+	}
 }
 
 fn resolve_openai_api_key_with_env(persona: &config::AiPersonaConf, environment: Option<String>) -> anyhow::Result<Option<String>> {
@@ -108,10 +167,10 @@ fn resolve_openai_api_key_with_env(persona: &config::AiPersonaConf, environment:
 	}
 	if let Some(path) = persona.api_key_file.as_deref() {
 		let value = std::fs::read_to_string(path)
-			.map_err(|error| anyhow::anyhow!("OpenAI API key fileを読めません: {}: {error}", path.display()))?;
+			.map_err(|error| anyhow::anyhow!("AI API key fileを読めません: {}: {error}", path.display()))?;
 		let value = value.trim();
 		if value.is_empty() {
-			return Err(anyhow::anyhow!("OpenAI API key fileが空です: {}", path.display()));
+			return Err(anyhow::anyhow!("AI API key fileが空です: {}", path.display()));
 		}
 		return Ok(Some(value.to_string()));
 	}

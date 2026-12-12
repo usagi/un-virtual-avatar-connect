@@ -82,6 +82,10 @@ struct ConfigureDesktopAiRequest {
 	model: String,
 	#[serde(default)]
 	api_key: Option<String>,
+	api_key_env: Option<String>,
+	api_key_source: Option<crate::ai::config::KeySource>,
+	#[serde(default)]
+	confirm_inline: bool,
 	custom_instructions: String,
 	observe_triggers: Vec<String>,
 	#[serde(default)]
@@ -225,6 +229,9 @@ async fn put_desktop_ai_setup(state: web::Data<SharedState>, body: Json<Configur
 		display_name: body.display_name.clone(),
 		model: body.model.clone(),
 		api_key: body.api_key.clone(),
+		api_key_env: body.api_key_env.clone(),
+		api_key_source: body.api_key_source,
+		confirm_inline: body.confirm_inline,
 		custom_instructions: body.custom_instructions.clone(),
 		observe_triggers: body.observe_triggers.clone(),
 		avatar_actions: body.avatar_actions,

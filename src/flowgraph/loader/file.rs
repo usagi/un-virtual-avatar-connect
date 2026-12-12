@@ -2121,7 +2121,9 @@ mod tests {
 			.iter()
 			.find(|trigger| trigger.node == "demo/main::in")
 			.expect("ingress trigger signature");
-		assert_eq!(trigger.trigger_kind, "ingress");
+		// Web input supports explicit control triggers as well as normal ingress.
+		assert_eq!(trigger.feature, "flowgraph.ingress.web_input");
+		assert_eq!(trigger.trigger_kind, "control");
 		assert_eq!(trigger.exec_inputs, vec!["__trigger__".to_string()]);
 		assert!(trigger
 			.data_inputs

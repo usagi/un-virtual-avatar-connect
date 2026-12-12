@@ -41,7 +41,9 @@ fn parse_graph_body<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, ac
 	serde_json::from_slice(body).map_err(|error| util::err_json(actix_web::http::StatusCode::BAD_REQUEST, "invalid_graph_request", error))
 }
 
-use actix_web::web::{self, Data, Json};
+use actix_web::web::{self, Data};
+#[cfg(test)]
+use actix_web::web::Json;
 use actix_web::{delete, get, post, put, HttpRequest, HttpResponse, Responder};
 use serde::{Deserialize, Serialize};
 

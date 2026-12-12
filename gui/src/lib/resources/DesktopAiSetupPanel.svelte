@@ -21,8 +21,34 @@
 	let status = $state<DesktopAiSetupStatus | null>(null);
 	const defaultInstructions = "配信者と視聴者を支援するAI共演者として、状況を観察し、必要なときだけ簡潔に応答する。";
 	let displayName = $state("AIパートナー");
-	let model = $state("gpt-5.6-luna");
+	let model = $state("gpt-6-luna");
 	let apiKey = $state("");
+	const catalogs = {
+		openai: { name: "OpenAI", models: ["gpt-6-luna","gpt-6.1-terra","gpt-6.2-sol","gpt-6.3-astra"] },
+		gemini: { name: "Gemini", models: ["gemini-4-hydrogen","gemini-4-neon","gemini-4-carbon"] },
+		anthropic: { name: "Claude", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"] },
+		xai: { name: "Grok", models: ["grok-4.7","grok-4.3"] },
+	};
+	type Provider = keyof typeof catalogs;
+	let provider = $state<Provider>("openai");
+	const catalog = $derived(catalogs[provider]);
+	function providerOf(id: string): Provider {
+		if (id.trim().startsWith("claude-")) return "anthropic";
+		return id.trim().startsWith("grok-") ? "xai" : id.trim().startsWith("gemini-") ? "gemini" : "openai";
+	}
+	let keySource = $state<"environment" | "file" | "inline" | "keep">("environment");
+	let keyEnv = $state("VAC_OPENAI_API_KEY");
+	let confirmed = $state(false);
+	function defaultEnv(id: Provider) { return "VAC_" + id.toUpperCase() + "_API_KEY"; }
+	const sameProvider = $derived(providerOf(status?.model ?? "") === provider);
+	function switchProvider(next: Provider) {
+		provider = next;
+		model = catalogs[next].models[0];
+		keySource = "environment";
+		keyEnv = defaultEnv(next);
+		apiKey = "";
+		confirmed = false;
+	}
 	let instructions = $state(defaultInstructions);
 	let observeUser = $state(true);
 	let observeTwitchChat = $state(false);
@@ -34,7 +60,7 @@
 	let avatarBaseKey = $state("un-motion/frame/ai-avatar");
 	let avatarPublish = $state(false);
 	let baseline = $state("");
-	function draft(key = apiKey) { return JSON.stringify([displayName, model, key, instructions, observeUser, observeTwitchChat, observeChannelPoints, observeRuntime, extraTriggers, avatarActions, avatarLinkId, avatarBaseKey, avatarPublish]); }
+	function draft(key = apiKey) { return JSON.stringify([displayName, model, provider, keySource, keyEnv, key, instructions, observeUser, observeTwitchChat, observeChannelPoints, observeRuntime, extraTriggers, avatarActions, avatarLinkId, avatarBaseKey, avatarPublish]); }
 	const dirty = $derived(editing && baseline !== "" && draft() !== baseline);
 	let discardReview = $state<{action: "cancel" | "reload"; content: string; revision: string | undefined} | null>(null);
 	let keepInputButton = $state<HTMLButtonElement>();
@@ -96,7 +122,11 @@
 
 	function applyStatus(next: DesktopAiSetupStatus) {
 		displayName = next.display_name ?? next.persona_id ?? "AIパートナー";
-		model = next.model ?? "gpt-5.6-luna";
+		model = next.model ?? "gpt-6-luna";
+		provider = providerOf(model);
+		keyEnv = next.api_key_env ?? defaultEnv(provider);
+		keySource = next.api_key_source ?? (next.credential_source === "missing" ? "environment" : "keep");
+		confirmed = false;
 		instructions = next.custom_instructions ?? defaultInstructions;
 		observeUser = next.observe_triggers.includes("user") || next.observe_triggers.length === 0;
 		observeTwitchChat = next.observe_triggers.includes("twitch.chat");
@@ -135,6 +165,14 @@
 			error = "AvatarLink IDとUNMF/Z base keyを指定してください";
 			return;
 		}
+		if (providerOf(model) !== provider) {
+			error = "モデルとAIサービスが一致しません";
+			return;
+		}
+		if (keySource === "inline" && !confirmed) {
+			error = "平文保存について確認してください";
+			return;
+		}
 		const submittedDraft = draft();
 		const submittedBaseline = draft("");
 		const submittedApiKey = apiKey;
@@ -146,7 +184,10 @@
 				persona_id: status?.persona_id ?? "companion",
 				display_name: displayName.trim(),
 				model: model.trim(),
-				api_key: apiKey.trim() || undefined,
+				api_key: keySource === "inline" || keySource === "file" ? apiKey.trim() || undefined : undefined,
+				api_key_env: keySource === "environment" ? keyEnv.trim() : undefined,
+				api_key_source: keySource === "keep" ? undefined : keySource,
+				confirm_inline: keySource === "inline" && confirmed,
 				custom_instructions: instructions.trim(),
 				observe_triggers: observeTriggers,
 				avatar_actions: avatarActions,
@@ -158,6 +199,7 @@
 			if (currentProfile) onsaved?.(currentProfile.id);
 			const unchangedSinceSubmit = draft() === submittedDraft;
 			if (apiKey === submittedApiKey) apiKey = "";
+			confirmed = false;
 			baseline = submittedBaseline;
 			savedPending = true;
 			confSyncStore.markSavedRequiringRestart();
@@ -179,7 +221,7 @@
 			case "profile_file":
 				return "プロファイル内credential";
 			case "conf":
-				return "既存conf";
+				return "⚠ conf.toml に平文で保存中";
 			default:
 				return "未設定";
 		}
@@ -272,30 +314,68 @@
 
 				<div class="grid gap-4 md:grid-cols-2">
 					<label class="grid gap-1 text-sm">
-						<span class="font-medium">OpenAI model</span>
-						<input bind:value={model} list="desktop-ai-models" class="rounded border border-surface-300-700 bg-surface-50-950 px-3 py-2" />
-						<datalist id="desktop-ai-models">
-							<option value="gpt-5.6-luna"></option>
-							<option value="gpt-6-luna"></option>
-							<option value="gpt-6.1-terra"></option>
-							<option value="gpt-6.1-sol"></option>
-							<option value="gpt-6.2-sol"></option>
-							<option value="gpt-6.2-astra"></option>
-							<option value="gpt-6-astra"></option>
-						</datalist>
+						AIサービス
+						<select class="select w-full" value={provider} onchange={(e) => switchProvider(e.currentTarget.value as Provider)}>
+							<option value="openai">OpenAI</option>
+							<option value="gemini">Google Gemini</option>
+							<option value="xai">xAI Grok</option>
+							<option value="anthropic">Anthropic Claude</option>
+						</select>
 					</label>
 					<label class="grid gap-1 text-sm">
-						<span class="font-medium">OpenAI API key</span>
-						<input
-							type="password"
-							bind:value={apiKey}
-							autocomplete="off"
-							placeholder={status?.credential_source !== "missing" ? "現在のcredentialを維持" : "sk-..."}
-							class="rounded border border-surface-300-700 bg-surface-50-950 px-3 py-2"
-						/>
-						<span class="text-xs opacity-55">入力値はconfやworkspace bundleへ含めず、profileのcredential fileへ保存</span>
+						{#if provider !== "openai"}
+							{catalog.name} モデル
+							<select class="select w-full" bind:value={model}>
+								{#each catalog.models as id}
+									<option value={id}>{id}</option>
+								{/each}
+								{#if !catalog.models.includes(model)}<option value={model}>{model}</option>{/if}
+							</select>
+						{:else}
+							OpenAI model
+							<input bind:value={model} list="desktop-ai-models" class="input w-full" />
+							<datalist id="desktop-ai-models">
+								{#each catalog.models as id}<option value={id}></option>{/each}
+							</datalist>
+						{/if}
 					</label>
+					<label class="grid gap-1 text-sm">
+						APIキーの取得方法
+						<select class="select w-full" bind:value={keySource} onchange={() => { apiKey = ""; confirmed = false; }}>
+							{#if sameProvider && !status?.api_key_source && status?.configured}<option value="keep">既存の取得順を維持</option>{/if}
+							<option value="environment">環境変数（推奨）</option>
+							<option value="file">専用ファイルに保存</option>
+							<option value="inline">⚠ conf.toml に直接記述</option>
+						</select>
+					</label>
+					{#if keySource === "environment"}
+						<label class="grid gap-1 text-sm">環境変数名
+							<input class="input w-full" bind:value={keyEnv} autocomplete="off" />
+							<span class="text-xs">キーの値は入力不要です。環境変数を追加したらVACを起動し直してください。</span>
+						</label>
+					{:else if keySource !== "keep"}
+						<label class="grid gap-1 text-sm">
+							{catalog.name} API key
+							<input type="password" bind:value={apiKey} autocomplete="new-password" class="input w-full" placeholder={sameProvider && ((keySource === "inline" && status?.has_inline_key) || (keySource === "file" && status?.credential_source === "profile_file")) ? "空欄で現在のキーを維持" : "APIキーを入力"} />
+						</label>
+					{/if}
 				</div>
+				{#if keySource === "inline" || status?.has_inline_key}
+					<div role="alert" class="rounded border border-amber-500 p-3 text-sm">
+						⚠ conf.toml に直接記述したAPIキーは平文で読めます。設定ファイルやバックアップの共有、画面配信で漏れると第三者の利用料が請求されるおそれがあります。環境変数を推奨します。
+						{#if keySource === "inline"}
+							<label class="mt-2 flex gap-2"><input type="checkbox" bind:checked={confirmed} />リスクを理解し、平文で保存します</label>
+						{:else if keySource !== "keep"}
+							<p>保存すると現在の設定から直接記述したキーを削除します。既存のバックアップには残る場合があります。</p>
+						{/if}
+					</div>
+				{/if}
+				{#if keySource === "file"}
+					<p class="text-sm">プロファイル内の credentials/{provider}-api-key.txt に平文で保存します。フォルダーごとの共有に注意してください。</p>
+				{/if}
+				{#if !sameProvider}
+					<p class="text-sm">この共演者の通常の会話や添付画像は、適用後に選択したサービスへ送信されます。条件別のモデルと要約の指定は維持します。</p>
+				{/if}
 
 				<fieldset class="grid gap-2">
 					<legend class="text-sm font-medium">観測するもの</legend>

@@ -26,7 +26,7 @@ cargo xtask docs bless-node-catalog
 | Effectful nodes | 105 |
 | Stateful nodes | 24 |
 | Capability groups | 15 |
-| Control-triggerable nodes | 4 |
+| Control-triggerable nodes | 5 |
 | Snapshot-supported nodes | 11 |
 | Restore-supported nodes | 11 |
 
@@ -462,7 +462,7 @@ cargo xtask docs bless-node-catalog
 
 ### Control Triggering
 
-- **control triggerable** (4): [`flowgraph.glossary.forget`](#flowgraph-glossary-forget), [`flowgraph.glossary.learn`](#flowgraph-glossary-learn), [`flowgraph.ingress.control`](#flowgraph-ingress-control), [`flowgraph.ingress.web_input`](#flowgraph-ingress-web-input)
+- **control triggerable** (5): [`flowgraph.glossary.forget`](#flowgraph-glossary-forget), [`flowgraph.glossary.learn`](#flowgraph-glossary-learn), [`flowgraph.ingress.control`](#flowgraph-ingress-control), [`flowgraph.ingress.twitch_eventsub`](#flowgraph-ingress-twitch-eventsub), [`flowgraph.ingress.web_input`](#flowgraph-ingress-web-input)
 
 ### Snapshot / Restore Support
 
@@ -2356,7 +2356,7 @@ cargo xtask docs bless-node-catalog
 
 **Twitch EventSub Ingress** — Twitch EventSub (WebSocket) の通知を受ける Flowgraph-native ingress。`token_key` で conf.twitch.token_keys の OAuth トークンを引き、`event_types` に挙げた sub_type を購読する。`payload` は生 event JSON、`meta` はサブスクリプション情報を含む補助マップ。
 
-**Metadata:** contract: inputs=7 / outputs=7 / properties=5 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: —; state: stateless
+**Metadata:** contract: inputs=7 / outputs=7 / properties=5 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: control; state: stateless
 
 | Input | Type | Default | Note |
 |---|---|---|---|
@@ -2459,7 +2459,7 @@ cargo xtask docs bless-node-catalog
 
 **Voice Ingress** — 音声認識（Vosk / Whisper）経由の入力
 
-**Metadata:** contract: inputs=6 / outputs=6 / properties=19 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: —; state: stateless
+**Metadata:** contract: inputs=6 / outputs=6 / properties=20 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: —; state: stateless
 
 | Input | Type | Default | Note |
 |---|---|---|---|
@@ -2496,6 +2496,7 @@ cargo xtask docs bless-node-catalog
 | `partial_min_audio_ms` | `int` | `1300` |  | Whisper途中認識へ渡す最小音声長（ms）。短すぎるprefixによる遅延と誤認識を抑える。 |
 | `speech_floor_key` | `string` | `""` |  | 発話開始からfinal後の猶予まで占有する発話権キー。AIのrespect_speech_floorと対応させる。 |
 | `speech_floor_release_delay_ms` | `int` | `700` |  | final 後も発話権を保持する時間（ms）。続く文を別の AI 応答へ分割しにくくする。 |
+| `diagnostic_phrases` | `string` | `""` |  | 確定字幕に含まれる語句を改行で指定。該当発話の認識入力WAVと確定字幕をセッション内に保存。空欄で無効。 |
 | `vad_threshold_db` | `int` | `-45` |  | Whisperが発話とみなすRMS閾値（dBFS）。 |
 | `vad_endpoint_ms` | `int` | `600` |  | Whisperが発話終了とみなす連続無音時間（ms）。 |
 | `vad_pre_roll_ms` | `int` | `400` |  | 発話冒頭を欠落させないため Whisper に含める先行音声（ms）。 |

@@ -19,6 +19,7 @@
 	import type { FlowgraphNodeSpec, FlowgraphPortSpec } from "../types";
 	import { capabilitySummary, effectClassLabel, effectTooltip } from "./effectMetadata";
 	import FlowgraphTriggerDialog from "./FlowgraphTriggerDialog.svelte";
+	import TwitchTrialDialog from "./TwitchTrialDialog.svelte";
 
 	type Data = {
 		nodeId: string;
@@ -144,12 +145,12 @@
 			↗
 		</button>
 	{/if}
-	{#if triggerable && spec}
+	{#if triggerable && spec && data.feature !== 'flowgraph.ingress.twitch_eventsub'}
 		<button
 			type="button"
 			class="trigger-btn"
-			aria-label="このノードをトリガ"
-			title="Control API からこのノードを 1-shot で発火する (φ-6)"
+			aria-label={data.feature === 'flowgraph.ingress.twitch_eventsub' ? 'Twitchイベントを試す' : 'このノードをトリガ'}
+			title={data.feature === 'flowgraph.ingress.twitch_eventsub' ? 'Twitchイベントを試す' : 'このノードへ入力を送る'}
 			onclick={onClickTrigger}
 			onmousedown={(e) => e.stopPropagation()}
 		>
@@ -161,6 +162,9 @@
 		<div class="feature">{shortFeature(data.feature)}</div>
 	</div>
 	<div class="id">#{data.nodeId}</div>
+	{#if triggerable && data.feature === 'flowgraph.ingress.twitch_eventsub'}
+		<button type="button" class="trial-btn nodrag nopan" onclick={onClickTrigger} onmousedown={e=>e.stopPropagation()}>▶ Twitchイベントを試す</button>
+	{/if}
 	{#if data.active === false}<div class="runtime-badge inactive">inactive</div>{/if}
 	{#if data.activity}<div class="runtime-badge activity">live activity</div>{/if}
 	{#if spec?.effect_class}
@@ -235,7 +239,11 @@
 </div>
 
 {#if triggerable && spec}
+	{#if data.feature === 'flowgraph.ingress.twitch_eventsub'}
+	<TwitchTrialDialog bind:open={triggerDialogOpen} {fqNodeId} />
+	{:else}
 	<FlowgraphTriggerDialog bind:open={triggerDialogOpen} {fqNodeId} {spec} />
+	{/if}
 {/if}
 
 <style>
@@ -266,6 +274,7 @@
 		grid-template-areas:
 			"head head"
 			"id id"
+			"trial trial"
 			"effects effects"
 			"groups groups"
 			"inputs outputs"
@@ -277,6 +286,7 @@
 		border-color: rgb(59 130 246);
 		box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
 	}
+	.trial-btn { grid-area: trial; margin: 4px; padding: 5px 8px; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; text-align: left; }
 	/* γ-4a.0: hover 時のみ × ボタン表示。選択状態は常時表示。 */
 	.close-btn {
 		position: absolute;

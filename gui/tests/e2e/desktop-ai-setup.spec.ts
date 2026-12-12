@@ -12,7 +12,10 @@ const emptySnapshot = {
 	twitch: null,
 };
 
-test("managed profileへAI設定を保存して再起動する", async ({ page }, testInfo) => {
+for (const provider of ["OpenAI", "Gemini", "Grok", "Claude"]) test(provider + " managed profileへAI設定を保存して再起動する", async ({ page }, testInfo) => {
+	const gemini = provider === "Gemini";
+	const claude = provider === "Claude";
+	const grok = provider === "Grok";
 	let setupRequest: unknown = null;
 	let restartRequest: unknown = null;
 	await page.route("**/api/v1/control/desktop/profiles", async (route) => {
@@ -63,14 +66,14 @@ test("managed profileへAI設定を保存して再起動する", async ({ page }
 					enabled: true,
 					persona_id: "companion",
 					display_name: "Kalt'sit Pseudo",
-					model: "gpt-5.6-luna",
+					model: claude ? "claude-sonnet-5-5" : grok ? "grok-4.3" : gemini ? "gemini-4-neon" : "gpt-6.3-astra",
 					custom_instructions: "配信を支援する。",
 					observe_triggers: ["user", "twitch.chat"],
 					avatar_actions: true,
 					avatar_link_id: "companion_avatar",
 					avatar_base_key: "un-motion/frame/companion-avatar",
 					avatar_publish: true,
-					credential_source: "profile_file",
+					credential_source: claude || grok || gemini ? "environment" : "profile_file",
 					template_id: "streaming-companion",
 				},
 				restart_required: true,
@@ -86,21 +89,59 @@ test("managed profileへAI設定を保存して再起動する", async ({ page }
 	await page.goto(`/gui/${tokenQuery()}#ai`);
 	const panel = page.getByRole("region", { name: "AIセットアップ" });
 	await expect(panel.getByRole("heading", { name: "AIアシスタント" })).toBeVisible();
+	await expect(panel.getByLabel("OpenAI model")).toHaveValue("gpt-6-luna");
+	await expect(panel.locator("#desktop-ai-models option")).toHaveCount(4);
+	await panel.getByLabel("OpenAI model").fill("gpt-6.3-astra");
 	await panel.getByLabel("表示名").fill("Kalt'sit Pseudo");
-	await panel.getByLabel("OpenAI API key").fill("sk-test-secret");
+	await expect(panel.getByLabel("環境変数名")).toHaveValue("VAC_OPENAI_API_KEY");
+	await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("gemini");
+	await expect(panel.getByLabel("環境変数名")).toHaveValue("VAC_GEMINI_API_KEY");
+	await panel.getByLabel("Gemini モデル").selectOption("gemini-4-carbon");
+	await panel.getByLabel("APIキーの取得方法").selectOption("inline");
+	await expect(panel.getByRole("alert").filter({hasText:"平文"})).toBeVisible();
+	await panel.getByLabel("Gemini API key").fill("discard-on-switch");
+	await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("xai");
+	await expect(panel.getByLabel("環境変数名")).toHaveValue("VAC_XAI_API_KEY");
+	await expect(panel.getByLabel("Grok モデル")).toHaveValue("grok-4.7");
+	await panel.getByLabel("Grok モデル").selectOption("grok-4.3");
+	await panel.getByLabel("APIキーの取得方法").selectOption("file");
+	await expect(panel.getByLabel("Grok API key")).toHaveValue("");
+	await panel.getByLabel("Grok API key").fill("discard-xai-on-switch");
+	await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("openai");
+	await panel.getByLabel("OpenAI model").fill("gpt-6.3-astra");
+	await panel.getByLabel("APIキーの取得方法").selectOption("file");
+	await expect(panel.getByLabel("OpenAI API key")).toHaveValue("");
+	if (claude) {
+		await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("anthropic");
+		await expect(panel.getByLabel("Claude モデル")).toHaveValue("claude-haiku-5-5");
+		await expect(panel.getByLabel("Claude モデル").locator("option")).toHaveCount(4);
+		await expect(panel.getByLabel("環境変数名")).toHaveValue("VAC_ANTHROPIC_API_KEY");
+		await panel.getByLabel("Claude モデル").selectOption("claude-sonnet-5-5");
+	} else if (grok) {
+		await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("xai");
+		await panel.getByLabel("Grok モデル").selectOption("grok-4.3");
+	} else if (gemini) {
+		await panel.getByRole("combobox", { name: "AIサービス" }).selectOption("gemini");
+		await panel.getByLabel("Gemini モデル").selectOption("gemini-4-neon");
+		await panel.getByLabel("環境変数名").fill("TEST_GOOGLE_VAR");
+	} else {
+		await panel.getByLabel("OpenAI API key").fill("sk-test-secret");
+	}
 	await panel.getByLabel("Twitchコメント").check();
 	await panel.getByLabel("AvatarLink ID").fill("companion_avatar");
 	await panel.getByLabel("UNMF/Z base key").fill("un-motion/frame/companion-avatar");
 	await panel.getByLabel("接続先へ実際に出力する").check();
-	await panel.getByRole("button", { name: "保存して再起動" }).click();
+	await panel.getByRole("button", { name: "保存して適用へ…" }).click();
 
 	await expect.poll(() => setupRequest).not.toBeNull();
+	if (claude || gemini || grok) expect(setupRequest).not.toHaveProperty("api_key");
 	expect(setupRequest).toEqual(
 		expect.objectContaining({
 			persona_id: "companion",
 			display_name: "Kalt'sit Pseudo",
-			model: "gpt-5.6-luna",
-			api_key: "sk-test-secret",
+			...(claude ? {model: "claude-sonnet-5-5", api_key_env: "VAC_ANTHROPIC_API_KEY", api_key_source: "environment"} : grok ? {model: "grok-4.3", api_key_env: "VAC_XAI_API_KEY", api_key_source: "environment"} : gemini
+				? {model: "gemini-4-neon", api_key_env: "TEST_GOOGLE_VAR", api_key_source: "environment"}
+				: {model: "gpt-6.3-astra", api_key: "sk-test-secret", api_key_source: "file"}),
 			observe_triggers: ["user", "twitch.chat"],
 			avatar_actions: true,
 			avatar_link_id: "companion_avatar",
@@ -108,6 +149,9 @@ test("managed profileへAI設定を保存して再起動する", async ({ page }
 			avatar_publish: true,
 		})
 	);
+	expect(restartRequest).toBeNull();
+	const confirmation = page.getByRole("dialog", { name: "このVACを再起動して適用" });
+	await confirmation.getByRole("button", { name: "再起動", exact: true }).click();
 	await expect.poll(() => restartRequest).toEqual({ graceful_ms: 800 });
 	const screenshot = await page.screenshot({ fullPage: true, path: testInfo.outputPath("desktop-ai-setup.png") });
 	expect(screenshot.byteLength).toBeGreaterThan(15_000);

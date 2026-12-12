@@ -1,3 +1,4 @@
+use crate::ai::config::KeySource;
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
@@ -21,6 +22,9 @@ pub struct AiSetupInput {
 	pub display_name: String,
 	pub model: String,
 	pub api_key: Option<String>,
+	pub api_key_source: Option<KeySource>,
+	pub api_key_env: Option<String>,
+	pub confirm_inline: bool,
 	pub custom_instructions: String,
 	pub observe_triggers: Vec<String>,
 	pub avatar_actions: bool,
@@ -44,6 +48,9 @@ pub struct AiSetupStatus {
 	pub avatar_base_key: Option<String>,
 	pub avatar_publish: bool,
 	pub credential_source: String,
+	pub api_key_env: Option<String>,
+	pub api_key_source: Option<KeySource>,
+	pub has_inline_key: bool,
 	pub template_id: Option<String>,
 }
 
@@ -67,7 +74,17 @@ fn read_profile_ai_paths(profile_dir: PathBuf, conf_path: PathBuf, environment_c
 	let conf = toml::from_str::<crate::Conf>(&source).context("active profile confを解釈できません")?;
 	let revision = ai_setup_revision(&profile_dir, &source)?;
 	let persona = conf.ai.personas.first();
-	let credential_source = if environment_credential {
+	let api_key_env = persona.and_then(|p| p.api_key_env.clone());
+	let api_key_source = persona.and_then(|p| p.api_key_source).or(api_key_env.as_ref().map(|_| KeySource::Environment));
+	let has_inline_key = persona.and_then(|p| p.api_key.as_deref()).is_some_and(|k| !k.trim().is_empty());
+	let model = persona.and_then(|p| p.model.as_deref()).unwrap_or_default();
+	let env = crate::ai::key_name(model,api_key_env.as_deref())?;
+	let available = if env == crate::ai::ENV_OPENAI_API_KEY { environment_credential } else { env_available(&env) };
+	let credential_source = if api_key_source == Some(KeySource::Inline) {
+		if has_inline_key { "conf" } else { "missing" }
+	} else if api_key_source == Some(KeySource::Environment) {
+		if available { "environment" } else { "missing" }
+	} else if available && api_key_source.is_none() {
 		"environment"
 	} else if let Some(path) = persona.and_then(|item| item.api_key_file.as_deref()) {
 		if resolve_profile_path(&profile_dir, path).is_file() {
@@ -114,6 +131,7 @@ fn read_profile_ai_paths(profile_dir: PathBuf, conf_path: PathBuf, environment_c
 		avatar_base_key,
 		avatar_publish: avatar_flowgraph_state.unwrap_or(false),
 		credential_source: credential_source.to_string(),
+		api_key_env, api_key_source, has_inline_key,
 		template_id,
 	})
 }
@@ -160,11 +178,35 @@ fn configure_profile_ai_paths(
 		upsert_avatar_link(&mut document, link_id, base_key)?;
 	}
 	let persona = persona_table(&mut document, &input.persona_id)?;
+	use crate::ai::Provider;
+	let provider = Provider::for_model(&input.model);
+	let switching = provider != Provider::for_model(persona.get("model").and_then(Item::as_str).unwrap_or_default());
+	if switching {
+		for k in ["api_key","api_key_file","api_key_env","api_key_source"] { persona.remove(k); }
+	}
 	persona["id"] = toml_edit::value(&input.persona_id);
 	persona["display_name"] = toml_edit::value(&input.display_name);
 	persona["is_enabled"] = toml_edit::value(true);
 	persona["channel_utterance"] = toml_edit::value("ai");
 	persona["channel_effect"] = toml_edit::value("effect");
+	// Preserve advanced settings when reopening a profile. Only supply a live
+	// default on a model change if the old effort is missing or incompatible.
+	if persona.get("model").and_then(Item::as_str) != Some(input.model.as_str()) {
+		let effort = persona.get("openai_reasoning_effort").and_then(Item::as_str);
+		let default = match (input.model.as_str(), effort) {
+			(_, None | Some("none" | "minimal" | "max" | "xhigh")) if provider == Provider::Anthropic => Some("low"),
+			("grok-4.3", None | Some("minimal" | "high" | "max" | "xhigh")) => Some("none"),
+			("grok-4.7", None | Some("none" | "minimal" | "max")) => Some("low"),
+			("gemini-4-carbon",Some("xhigh")) => Some("low"),
+			(m,None | Some("none" | "minimal" | "max")) if crate::ai::gemini(m) => Some("low"),
+			("gpt-6-luna" | "gpt-6.1-terra", None | Some("minimal")) => Some("none"),
+			("gpt-6.2-sol" | "gpt-6.3-astra", None | Some("none" | "minimal")) => Some("low"),
+			_ => None,
+		};
+		if let Some(value) = default {
+			persona["openai_reasoning_effort"] = toml_edit::value(value);
+		}
+	}
 	persona["model"] = toml_edit::value(&input.model);
 	persona["custom_instructions"] = toml_edit::value(&input.custom_instructions);
 	if persona.get("openai_store").is_none() {
@@ -204,31 +246,53 @@ fn configure_profile_ai_paths(
 	observe["include_all"] = toml_edit::value(true);
 	persona["observe"] = Item::Table(observe);
 
-	let credential_path = profile_dir.join(CREDENTIAL_RELATIVE_PATH);
-	let existing_credential = credential_path.is_file();
-	let inline_credential = persona.get("api_key_file").is_none()
-		&& persona
-			.get("api_key")
-			.and_then(Item::as_str)
-			.is_some_and(|value| !value.trim().is_empty());
-	if input.api_key.as_deref().is_none_or(|value| value.trim().is_empty())
-		&& !existing_credential
-		&& !environment_credential
-		&& !inline_credential
-	{
-		return Err(anyhow!("OpenAI API keyを入力するか、VAC_OPENAI_API_KEYを設定してください"));
-	}
-	let credential_contents = input
-		.api_key
-		.as_deref()
-		.map(str::trim)
-		.filter(|value| !value.is_empty())
-		.map(|value| value.as_bytes().to_vec());
-	if credential_contents.is_some() {
-		persona.remove("api_key");
-		persona["api_key_file"] = toml_edit::value(CREDENTIAL_RELATIVE_PATH);
-	} else if existing_credential {
-		persona["api_key_file"] = toml_edit::value(CREDENTIAL_RELATIVE_PATH);
+	let relative = match provider {
+		Provider::Gemini => "credentials/gemini-api-key.txt",
+		Provider::Xai => "credentials/xai-api-key.txt",
+		Provider::Anthropic => "credentials/anthropic-api-key.txt",
+		Provider::OpenAi => CREDENTIAL_RELATIVE_PATH,
+	};
+	let credential_path = profile_dir.join(relative);
+	let key = input.api_key.as_deref().map(str::trim).filter(|v| !v.is_empty());
+	let mut credential_contents = None;
+	match input.api_key_source {
+		Some(KeySource::Environment) => {
+			let name = crate::ai::key_name(&input.model,input.api_key_env.as_deref())?;
+			let available = if name == crate::ai::ENV_OPENAI_API_KEY {environment_credential} else {env_available(&name)};
+			anyhow::ensure!(available,"指定した環境変数が見つかりません。設定後にVACを起動し直してください");
+			persona["api_key_source"] = toml_edit::value("environment");
+			persona["api_key_env"] = toml_edit::value(name);
+			persona.remove("api_key");
+			persona.remove("api_key_file");
+		}
+		Some(KeySource::Inline) => {
+			anyhow::ensure!(input.confirm_inline, "平文保存への確認が必要です");
+			if let Some(value) = key { persona["api_key"] = toml_edit::value(value); }
+			anyhow::ensure!(persona.get("api_key").and_then(Item::as_str).is_some_and(|v| !v.trim().is_empty()),"APIキーを入力してください");
+			persona["api_key_source"] = toml_edit::value("inline");
+			persona.remove("api_key_env");
+			persona.remove("api_key_file");
+		}
+		source => {
+			if let Some(value) = key {
+				credential_contents = Some(value.as_bytes().to_vec());
+				persona["api_key_file"] = toml_edit::value(relative);
+				persona.remove("api_key");
+				persona.remove("api_key_env");
+				persona.remove("api_key_source");
+			} else if persona.get("api_key_file").is_none() && credential_path.is_file() && (source.is_some() || persona.get("api_key").is_none()) {
+				persona["api_key_file"] = toml_edit::value(relative);
+			}
+			if source == Some(KeySource::File) {
+				anyhow::ensure!(key.is_some() || persona.get("api_key_file").and_then(Item::as_str).is_some_and(|p| resolve_profile_path(&profile_dir, Path::new(p)).is_file()),"APIキーを入力してください");
+				persona["api_key_source"] = toml_edit::value("file");
+				persona.remove("api_key_env");
+				persona.remove("api_key");
+			} else if persona.get("api_key_file").is_none() && persona.get("api_key").and_then(Item::as_str).is_none_or(|v|v.trim().is_empty())
+				&& persona.get("api_key_env").is_none() && !(if provider != Provider::OpenAi {env_available(provider.env())} else {environment_credential}) {
+				return Err(anyhow!("API keyを入力するか、{}を設定してください",crate::ai::key_name(&input.model,None)?));
+			}
+		}
 	}
 
 	let mut avatar_flowgraph_write = None;
@@ -321,6 +385,10 @@ fn ai_setup_revision(profile_dir: &Path, source: &str) -> Result<String> {
 		}
 	}
 	Ok(hash.finalize().to_hex().to_string())
+}
+
+fn env_available(name: &str) -> bool {
+	std::env::var(name).is_ok_and(|v| !v.trim().is_empty())
 }
 
 fn environment_credential_available() -> bool {
@@ -816,6 +884,9 @@ mod tests {
 			display_name: "AIパートナー".into(),
 			model: "test-model".into(),
 			api_key: Some("secret-value".into()),
+			api_key_source: None,
+			api_key_env: None,
+			confirm_inline: false,
 			custom_instructions: "配信を支援する。".into(),
 			observe_triggers: vec!["user".into(), "chat".into()],
 			avatar_actions: true,
@@ -855,6 +926,54 @@ mod tests {
 			read_settings(&root.join("settings.toml")).unwrap().unwrap().active_profile_id,
 			"next"
 		);
+		std::fs::remove_dir_all(root).unwrap();
+	}
+
+	#[test]
+	fn changing_provider_isolates_credentials_and_requires_inline_consent() {
+		let root = root("provider-keys");
+		ensure_active_profile_at(root.clone(), "workers = 1\n").unwrap();
+		let mut data = input();
+		data.api_key_source = Some(KeySource::Inline);
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		data.confirm_inline = true;
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert!(status.has_inline_key);
+		assert!(!serde_json::to_string(&status).unwrap().contains("secret-value"));
+		data.api_key = None;
+		data.model = "gemini-4-hydrogen".into();
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		data.api_key_source = Some(KeySource::File);
+		data.api_key = Some("test-google".into());
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert!(!status.has_inline_key);
+		let profile = root.join("profiles/default");
+		assert_eq!(std::fs::read_to_string(profile.join("credentials/gemini-api-key.txt")).unwrap(), "test-google");
+		let conf = std::fs::read_to_string(profile.join("conf.toml")).unwrap();
+		assert!(!conf.contains("secret-value") && !conf.contains("test-google"));
+		data.model = "grok-4.7".into();
+		data.api_key = None;
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		data.api_key = Some("test-xai".into());
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert_eq!(status.model, Some(data.model.clone()));
+		data.model = "claude-haiku-5-5".into();
+		data.api_key = None;
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		data.api_key = Some("test-anthropic".into());
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert_eq!(status.model, Some(data.model.clone()));
+		assert!(!serde_json::to_string(&status).unwrap().contains("test-anthropic"));
+		assert_eq!(std::fs::read_to_string(profile.join("credentials/anthropic-api-key.txt")).unwrap(), "test-anthropic");
+		assert_eq!(std::fs::read_to_string(profile.join("credentials/xai-api-key.txt")).unwrap(), "test-xai");
+		assert_eq!(std::fs::read_to_string(profile.join("credentials/gemini-api-key.txt")).unwrap(), "test-google");
+		data.api_key = None;
+		data.api_key_source = Some(KeySource::Environment);
+		data.api_key_env = Some("VAC_OPENAI_API_KEY".into());
+		assert!(configure_active_profile_ai_at(root.clone(), &data, true).is_err());
+		data.model = "gpt-6.3-astra".into();
+		let status = configure_active_profile_ai_at(root.clone(), &data, true).unwrap();
+		assert_eq!(status.api_key_env, data.api_key_env);
 		std::fs::remove_dir_all(root).unwrap();
 	}
 
@@ -995,6 +1114,22 @@ mod tests {
 			if change == "tools-edit" { assert_eq!(std::fs::read_to_string(&paths[2]).unwrap(), "[]\n"); }
 			std::fs::remove_dir_all(root).unwrap();
 		}
+	}
+
+	#[test]
+	fn model_change_selects_compatible_live_effort() {
+		let root = root("live-effort");
+		ensure_active_profile_at(root.clone(), "workers = 1\n").unwrap();
+		let mut request = input();
+		for (model, effort) in [("gpt-6-luna", "none"), ("gpt-6.3-astra", "low"), ("gpt-6.1-terra", "low")] {
+			request.model = model.into();
+			configure_active_profile_ai_at(root.clone(), &request, false).unwrap();
+			let saved = std::fs::read_to_string(root.join("profiles/default/conf.toml")).unwrap().parse::<DocumentMut>().unwrap();
+			assert_eq!(saved["ai"]["personas"][0]["openai_reasoning_effort"].as_str(), Some(effort));
+			request.expected_revision = Some(read_active_profile_ai_at(root.clone(), false).unwrap().revision);
+			request.api_key = None;
+		}
+		std::fs::remove_dir_all(root).unwrap();
 	}
 
 	#[test]

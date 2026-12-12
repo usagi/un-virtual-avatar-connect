@@ -20,10 +20,8 @@ import { eventsStore } from "./events.svelte";
 import { toastStore } from "./toasts.svelte";
 import {
 	findOpenFlowgraphPosition,
-	groupLayoutNeedsRepair,
 	layoutFlowgraph,
 	layoutFlowgraphWithGroups,
-	layoutNeedsRepair,
 	type FlowgraphLayoutGroup,
 	type FlowgraphLayoutNode,
 } from "./flowgraph/flowgraphLayout";
@@ -347,11 +345,7 @@ class FlowgraphStore {
 				: null;
 			this.undoStack = [];
 			this.redoStack = [];
-			const repairedLayout = this.repairOverlappingLayout();
 			this.currentState = "ok";
-			if (repairedLayout) {
-				toastStore.info("ノード配置を自動補正（未保存）", "重複または未配置の座標を接続順に再配置しました。元の配置には「元に戻す」で戻せます。保存するまでファイルは変更しません。");
-			}
 			return true;
 		} catch (e) {
 			if (request !== this.currentFileRequest) return false;
@@ -698,36 +692,6 @@ class FlowgraphStore {
 		if (nodeCount < 2) return false;
 		const positions = this.previewAutoLayoutPositions();
 		this.#pushHistory("Auto layout graph");
-		if (this.draftNodes) {
-			this.draftNodes = this.draftNodes.map((node) => ({ ...node, position: positions[node.id] ?? node.position ?? null }));
-		}
-		if (this.draftInstances) {
-			this.draftInstances = this.draftInstances.map((instance) => ({
-				...instance,
-				position: positions[instance.id] ?? instance.position ?? null,
-			}));
-		}
-		this.layoutRevision += 1;
-		return true;
-	}
-
-	/** 読み込み時に保存済み座標を検査し、衝突している場合だけdraftを自動補正する。 */
-	repairOverlappingLayout(): boolean {
-		const layoutNodes = this.layoutNodesForCurrentDraft();
-		if (layoutNodes.length < 2) return false;
-		const currentPositions: Partial<Record<string, [number, number]>> = {};
-		for (const node of this.draftNodes ?? []) {
-			if (node.position) currentPositions[node.id] = [node.position[0], node.position[1]];
-		}
-		for (const instance of this.draftInstances ?? []) {
-			if (instance.position) currentPositions[instance.id] = [instance.position[0], instance.position[1]];
-		}
-		const layoutGroups = this.layoutGroupsForCurrentDraft();
-		if (!layoutNeedsRepair(layoutNodes, currentPositions, 32) && !groupLayoutNeedsRepair(layoutNodes, currentPositions, layoutGroups)) {
-			return false;
-		}
-		const positions = this.previewAutoLayoutPositions();
-		this.#pushHistory("Repair overlapping layout");
 		if (this.draftNodes) {
 			this.draftNodes = this.draftNodes.map((node) => ({ ...node, position: positions[node.id] ?? node.position ?? null }));
 		}

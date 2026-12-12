@@ -573,6 +573,7 @@ mod tests {
 			vad_endpoint_ms: 600,
 			vad_pre_roll_ms: 400,
 			vad_min_speech_ms: 100,
+			diagnostic_phrases: Vec::new(),
 		};
 		let (code, message, resolution) = voice_start_failure_details(Some(&entry));
 		assert_eq!(code, "voice_vosk_model_missing");
@@ -604,6 +605,7 @@ mod tests {
 			vad_endpoint_ms: 600,
 			vad_pre_roll_ms: 400,
 			vad_min_speech_ms: 100,
+			diagnostic_phrases: Vec::new(),
 		};
 		let (code, message, resolution) = voice_start_failure_details(Some(&entry));
 		assert_eq!(code, "voice_whisper_backend_unavailable");

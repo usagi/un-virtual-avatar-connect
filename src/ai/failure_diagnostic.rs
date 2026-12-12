@@ -28,6 +28,7 @@ fn api_category(status: u16, body: &str) -> &'static str {
 	}
 	match status {
 		401 => "authentication",
+		402 => "quota_exhausted",
 		403 => "permission",
 		500..=599 => "provider_unavailable",
 		_ => "api",
@@ -79,6 +80,7 @@ mod tests {
 
 	#[test]
 	fn failure_diagnostic_preserves_status_through_context_without_body() {
+		assert_eq!(api_category(402, ""), "quota_exhausted");
 		let error = anyhow::Error::new(ResponsesClientError::Api {
 			status: 401,
 			body: "secret token and private prompt".into(),

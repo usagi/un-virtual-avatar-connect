@@ -3,6 +3,13 @@
 本ファイルは VAC (Virtual Avatar Connect) の主要な変更履歴を Phase 単位で記録する。
 個別の詳細設計は `docs/roadmap/phase-delta-spec.md` を参照。
 
+## [2.1.0]
+
+- Raid、フォロー、チャネポ交換の試験入力と実行結果の表示。
+- 「機能を探す」からFlowgraphを開く操作と、終了保留時の未保存ファイル名の表示。
+- AI共演者にGPT-6.3 Astra、Gemini、Grok、Claudeを追加。GUIでAPIキーの取得方法を設定可能に。
+- 指定した語句の確定字幕とWhisper入力音声を照合するための記録機能。
+
 ## [2.0.0]
 
 ### AI応答 — チャネルポイント交換の履行品質

@@ -305,6 +305,8 @@ mod tests {
 			observation_buffer: None,
 			api_key: None,
 			api_key_file: None,
+			api_key_env: None,
+			api_key_source: None,
 			model: None,
 			openai_model_policy: None,
 			custom_instructions: None,

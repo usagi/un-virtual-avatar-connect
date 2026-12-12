@@ -374,7 +374,9 @@ impl NodeDescriptor for VoiceIngressNode {
 					SocketValue::Int(700),
 				)
 				.description("final 後も発話権を保持する時間（ms）。続く文を別の AI 応答へ分割しにくくする。"),
-				PropertySpec::new("vad_threshold_db", "VAD Threshold", SocketType::Int, SocketValue::Int(-45))
+				PropertySpec::new("diagnostic_phrases", "Whisper diagnostic phrases", SocketType::String, SocketValue::String(String::new()))
+                    .description("確定字幕に含まれる語句を改行で指定。該当発話の認識入力WAVと確定字幕をセッション内に保存。空欄で無効。"),
+                PropertySpec::new("vad_threshold_db", "VAD Threshold", SocketType::Int, SocketValue::Int(-45))
 					.description("Whisperが発話とみなすRMS閾値（dBFS）。"),
 				PropertySpec::new("vad_endpoint_ms", "VAD Endpoint", SocketType::Int, SocketValue::Int(600))
 					.description("Whisperが発話終了とみなす連続無音時間（ms）。"),
@@ -530,6 +532,7 @@ impl PureNode for TwitchIngressNode {
 pub struct TwitchEventsubIngressNode;
 
 impl NodeDescriptor for TwitchEventsubIngressNode {
+	fn control_triggerable(&self) -> bool { true }
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.ingress.twitch_eventsub".into(),
