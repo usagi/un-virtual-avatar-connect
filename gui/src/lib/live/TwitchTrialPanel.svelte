@@ -47,7 +47,13 @@
 				</select>
 			</label>
 			<button type="button" class="rounded border px-3 py-2 text-sm" disabled={!selected || loading || open} onclick={prepare}>試験内容を設定…</button>
-		{:else}<p class="mt-2 text-sm">読み込まれた構成にTwitchイベント入力はありません。</p>{/if}
+		{:else}
+			<p class="mt-2 text-sm" role="status">読み込まれた構成にTwitchイベント入力はありません。</p>
+			<div class="mt-2 flex flex-wrap gap-2">
+				<button type="button" class="rounded border px-2 py-1 text-xs" onclick={() => tabNavStore.openFeature("flowgraph", "feature-library")}>通知テンプレートを見る</button>
+				<button type="button" class="rounded border px-2 py-1 text-xs" onclick={() => tabNavStore.openFeature("flowgraph", "flowgraph-studio")}>Studioで入力を確認</button>
+			</div>
+		{/if}
 	{/if}
 	{#if error}<p role="status" class="mt-2 break-words text-sm">{error}</p>{/if}
 	{#if target}<TwitchTrialDialog bind:open fqNodeId={selected} savedTarget={target} />{/if}

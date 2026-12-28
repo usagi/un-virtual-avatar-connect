@@ -1,5 +1,7 @@
 # VAC Control Panel (Phase VI-β)
 
+> 2.1 までの窓です。3.0.0 からの窓は [`apps/un-connect`](../apps/un-connect) で、この画面は配布物に入りません。
+
 [Virtual Avatar Connect](../README.md) の **Phase VI-α Control API** を使って、起動中の VAC を
 ブラウザから監視・操作するための Web GUI。
 
@@ -20,8 +22,8 @@ TypeScript を採用しているのは、VAC 本体の `ControlEvent` / `ReloadR
 ## 開発
 
 ```powershell
-# 1) VAC 本体を別ターミナルで起動しておく（既定 127.0.0.1:57000）
-cargo run
+# 1) 本体を別ターミナルで起動しておく（conf.toml に指定が無ければ 127.0.0.1:57000）
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- conf.toml
 
 # 2) GUI の dev サーバ（localhost:5173、VAC に proxy する）
 cd gui

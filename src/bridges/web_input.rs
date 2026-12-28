@@ -272,6 +272,7 @@ async fn forward(ep: &FlowgraphWebInputEndpoint, trigger: &Arc<Option<TriggerHan
 		ep.fixed_channel.clone()
 	};
 	let event = TriggerEvent::new(&ep.node_id)
+		.with_cause(Some(vac_core::cause::next()))
 		.with_exec("__trigger__")
 		.with_override("__content__", SocketValue::String(content))
 		.with_override("__source_actor__", SocketValue::String(actor))

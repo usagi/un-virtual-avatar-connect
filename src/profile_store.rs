@@ -9,9 +9,12 @@ pub mod dictionary_setup;
 pub mod dictionary_connection;
 pub(crate) use ai_setup::write_config_transaction;
 mod bundle;
+mod local_import;
 pub mod lifecycle;
+pub(crate) use ai_setup::saved_own_key;
 pub use ai_setup::{configure_profile_ai, read_profile_ai, AiSetupInput, AiSetupStatus};
 pub use bundle::{export_profile_bundle, import_profile_bundle};
+pub use local_import::{import_local_profile, Imported};
 
 const CONFIG_DIR_ENV: &str = "UN_VAC_CONFIG_DIR";
 const WINDOWS_APP_DIR: &str = "UN Virtual Avatar Connect";

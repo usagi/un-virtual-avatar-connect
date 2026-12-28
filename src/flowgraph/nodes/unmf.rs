@@ -15,10 +15,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use un_motion_frame_zenoh::{Subscriber, TopicMode, ZenohSessionBackend, ZenohTopicStrategy};
 use vac_motion::unmf;
-use zenoh::Wait;
+use un_link_session::Wait;
 
 const DEFAULT_UNMFZ_BASE_KEY: &str = "un-motion/frame";
-const DEFAULT_UNMFZ_SCHEMA_MAJOR: i64 = 1;
+const DEFAULT_UNMFZ_SCHEMA_MAJOR: i64 = 2;
 const UNMFZ_MATCHING_WAIT: Duration = Duration::from_millis(500);
 
 pub struct UnmfFromVmcNode;
@@ -93,9 +93,9 @@ impl NodeDescriptor for UnmfzEncodeNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.unmfz.encode".into(),
-			title: "UNMF/Z: Encode".into(),
+			title: "UNMF: Encode".into(),
 			category: "unmf".into(),
-			description: Some("UNMotionFrameをUNMF/Z MessagePack payload bytesへエンコードする。".into()),
+			description: Some("動きを UNMF 2 の Protobuf 形式に変換します。".into()),
 			inputs: vec![PortSpec::input("unmf", "UNMF", SocketType::Unmf)],
 			outputs: vec![PortSpec::output("payload", "Payload", SocketType::Bytes)],
 			properties: vec![],
@@ -124,9 +124,9 @@ impl NodeDescriptor for UnmfzDecodeNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.unmfz.decode".into(),
-			title: "UNMF/Z: Decode".into(),
+			title: "UNMF: Decode".into(),
 			category: "unmf".into(),
-			description: Some("UNMF/Z MessagePack payload bytesをUNMotionFrameへデコードする。".into()),
+			description: Some("UNMF 2 の Protobuf 形式または旧版の MessagePack 形式から動きを読み取ります。".into()),
 			inputs: vec![PortSpec::input("payload", "Payload", SocketType::Bytes)],
 			outputs: vec![PortSpec::output("unmf", "UNMF", SocketType::Unmf)],
 			properties: vec![],
@@ -140,9 +140,9 @@ impl NodeDescriptor for UnmfzResolveEndpointNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.unmfz.resolve_endpoint".into(),
-			title: "UNMF/Z: Resolve Endpoint".into(),
+			title: "UNLink: Resolve Endpoint".into(),
 			category: "unmf".into(),
-			description: Some("UNAA/Z app endpoint metadata から UNMF/Z の base key と topic mode を解決する。".into()),
+			description: Some("接続先の情報から、動きの送信に使うキーとトピックの形式を取得します。".into()),
 			inputs: vec![
 				PortSpec::input("endpoints", "Endpoints Metadata", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("app_id", "App ID", SocketType::String).with_default(SocketValue::String(String::new())),
@@ -203,9 +203,9 @@ impl NodeDescriptor for UnmfzPublishNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.unmfz.publish".into(),
-			title: "UNMF/Z: Publish".into(),
+			title: "UNLink: Publish".into(),
 			category: "unmf".into(),
-			description: Some("UNMotionFrame を UNMF/Z MessagePack として Zenoh に publish する。".into()),
+			description: Some("UNLink で動きを送信します。標準は UNMF 2 で、旧形式も指定できます。".into()),
 			inputs: vec![
 				PortSpec::exec_input("exec_in", "Exec"),
 				PortSpec::input("unmf", "UNMF", SocketType::Unmf),
@@ -214,7 +214,7 @@ impl NodeDescriptor for UnmfzPublishNode {
 					.with_default(SocketValue::String(String::new()))
 					.with_closed_string_variants(["", "frame", "primary_source", "stream_id"]),
 				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(0)),
-				PortSpec::input("endpoint", "UNAA/Z Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("endpoint", "UNLink Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("dry_run", "Dry Run", SocketType::Bool).with_default(SocketValue::Bool(false)),
 			],
 			outputs: vec![
@@ -246,7 +246,7 @@ impl EffectfulNode for UnmfzPublishNode {
 		let strategy = strategy_from_inputs(inputs)?;
 		let transport = unmfz_transport_from_ctx(ctx).await;
 		let key_expr = strategy.key_expr_for_frame(&frame);
-		let payload = unmf::encode_unmfz_payload(&frame).map_err(|e| NodeExecError::Generic(anyhow::anyhow!("{e}")))?;
+		let payload = unmf::encode_version(&frame, strategy.schema_major).map_err(|e| NodeExecError::Generic(anyhow::anyhow!("{e}")))?;
 		if get_optional_bool(inputs, "dry_run", false)? {
 			ctx.log(format!("unmfz.publish dry-run: {key_expr} ({} bytes)", payload.len()));
 			return Ok(unmfz_publish_ok(key_expr, payload.len()));
@@ -313,9 +313,9 @@ impl NodeDescriptor for UnmfzSubscribeNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.unmfz.subscribe".into(),
-			title: "UNMF/Z: Subscribe Once".into(),
+			title: "UNLink: Subscribe Once".into(),
 			category: "unmf".into(),
-			description: Some("Zenoh の UNMF/Z topic を購読し、exec 発火ごとに最大 1 フレーム受信する。".into()),
+			description: Some("UNLink で動きを購読し、実行するたびに最大1フレーム受け取ります。".into()),
 			inputs: vec![
 				PortSpec::exec_input("exec_in", "Exec"),
 				PortSpec::input("base_key_expr", "Base Key", SocketType::String).with_default(SocketValue::String(String::new())),
@@ -323,7 +323,7 @@ impl NodeDescriptor for UnmfzSubscribeNode {
 					.with_default(SocketValue::String(String::new()))
 					.with_closed_string_variants(["", "frame", "primary_source", "stream_id"]),
 				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(0)),
-				PortSpec::input("endpoint", "UNAA/Z Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("endpoint", "UNLink Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("timeout_ms", "Timeout ms", SocketType::Int).with_default(SocketValue::Int(0)),
 			],
 			outputs: vec![
@@ -648,6 +648,9 @@ pub(super) fn resolved_strategy_from_inputs(inputs: &InputMap) -> Result<Resolve
 	} else {
 		u16::try_from(schema_major).map_err(|_| NodeExecError::Generic(anyhow::anyhow!("schema_major out of u16 range")))?
 	};
+	if !matches!(schema_major, 1 | 2) {
+		return Err(NodeExecError::Generic(anyhow::anyhow!("unsupported UNMF/Z version: {schema_major}")));
+	}
 	parse_topic_mode(&mode)?;
 	Ok(ResolvedEndpointStrategy {
 		base_key_expr: base,
@@ -980,7 +983,7 @@ mod tests {
 		assert!(out.fired_exec.contains("on_success"));
 		assert_eq!(
 			out.data.get("key_expr"),
-			Some(&SocketValue::String("un/test/frame/v1/cam_main".into()))
+			Some(&SocketValue::String("un/test/frame/v2/cam_main".into()))
 		);
 		assert!(matches!(out.data.get("bytes_sent"), Some(SocketValue::Int(n)) if *n > 0));
 	}

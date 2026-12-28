@@ -35,6 +35,8 @@ pub struct FlowgraphVoiceIngress {
 	/// Whisper worker backend preference: auto, vulkan, or cpu.
 	#[cfg_attr(not(feature = "voice-whisper"), allow(dead_code))]
 	pub whisper_backend: String,
+	#[cfg_attr(not(feature = "voice-whisper"), allow(dead_code))]
+	pub whisper_short_context: bool,
 	/// Backend-specific GPU index. Empty means automatic dGPU selection.
 	#[cfg_attr(not(feature = "voice-whisper"), allow(dead_code))]
 	pub whisper_gpu_device: String,
@@ -116,6 +118,7 @@ impl FlowgraphVoiceIngress {
 					l
 				}
 			},
+			whisper_short_context: p.get("whisper_short_context").and_then(|v| v.as_bool().ok()).unwrap_or(false),
 			whisper_backend: {
 				let backend = get_str("whisper_backend").to_ascii_lowercase();
 				if matches!(backend.as_str(), "vulkan" | "cpu") {
@@ -264,6 +267,7 @@ mod tests {
 		props.insert("source".into(), SocketValue::String("mic1".into()));
 		props.insert("sample_rate".into(), SocketValue::Int(48000));
 		props.insert("language_code".into(), SocketValue::String("en".into()));
+		props.insert("whisper_short_context".into(), SocketValue::Bool(true));
 		props.insert("whisper_backend".into(), SocketValue::String("vulkan".into()));
 		props.insert("whisper_gpu_device".into(), SocketValue::String("1".into()));
 		props.insert("fixed_channel".into(), SocketValue::String("vc".into()));
@@ -290,6 +294,7 @@ mod tests {
 		assert_eq!(v.sample_rate, 48000);
 		assert_eq!(v.language_code, "en");
 		assert_eq!(v.whisper_backend, "vulkan");
+		assert!(v.whisper_short_context);
 		assert_eq!(v.whisper_gpu_device, "1");
 		assert_eq!(v.fixed_channel, "vc");
 		assert_eq!(v.partial_channel, "user");
@@ -317,6 +322,7 @@ mod tests {
 		assert_eq!(v.sample_rate, 16000);
 		assert_eq!(v.language_code, "ja");
 		assert_eq!(v.whisper_backend, "auto");
+		assert!(!v.whisper_short_context);
 		assert!(v.whisper_gpu_device.is_empty());
 		assert_eq!(v.partial_min_audio_ms, 1300);
 		assert_eq!(v.speech_floor_release_delay_ms, 700);

@@ -2,7 +2,7 @@
 
 Twitch コメントを sibling の TTS flowgraph に橋渡しする **multi-file サンプル**。
 
-> ソース: [`flowgraph.example/chat-echo/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/chat-echo/main.flowgraph.toml) + [`tts.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/chat-echo/tts.flowgraph.toml)
+> ソース: [`flowgraph.example/chat-echo/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-echo/main.flowgraph.toml) + [`tts.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-echo/tts.flowgraph.toml)
 
 ## ねらい
 
@@ -41,7 +41,7 @@ to = "./tts::speaker:exec_in"
 ## 実行手順
 
 1. `flowgraph.example/chat-echo/` の2ファイルを、操作対象プロファイルのFlowgraph保存先へ同じフォルダー構造で取り込む
-2. VAC 再起動（or GUI の「Reload」）
+2. U.N. Connect を始め直す
 3. `main` のTwitch入力ノードで、`channels` に受信する配信チャンネル名（`#`なし）を指定し、保存・適用する
 4. 配信チャットに発言し、VOICEVOXの読み上げを確認する
 
@@ -52,4 +52,4 @@ to = "./tts::speaker:exec_in"
 
 ## 関連ノード
 
-[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraph-ingress-twitch) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraphingresstwitch) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

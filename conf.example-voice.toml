@@ -48,6 +48,7 @@
 # # properties.model_path = "small"
 # # properties.language_code = "ja"
 # # properties.whisper_backend = "auto" # auto / vulkan / cpu
+# # properties.whisper_short_context = false # 10秒以内の発話を高速化。誤認識が増える場合はオフに戻す。
 # # properties.whisper_gpu_device = ""   # 空ならdGPU優先。明示時はVulkan device index
 
 

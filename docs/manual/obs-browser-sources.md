@@ -2,7 +2,24 @@
 
 UNVAC本体はOBSのブラウザソース向けに、透過背景の表示ページを配信する。Live画面の「BOS / OBS出力プレビュー」で見た目を確認し、生成されたURLをOBSへ登録する。
 
-## 配信用の基本構成
+## ふつうはこの1つ
+
+`http://127.0.0.1:46000/obs`
+
+字幕、お知らせ、演出を1枚の透過ページに重ねる。窓の「つなぐ相手 → OBS」に、使っているポートのアドレスが出る。見た目もそこで選ぶ。
+
+- HTML/CSS/JS で自分の画面を作る方法は [自分で作る配信画面](own-page.md)。
+- お知らせは、`obs.event.notice` の印が付いたデータを、チャンネルを問わず受け取り、順番に出す。文は `meta.screen_text`、無ければ本文。種類は `meta.event_type`、小見出しは `meta.quick_effect_label`。同じ `meta.event_id` は1度だけ出す。
+- 演出は `obs.effect.confetti`・`obs.effect.flash`・`obs.effect.frame`。クリップは `obs.clip` と `meta.clip_id`。
+- 字幕は `chat` と、`ai-synth`・`user` の新しい方。10秒で消える。
+- ページを開く前の出来事は出さない。
+- 見た目は、プロファイルの `stage.toml`、絵と音は `stage` フォルダーに保存する。
+- `/obs/preview` は、見本を繰り返す。
+- `/output` は、`output/index.html` を自作していればそれを、無ければこのページを返す。
+
+用途ごとに位置を分けたい時は、次の個別のページを使う。同じ内容が2重に出ないよう、`/obs` とは併用しない。
+
+## 用途別のページ
 
 UNVACが`127.0.0.1:46000`で動作している場合の推奨URL:
 

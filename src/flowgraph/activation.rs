@@ -54,6 +54,12 @@ pub fn file_effective_exec_active(fq: &str, meta: &FlowgraphFileActivationMeta, 
 	true
 }
 
+/// 配信の支度で休ませた配線か。その配線が中に置いた部品（`親/@部品`）も一緒に休む。
+fn is_paused(node_id: &str, paused: &[String]) -> bool {
+	let Some(fq) = file_fq_for_node_id(node_id) else { return false };
+	paused.iter().any(|p| fq.strip_prefix(p.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with("/@")))
+}
+
 /// 全ノード fq について exec 活性を解決する（欠損キーは [`TriggerGate::is_exec_active`] で true）。
 pub fn build_node_exec_active_map(
 	conf: &Conf,
@@ -63,6 +69,10 @@ pub fn build_node_exec_active_map(
 ) -> HashMap<String, bool> {
 	let mut out = HashMap::with_capacity(node_meta.len());
 	for (node_id, node) in node_meta {
+		if is_paused(node_id, &conf.paused_flows) {
+			out.insert(node_id.clone(), false);
+			continue;
+		}
 		let active = if !node.activation_chain.is_empty() {
 			node.activation_chain
 				.iter()
@@ -222,6 +232,19 @@ mod tests {
 		assert!(!file_effective_exec_active("f", &disabled, &conf, Some("daily")));
 		let no_modes: Conf = toml::from_str("workers=1").unwrap();
 		assert!(!file_effective_exec_active("f", &disabled, &no_modes, None));
+	}
+
+	#[test]
+	fn a_paused_flow_rests_with_the_parts_placed_inside_it() {
+		let paused = ["features/chat/main".to_string()];
+		for (id, rests) in [
+			("features/chat/main::in", true),
+			("features/chat/main/@voice::say", true),
+			("features/chat/main2::in", false),
+			("features/chat::in", false),
+		] {
+			assert_eq!(is_paused(id, &paused), rests, "{id}");
+		}
 	}
 
 	#[test]

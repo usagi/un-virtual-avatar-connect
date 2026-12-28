@@ -1,0 +1,73 @@
+# Twitch のコメントを、OBS の字幕と声にする。
+# 読み上げは OS 標準の音声なので、追加のアプリなしで動く。
+
+[meta]
+title = "コメントを読み上げる"
+description = "Twitch のコメントを、OBS の字幕と OS 標準の音声へ流す。"
+tags = ["twitch", "chat", "tts", "obs"]
+
+[[nodes]]
+id = "chat"
+feature = "flowgraph.ingress.twitch"
+position = [80, 200]
+
+[[nodes]]
+id = "subtitle"
+feature = "flowgraph.bos.output"
+position = [460, 80]
+properties.default_destination = "chat"
+
+[[nodes]]
+id = "engine"
+feature = "flowgraph.literal.string"
+position = [80, 440]
+properties.value = "os"
+
+[[nodes]]
+id = "non_blocking"
+feature = "flowgraph.literal.bool"
+position = [80, 540]
+properties.value = true
+
+[[nodes]]
+id = "lane"
+feature = "flowgraph.literal.string"
+position = [80, 640]
+properties.value = "chat"
+
+[[nodes]]
+id = "speak"
+feature = "flowgraph.tts.speak"
+position = [460, 340]
+
+[[edges]]
+from = "chat:exec_out"
+to = "subtitle:exec_in"
+
+[[edges]]
+from = "chat:content"
+to = "subtitle:content"
+
+[[edges]]
+from = "chat:source_actor"
+to = "subtitle:source_actor"
+
+[[edges]]
+from = "chat:exec_out"
+to = "speak:exec_in"
+
+[[edges]]
+from = "chat:content"
+to = "speak:text"
+
+[[edges]]
+from = "engine:value"
+to = "speak:engine"
+
+[[edges]]
+from = "non_blocking:value"
+to = "speak:non_blocking"
+
+[[edges]]
+from = "lane:value"
+to = "speak:lane"

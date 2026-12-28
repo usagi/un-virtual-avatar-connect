@@ -394,6 +394,7 @@ pub async fn stop_entry_graceful(pids: &[u32], cfg: ShutdownCfg) -> crate::Resul
 		return Ok(StopOutcome {
 			closed_windows: 0,
 			terminated_pids: 0,
+			remaining: 0,
 		});
 	}
 
@@ -405,6 +406,7 @@ pub async fn stop_entry_graceful(pids: &[u32], cfg: ShutdownCfg) -> crate::Resul
 		return Ok(StopOutcome {
 			closed_windows: 0,
 			terminated_pids: 0,
+			remaining: pids.len(),
 		});
 	}
 
@@ -479,6 +481,7 @@ pub async fn stop_entry_graceful(pids: &[u32], cfg: ShutdownCfg) -> crate::Resul
 		return Ok(StopOutcome {
 			closed_windows: closed,
 			terminated_pids: 0,
+			remaining: 0,
 		});
 	}
 
@@ -503,6 +506,7 @@ pub async fn stop_entry_graceful(pids: &[u32], cfg: ShutdownCfg) -> crate::Resul
 			Ok(StopOutcome {
 				closed_windows: closed,
 				terminated_pids: terminated,
+				remaining: remaining.len().saturating_sub(terminated),
 			})
 		}
 		RunWithShutdownAction::CloseOnly => {
@@ -516,6 +520,7 @@ pub async fn stop_entry_graceful(pids: &[u32], cfg: ShutdownCfg) -> crate::Resul
 			Ok(StopOutcome {
 				closed_windows: closed,
 				terminated_pids: 0,
+				remaining: remaining.len(),
 			})
 		}
 		RunWithShutdownAction::LeaveRunning => unreachable!("先頭で早期 return 済み"),
@@ -601,6 +606,18 @@ pub async fn stop_all_graceful(registry: &Arc<RwLock<ManagedAppRegistry>>) -> Ve
 pub struct StopOutcome {
 	pub closed_windows: usize,
 	pub terminated_pids: usize,
+	/// 待っても終わらなかった数。
+	pub remaining: usize,
+}
+
+/// 閉じるよう頼んで待つ。保存の確認などで残っても、強制終了はしない。
+pub async fn close_politely(pids: &[u32], cfg: ShutdownCfg) -> Result<(), String> {
+	let outcome = stop_entry_graceful(pids, ShutdownCfg { action: RunWithShutdownAction::CloseOnly, ..cfg }).await.map_err(|e| e.to_string())?;
+	match outcome {
+		StopOutcome { remaining: 0, .. } => Ok(()),
+		StopOutcome { closed_windows: 0, .. } => Err("閉じられる窓がありません。アプリの側で終えてください。".into()),
+		_ => Err("まだ閉じていません。アプリが、保存するかなどを尋ねていないか見てください。".into()),
+	}
 }
 
 /// Windows: 指定 PID 集合の「表示可能なトップレベルウィンドウ」にクローズ通知を送る。

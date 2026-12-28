@@ -1,0 +1,113 @@
+/* UNArtDesign 1.0. Load after theme-preview.css and legacy sheets.
+   Put data-un-bridge on the same application wrapper as data-un-theme.
+   Rebind aliases on every surface: var() resolves where the alias is declared. */
+[data-un-bridge]:is([data-un-theme="lunar-eclipse"], [data-un-theme="annular-eclipse"]),
+[data-un-bridge][data-un-theme="lunar-eclipse"] [data-un-surface="shadow"] {
+  color-scheme: dark;
+}
+
+[data-un-bridge][data-un-theme="midnight-sun"],
+[data-un-bridge][data-un-theme="lunar-eclipse"] [data-un-surface="moon"] {
+  color-scheme: light;
+}
+
+:is([data-un-theme="lunar-eclipse"], [data-un-theme="annular-eclipse"], [data-un-theme="midnight-sun"])[data-un-bridge~="controls"] {
+  &, & [data-un-surface] {
+    --un-color-background: var(--un-surface);
+    --un-color-panel: var(--un-surface);
+    --un-color-raised: var(--un-surface);
+    --un-color-field: var(--un-surface);
+    --un-color-text: var(--un-text);
+    --un-color-muted: var(--un-secondary);
+    --un-color-border: var(--un-boundary);
+    --un-color-outline: var(--un-boundary);
+    --un-color-focus: var(--un-focus);
+    --un-color-disabled: var(--un-surface);
+    --un-color-on-disabled: var(--un-secondary);
+    --un-color-hover: color-mix(in srgb, var(--un-text) 6%, var(--un-surface));
+    --un-color-accent: var(--un-secondary);
+    --un-color-on-accent: var(--un-surface);
+    --un-color-accent-hover: var(--un-text);
+    --un-switch-end: var(--un-text);
+  }
+
+  & .un-field {
+    --un-color-border: var(--un-boundary);
+  }
+
+  & .un-button {
+    --un-color-raised: var(--un-surface);
+  }
+
+  & .un-button.un-primary {
+    --un-color-accent: var(--un-primary);
+    --un-color-on-accent: var(--un-on-primary);
+    --un-color-accent-hover: color-mix(in srgb, var(--un-on-primary) 8%, var(--un-primary));
+  }
+
+  /* A selected option is not a primary action. Underline survives forced colors. */
+  & .un-segmented {
+    --un-color-border: var(--un-boundary);
+    --un-color-accent: var(--un-color-hover);
+    --un-color-on-accent: var(--un-text);
+    --un-color-accent-hover: color-mix(in srgb, var(--un-text) 10%, var(--un-surface));
+  }
+
+  & .un-segmented > button:is(.active, [aria-pressed="true"]) {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.16em;
+  }
+
+  & :is(.un-button, .un-field, .un-segmented > button, .un-switch):disabled {
+    opacity: 1;
+    border-style: dashed;
+    cursor: default;
+  }
+
+  @media (forced-colors: none) {
+    & :is(.un-button, .un-segmented > button):enabled:active {
+      box-shadow: inset 0 0 0 2px currentColor;
+    }
+  }
+}
+
+/* Only neutral series roles. Preserve product accents, status and canvas data. */
+:is([data-un-theme="lunar-eclipse"], [data-un-theme="annular-eclipse"], [data-un-theme="midnight-sun"])[data-un-bridge~="series"] {
+  /* body already resolved its legacy colors. Paint only the opted-in root;
+     descendants may be transparent, live previews or product-specific layers. */
+  color: var(--un-text);
+  background-color: var(--un-surface);
+
+  &, & [data-un-surface] {
+    --un-bg: var(--un-surface);
+    --un-panel: var(--un-surface);
+    --un-panel-raised: color-mix(in srgb, var(--un-text) 4%, var(--un-surface));
+    --un-border: var(--un-boundary);
+    --un-muted: var(--un-secondary);
+    --bg: var(--un-bg);
+    --panel: var(--un-panel);
+    --panel-subtle: var(--un-panel-raised);
+    --border: var(--un-border);
+    --text: var(--un-text);
+    --muted: var(--un-muted);
+    --color-surface-50-950: var(--un-bg);
+    --color-surface-100-900: var(--un-panel);
+    --color-surface-200-800: var(--un-panel-raised);
+    --color-surface-300-700: var(--un-border);
+    --color-surface-500: var(--un-muted);
+    --color-surface-600-400: var(--un-muted);
+    --color-surface-700-300: var(--un-text);
+    --color-surface-800-200: var(--un-text);
+    --color-surface-900-100: var(--un-text);
+    --color-surface-950-50: var(--un-text);
+    --vac-chrome-border: var(--un-boundary);
+    --vac-focus-ring: var(--un-focus);
+  }
+
+  /* The legacy series sheet draws focus using the product accent. */
+  @media (forced-colors: none) {
+    html[data-un-design] & :is(button, input, select, textarea):focus-visible {
+      outline-color: var(--un-focus);
+    }
+  }
+}

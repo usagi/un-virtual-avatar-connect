@@ -80,7 +80,7 @@ async fn capture_concurrent_scope(mode_gap: bool, no_inactive_request: bool) {
     persona.api_key=Some("local-capture-only".into());persona.openai_stream=Some(true);persona.openai_max_in_flight=Some(2);
     persona.observe.triggers=vec!["user".into()];persona.observe.include_all=true;
     persona.turn_management=Some(super::super::config::AiTurnManagementConf {enabled:true,visual_history_enabled:true,..Default::default()});
-    let mut service=AiService::new(persona,state.clone(),None,None,None,Arc::new(AtomicBool::new(false)),Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
+    let mut service=AiService::new(persona,state.clone(),Arc::new(AtomicBool::new(false)),Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
     service.client=ResponsesClient::new(ResponsesClientConfig {api_key:"local-capture-only".into(),base_url:format!("http://{address}"),..Default::default()}).unwrap();
     async fn trigger(state:&crate::SharedState)->Observation {
         let datum=ChannelDatum::new("user".into(),"今の画面を見て".into()).with_flag(ChannelDatum::FLAG_IS_FINAL);
@@ -178,7 +178,7 @@ active_modes = ["streaming"]
     let state=crate::State::new(&conf,Arc::new(Mutex::new(crate::AudioSink::open_default().unwrap())),crate::shutdown::ShutdownBroker::new()).await.unwrap();
     *state.read().await.runtime_mode_id.write().unwrap() = Some("streaming".into());
     let mut diagnostics=state.read().await.control_event_tx.subscribe();
-    let mut service=AiService::new(persona,state.clone(),None,None,None,Arc::new(AtomicBool::new(false)),Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
+    let mut service=AiService::new(persona,state.clone(),Arc::new(AtomicBool::new(false)),Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
     service.client=ResponsesClient::new(ResponsesClientConfig {api_key:"local-capture-only".into(),base_url:format!("http://{address}"),..Default::default()}).unwrap();
     let mut frame_ids=Vec::new();
     for (round,(path,scene,source,prompt,age_seconds)) in [
@@ -309,8 +309,7 @@ async fn capture_saved_tool_continuation() {
     let state = crate::State::new(&conf, audio, crate::shutdown::ShutdownBroker::new()).await.unwrap();
     // The saved fixture has prior frame 1, current frame 2 and trigger 3.
     for _ in 0..3 { ChannelDatum::new("fixture".into(), String::new()); }
-    let ctx = ToolContext { state: state.clone(), persona_label: "kaltsit".into(), effect_channel: "effect".into(), effect_allowed_channels: std::env::var("UNVAC_CAPTURE_EFFECT_CHANNELS").ok().map(|value| serde_json::from_str(&value).unwrap()),
-        twitch_eventsub: None, twitch_moderator: None, twitch_default_broadcaster_login: None };
+    let ctx = ToolContext { state: state.clone(), persona_label: "kaltsit".into(), effect_channel: "effect".into(), effect_allowed_channels: std::env::var("UNVAC_CAPTURE_EFFECT_CHANNELS").ok().map(|value| serde_json::from_str(&value).unwrap()) };
     let client = ResponsesClient::new(ResponsesClientConfig {
         api_key: "local-capture-only".into(), base_url: format!("http://{address}"), ..Default::default()
     }).unwrap();
@@ -385,7 +384,7 @@ async fn capture_saved_image_production_request() {
     conf.runtime_dir = Some(output.parent().unwrap().join("runtime"));
     let audio = Arc::new(Mutex::new(crate::AudioSink::open_default().unwrap()));
     let state = crate::State::new(&conf, audio, crate::shutdown::ShutdownBroker::new()).await.unwrap();
-    let mut service = AiService::new(persona, state.clone(), None, None, None,
+    let mut service = AiService::new(persona, state.clone(),
         Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
     service.client = ResponsesClient::new(ResponsesClientConfig {
         api_key: "local-capture-only".into(), base_url: format!("http://{address}"), ..Default::default()
@@ -497,7 +496,7 @@ async fn saved_visual_settings_drive_first_provider_input() {
         let reopened=crate::Conf::new_noop_probe(path.clone()).unwrap();
         assert_eq!(reopened.ai.personas[0].turn_management.as_ref().unwrap().past_screen_image_enabled,enabled);
         let state=crate::State::new(&reopened,Arc::new(Mutex::new(crate::AudioSink::open_default().unwrap())),crate::shutdown::ShutdownBroker::new()).await.unwrap();
-        let mut service=AiService::new(reopened.ai.personas[0].clone(),state.clone(),None,None,None,
+        let mut service=AiService::new(reopened.ai.personas[0].clone(),state.clone(),
             Arc::new(AtomicBool::new(false)),Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
         service.client=ResponsesClient::new(ResponsesClientConfig {api_key:"local-capture-only".into(),base_url:format!("http://{address}"),..Default::default()}).unwrap();
         for (round,pixel) in ["bmV3LWZpcnN0","bmV3LXNlY29uZA=="].into_iter().enumerate() {
@@ -558,7 +557,7 @@ async fn failure_diagnostic_real_transport_recovers_quota_then_parse_failure() {
     persona.observe.triggers = vec!["user".into()];
     persona.observe.include_all = true;
     persona.turn_management = Some(super::super::config::AiTurnManagementConf {enabled:true,..Default::default()});
-    let mut service = AiService::new(persona, state.clone(), None, None, None,
+    let mut service = AiService::new(persona, state.clone(),
         Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
     service.client = ResponsesClient::new(ResponsesClientConfig {api_key:"local-capture-only".into(),base_url:format!("http://{address}"),..Default::default()}).unwrap();
     let health = state.read().await.runtime_health.clone();

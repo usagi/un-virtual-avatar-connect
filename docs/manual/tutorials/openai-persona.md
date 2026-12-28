@@ -2,7 +2,7 @@
 
 AI Persona（OpenAI Responses API）を独立サービスとして運用し、その発話を Flowgraph で受けて TTS に流すサンプル。
 
-> ソース: [`flowgraph.example/openai-persona/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/openai-persona/main.flowgraph.toml) + [`conf.example-openai-chat.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-openai-chat.toml)
+> ソース: [`flowgraph.example/openai-persona/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/openai-persona/main.flowgraph.toml) + [`conf.example-openai-chat.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-chat.toml)
 
 > **注記 (Phase χ)**: このサンプルの AI ペルソナは OpenAI **Responses API (`/v1/responses`)** を使う。旧 Chat Completions (`/v1/chat/completions`) 経路は撤去済み。設定ファイル名に `-chat` が残っているのは歴史的経緯で、内容は Responses API 用。
 
@@ -13,6 +13,8 @@ AI Persona（OpenAI Responses API）を独立サービスとして運用し、�
 Anthropic Claude では Haiku 5.5、Sonnet 5.5、Opus 5.5、Fable 5.2 を選べる。[Claude Console](https://platform.claude.com/) で発行した API キーを使う。会話・添付画像・ツール結果は選択したサービスに送信される。AI Analyze では `claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5`、`claude-fable-5-2` と low / medium / high を指定できる。
 
 xAI Grok では `grok-4.7` または `grok-4.3` を選べる。[xAI Console](https://console.x.ai/) で発行したAPIキーを使う。新規設定では4.3は応答速度を優先して推論なし、4.7は low で開始する。既存の対応する推論設定は保持される。AI Analyze ではモデル名と `reasoning_effort` を指定する。4.3 は none / low / medium、4.7 は low / medium / high / xhigh に対応。
+
+自分で動かしている OpenAI 互換のサーバー（llama.cpp、Ollama、LM Studio など）も選べる。`server_url` に `/v1` までのアドレスを書く。鍵が要らなければ `api_key_source = "none"` とする。手順は [取扱説明書](../../manual.ja.md) にある。
 
 Google Gemini では Hydrogen、Neon、Carbon を選択できる。APIキーは [Google AI Studio](https://aistudio.google.com/apikey) で発行する。複数アカウントを使う場合は、発行先のプロジェクトとその請求階層を確認する。
 
@@ -113,4 +115,4 @@ fixtureの各caseには`avatar_intent = "any" | "required" | "forbidden"`を指�
 
 ## 関連ノード
 
-[`flowgraph.ingress.ai_response`](../node-catalog.md#flowgraph-ingress-ai-response) / [`flowgraph.ingress.ai_speech`](../node-catalog.md#flowgraph-ingress-ai-speech) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.ingress.ai_response`](../node-catalog.md#flowgraphingressai_response) / [`flowgraph.ingress.ai_speech`](../node-catalog.md#flowgraphingressai_speech) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

@@ -115,6 +115,14 @@ pub fn spawn_program_with_root(
 		let shutdown = async move {
 			let _ = shutdown_rx.recv().await;
 		};
+		const HEALTH_KEY: &str = "flowgraph_worker";
+		let health = match ctx.state_handle.as_ref().and_then(Weak::upgrade) {
+			Some(state) => Some(state.read().await.runtime_health.clone()),
+			None => None,
+		};
+		if let Some(health) = &health {
+			health.clear(HEALTH_KEY).await;
+		}
 		match program
 			.run_forever_with_bus_and_commands(&mut ctx, trigger_for_ctx, rx, Some(command_rx), shutdown, trigger_gate)
 			.await
@@ -124,7 +132,22 @@ pub fn spawn_program_with_root(
 				run.generation,
 				run.exec_count.len()
 			),
-			Err(e) => log::error!("《Flowgraph》 ランタイムワーカー異常終了: {e:?}"),
+			Err(e) => {
+				log::error!("《Flowgraph》 ランタイムワーカー異常終了: {e:?}");
+				if let Some(health) = health {
+					health
+						.report(crate::runtime_health::RuntimeIssue::error(
+							HEALTH_KEY,
+							HEALTH_KEY,
+							"flowgraph_worker_stopped",
+							format!("配線の実行が止まった: {e}"),
+							"再読込するまで、配線で組んだ動作がすべて止まる。",
+							"flowgraph",
+							None,
+						))
+						.await;
+				}
+			}
 		}
 	});
 	(trigger, command, shutdown_tx, join, runtime_trace)

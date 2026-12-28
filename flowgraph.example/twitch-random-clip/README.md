@@ -13,7 +13,7 @@ IRC ingress → `twitch.clip_command` → 保存済みトークン取得・検�
 
 ## OBS
 
-通知先は `stream-alerts`。Webサーバーの `/obs-template/effect?channel=stream-alerts&limit=100` をブラウザソースで表示する。クリップIDだけをプレイヤーURLに組み立て、任意URLをiframeへ通さない。タイトルはHTMLエスケープする。
+通知先は `stream-alerts`。Webサーバーの `/obs` をブラウザソースで表示する。クリップIDだけをプレイヤーURLに組み立て、任意URLをiframeへ通さない。タイトルはHTMLエスケープする。
 
 通知とクリップは順番に表示。ページ起動前の要求は再生せず、同じ要求をpollごとに再生し直さない。動画尺＋5秒でiframeを破棄する。Twitchのクリップ埋め込みは終了イベントを公開していないため、実際の再生完了との同期ではない。読込遅延が5秒を超えると末尾が欠ける可能性がある。
 

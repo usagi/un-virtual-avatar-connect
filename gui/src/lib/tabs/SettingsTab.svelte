@@ -4,6 +4,7 @@
 	/** 永続profileと外観を主面に置き、runtime操作は必要時だけ開示する。 */
 	import PingStatus from "../PingStatus.svelte";
 	import ReloadPanel from "../ReloadPanel.svelte";
+	import { preserveThemeEdit } from "../../vendor/unuit/theme-choice";
 	import { VAC_THEMES, vacThemeStore, type VacThemeId } from "../theme.svelte";
 	import DesktopProfileManagerPanel from "./DesktopProfileManagerPanel.svelte";
 	import ProfileManagerPanel from "./ProfileManagerPanel.svelte";
@@ -29,7 +30,7 @@
 
 <section class="grid gap-5">
 	<header>
-		<h2 class="text-xl font-semibold">設定</h2>
+		<h2 class="un-detail-title text-xl font-semibold">設定</h2>
 		<p class="text-sm opacity-60">プロファイルとアプリの表示を管理する。</p>
 	</header>
 
@@ -64,17 +65,18 @@
 		<section class="vac-panel" aria-labelledby="appearance-heading">
 			<header class="vac-panel-header px-4 py-3">
 				<h3 id="appearance-heading" class="text-sm font-semibold">テーマ</h3>
-				<p class="mt-0.5 text-xs opacity-55">画面の配色を選択する。</p>
+				<p class="mt-0.5 text-xs opacity-55">操作画面の配色。配信映像には影響しません。</p>
 			</header>
-			<div class="grid gap-2 p-4 sm:grid-cols-2" role="radiogroup" aria-label="GUI テーマ">
+			{#if vacThemeStore.error}<p role="alert" class="px-4">{vacThemeStore.error}</p>{/if}
+			<div class="grid gap-2 p-4 sm:grid-cols-2" role="group" aria-label="GUI テーマ">
 				{#each VAC_THEMES as theme (theme.id)}
 					{@const active = vacThemeStore.current === theme.id}
 					<button
 						type="button"
-						role="radio"
 						class="vac-theme-choice rounded border p-3 text-left transition-colors"
 						class:is-active={active}
-						aria-checked={active}
+						aria-pressed={active}
+						onmousedown={preserveThemeEdit}
 						onclick={() => setTheme(theme.id)}
 					>
 						<span class="flex min-w-0 items-center gap-3">
@@ -83,7 +85,7 @@
 								<span class="block truncate text-sm font-semibold">{theme.label}</span>
 								<span class="block truncate text-xs opacity-60">{theme.tone}</span>
 							</span>
-							{#if active}<span class="vac-theme-active-badge shrink-0">選択中</span>{/if}
+							<span class="vac-theme-active-badge shrink-0" class:invisible={!active}>選択中</span>
 						</span>
 					</button>
 				{/each}

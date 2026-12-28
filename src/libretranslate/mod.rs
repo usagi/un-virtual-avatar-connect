@@ -356,6 +356,57 @@ pub struct TranslateResponse {
 	pub translated_text: String,
 }
 
+// The bundled ja_en model sometimes produces a blog availability notice for a
+// late-reply apology. Require both the exact spurious output and a whole
+// matching source sentence, so real notices and unrelated subtitles survive.
+fn repair_ja_en_notice<'a>(source: &str, target: &str, text: &str, translated: &'a str) -> &'a str {
+	if source != "ja"
+		|| target != "en"
+		|| !matches!(
+			translated.trim().trim_end_matches('.'),
+			"Sorry, this entry is only available in Japanese" | "Sorry, this entry is only available in 日本語"
+		) {
+		return translated;
+	}
+	let text = text.trim().trim_end_matches(['。', '！', '!']);
+	let Some(rest) = ["返事", "返信", "返答", "お返事"].iter().find_map(|word| text.strip_prefix(word)) else {
+		return translated;
+	};
+	let Some(end) = ["が遅くなって", "が遅れて"].iter().find_map(|part| rest.strip_prefix(part)) else {
+		return translated;
+	};
+	match end.trim_start_matches('、') {
+		"ごめん" | "ごめんね" => "Sorry for the late reply.",
+		"ごめんなさい" | "すみません" | "申し訳ありません" => "I'm sorry for the late reply.",
+		_ => translated,
+	}
+}
+
+#[test]
+fn repair_only_spurious_late_reply_notice() {
+	let bad = "Sorry, this entry is only available in Japanese.";
+	assert_eq!(
+		repair_ja_en_notice("ja", "en", "返事が遅くなってごめん。", bad),
+		"Sorry for the late reply."
+	);
+	assert_eq!(
+		repair_ja_en_notice("ja", "en", "返信が遅れて申し訳ありません。", bad),
+		"I'm sorry for the late reply."
+	);
+	for text in [
+		"この記事は日本語でのみ閲覧できます。",
+		"返事が遅くなってごめん。次は駅です。",
+		"返事が遅くなってごめん、と言った。",
+	] {
+		assert_eq!(repair_ja_en_notice("ja", "en", text, bad), bad);
+	}
+	assert_eq!(
+		repair_ja_en_notice("ja", "en", "返事が遅くなってごめん。", "Sorry I'm late."),
+		"Sorry I'm late."
+	);
+	assert_eq!(repair_ja_en_notice("ja", "de", "返事が遅くなってごめん。", bad), bad);
+}
+
 pub async fn translate(base: &str, source: &str, target: &str, text: &str) -> Result<String, String> {
 	let url = format!("{}/translate", base.trim_end_matches('/'));
 	let client = reqwest::Client::builder()
@@ -375,5 +426,5 @@ pub async fn translate(base: &str, source: &str, target: &str, text: &str) -> Re
 		return Err(format!("LibreTranslate HTTP {}: {}", status, t));
 	}
 	let tr: TranslateResponse = resp.json().await.map_err(|e| e.to_string())?;
-	Ok(tr.translated_text)
+	Ok(repair_ja_en_notice(source, target, text, &tr.translated_text).to_owned())
 }

@@ -281,6 +281,11 @@ impl StatefulNode for DictionaryReplaceNode {
 	}
 }
 
+/// ノードを通さずに、同じ決まりで読みを当てる。
+pub(crate) fn replace_text(content: &str, table: &Table) -> String {
+	replace_with(content, &CompiledDictionary::compile(table)).0
+}
+
 fn replace_with(content: &str, dict: &CompiledDictionary) -> (String, usize) {
 	if dict.is_empty() {
 		return (content.to_string(), 0);

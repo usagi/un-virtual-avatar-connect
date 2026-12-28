@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tick } from 'svelte';
  import { requestPurposeResponse } from "../api";
  import { api } from '../api';
  import { flowgraphStore } from '../flowgraphStore.svelte';
@@ -104,9 +105,17 @@
  // An operation result describes this inventory snapshot, not later restores,
  // imports or a different profile loaded elsewhere in the interface.
  let resultTree = $state.raw<typeof flowgraphStore.tree>(null);
- async function inspect(pack:(typeof FEATURE_PACKS)[number]) {
+ let origin: HTMLButtonElement | undefined;
+ let confirmation = $state<HTMLElement>();
+ let failure = $state<HTMLElement>();
+ function reveal(element?: HTMLElement) {
+  if (!element?.isConnected) return;
+  element.scrollIntoView({block:'center'});
+  element.focus({preventScroll:true});
+ }
+ async function inspect(pack:(typeof FEATURE_PACKS)[number], button: HTMLButtonElement) {
   if(busy || flowgraphStore.mutating) return;
-  busy=true; error=''; result=''; preview=null; removal=null; chosen=pack; purposeSnapshot=null;
+  busy=true; error=''; result=''; preview=null; removal=null; chosen=pack; purposeSnapshot=null; origin=button;
   try {
    importRoot=flowgraphStore.tree?.root_dir ?? '';
    if(!importRoot) throw Error('取込先を確認できません。ファイル一覧を更新してください。');
@@ -121,6 +130,10 @@
    const next=namedInstall ? await purposeRequest('preview',{expected:purposeSnapshot,archive:Array.from(featureZip(pack.source,pack.title)),options:{dry_run:true,target_prefix:`features/${pack.id}`,on_conflict_file:'skip'}}) : await api.flowgraphImportZip(featureZip(pack.source),{dry_run:true,expected_root:importRoot,target_prefix:`features/${pack.id}`,on_conflict_file:'skip'});
    if(next.kind==='preview') preview=next;
   } catch(e) { error=String(e); } finally { busy=false; }
+  await tick();
+  if (origin===button && (document.activeElement===button || document.activeElement===document.body)) {
+   reveal(error ? failure : confirmation);
+  }
  }
  async function install() {
   if(busy || flowgraphStore.mutating || !chosen || !preview || preview.conflicts.length || flowgraphStore.isDirty) return;
@@ -195,7 +208,7 @@
    <article class="rounded border border-surface-300-700 p-3">
     <h3 class="text-sm font-semibold">{pack.title}</h3><p class="my-2 text-xs">{pack.description}</p>
     <p class="text-xs opacity-65">必要なもの: {pack.needs}</p>
-    <button class="mt-3 rounded border px-3 py-1.5 text-xs" disabled={busy || flowgraphStore.mutating} onclick={()=>void inspect(pack)}>追加内容を確認: {pack.title}</button>
+    <button class="mt-3 rounded border px-3 py-1.5 text-xs" disabled={busy || flowgraphStore.mutating} onclick={event=>void inspect(pack,event.currentTarget)}>追加内容を確認: {pack.title}</button>
     <FeatureUsageGuide packId={pack.id} />
    </article>
   {/each}
@@ -239,16 +252,17 @@
   <button class="ml-3" disabled={busy} onclick={()=>removal=null}>キャンセル</button>
  </section>
  {/if}
- {#if error}<p role="alert" class="mt-3 text-sm text-error-500">{error}</p>{/if}
+ {#if error}<p bind:this={failure} tabindex="-1" role="alert" class="mt-3 text-sm text-error-500">{error}</p>{/if}
  {#if chosen && preview}
  <section class="mt-4 rounded border border-primary-500 p-3" aria-label="機能の追加内容">
-  <h3 class="font-semibold">{chosen.title}</h3><p class="my-2 break-all text-xs">操作対象: {scope}</p>
+  <h3 bind:this={confirmation} tabindex="-1" class="font-semibold">追加内容の確認　{chosen.title}</h3><p class="my-2 break-all text-xs">操作対象: {scope}</p>
   <p class="my-2 break-all text-xs">保存フォルダー: {importRoot}</p>
   <ul class="text-xs">{#each preview.entries as entry}<li>保存先: {entry.dest_path}</li>{/each}</ul>
   <p class="mt-2 text-xs">追加するとFlowgraph全体を再読み込みし、処理を開始します。一時状態は初期化される場合があります。{chosen.needs}</p>
   {#if preview.conflicts.length}<p role="status" class="mt-2 text-xs">同じ保存先が既にあります。重複追加しません。Studioのファイル一覧から編集できます。</p>{/if}
   {#if flowgraphStore.isDirty}<p class="mt-2 text-xs">編集中の変更を先に保存してください。</p>{/if}
   <button class="mt-3 rounded bg-primary-500 px-3 py-2 text-xs text-white" disabled={busy || flowgraphStore.mutating || flowgraphStore.isDirty || preview.conflicts.length>0} onclick={()=>void install()}>このVACへ追加して適用</button>
+  <button type="button" class="ml-3 rounded border px-3 py-2 text-xs" disabled={busy} onclick={()=>{preview=null; reveal(origin)}}>一覧に戻る</button>
  </section>
  {/if}
  {#if result && resultTree === flowgraphStore.tree}<p role="status" class="mt-3 text-sm">{result}</p>{/if}

@@ -4,6 +4,7 @@ use crate::flowgraph::node::{
 	PropertySpec, StatefulCtx, StatefulNode,
 };
 use crate::flowgraph::socket::{SocketType, SocketValue};
+use crate::web_interface::stage::feed::{Facts, Reward};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::{
@@ -40,7 +41,27 @@ fn text(v: &Value, key: &str) -> String {
 		.take(160)
 		.collect()
 }
-fn notice(kind: &str, e: &Value, templates: &Value) -> Option<(String, String, String)> {
+struct Notice {
+	/// 自作の画面へ、文に埋もれさせず渡す事実。
+	facts: Facts,
+	content: String,
+	/// 配信の画面に出す文。チャット向けのアドレスは入れない。
+	screen: String,
+	label: &'static str,
+	login: String,
+}
+
+/// `{url}` を含む文を、前の文の終わりから丸ごと外す。
+fn without_url(template: &str) -> String {
+	let mut kept = template.to_string();
+	while let Some(at) = kept.find("{url}") {
+		let from = kept[..at].rfind(['。', '！', '？', '!', '?', '.']).map_or(0, |i| i + kept[i..].chars().next().map_or(1, char::len_utf8));
+		kept.replace_range(from..at + "{url}".len(), "");
+	}
+	kept
+}
+
+fn notice(kind: &str, e: &Value, templates: &Value) -> Option<Notice> {
 	let anonymous = e["is_anonymous"].as_bool() == Some(true);
 	let actor = if anonymous {
 		"匿名の方".into()
@@ -58,6 +79,7 @@ fn notice(kind: &str, e: &Value, templates: &Value) -> Option<(String, String, S
 		"channel.subscribe" if e["is_gift"].as_bool() != Some(true) => ("SUBSCRIBE", "{user}さん、サブスクありがとう！", actor),
 		"channel.subscription.message" => ("RESUBSCRIBE", "{user}さん、{months}か月のサブスクありがとう！", actor),
 		"channel.subscription.gift" => ("GIFT SUBS", "{user}から{count}件のサブギフト。ありがとう！", actor),
+		"channel.cheer" => ("CHEER", if anonymous { "匿名の方、{count}ビッツありがとう！" } else { "{user}さん、{count}ビッツありがとう！" }, actor),
 		"channel.raid" => (
 			"RAID",
 			"{user}さんが{count}人とRaidに来てくれた。ようこそ！ 配信はこちら → {url}",
@@ -81,14 +103,36 @@ fn notice(kind: &str, e: &Value, templates: &Value) -> Option<(String, String, S
 	if kind == "channel.raid" && url.is_empty() {
 		return None;
 	}
-	let count = e[if kind == "channel.raid" { "viewers" } else { "total" }].as_u64();
+	let count = e[match kind {
+		"channel.raid" => "viewers",
+		"channel.cheer" => "bits",
+		_ => "total",
+	}]
+	.as_u64();
 	let months = e["cumulative_months"].as_u64();
-	if matches!(kind, "channel.raid" | "channel.subscription.gift") && count.is_none() {
+	if matches!(kind, "channel.raid" | "channel.subscription.gift" | "channel.cheer") && count.is_none() {
 		return None;
 	}
 	if kind == "channel.subscription.message" && months.is_none() {
 		return None;
 	}
+	let plain = |key: &str| Some(text(e, key)).filter(|t| !t.is_empty());
+	let (amount, unit) = match kind {
+		"channel.raid" => (count, "viewers"),
+		"channel.cheer" => (count, "bits"),
+		"channel.subscription.gift" => (count, "gifts"),
+		_ => (months, "months"),
+	};
+	let facts = Facts {
+		who: if anonymous { String::new() } else { actor.clone() },
+		login: if kind == "channel.raid" { login.clone() } else if anonymous { String::new() } else { text(e, "user_login") },
+		anonymous,
+		amount,
+		unit: amount.map(|_| unit.to_string()),
+		reward: (!reward.is_empty()).then(|| Reward { id: text(&e["reward"], "id"), title: reward.clone() }),
+		message: plain("user_input").or_else(|| plain("message")).unwrap_or_else(|| text(&e["message"], "text")),
+		tier: text(e, "tier"),
+	};
 	let values = [
 		("user", actor),
 		("reward", reward),
@@ -97,7 +141,14 @@ fn notice(kind: &str, e: &Value, templates: &Value) -> Option<(String, String, S
 		("url", url),
 	];
 	let template = templates.get(kind).and_then(Value::as_str).unwrap_or(default);
-	// Expand only template tokens: braces in viewer-controlled names stay literal.
+	let content = expand(template, &values);
+	if content.is_empty() {
+		return None;
+	}
+	Some(Notice { facts, screen: expand(&without_url(template), &values), content, label, login })
+}
+/// Expand only template tokens: braces in viewer-controlled names stay literal.
+fn expand(template: &str, values: &[(&str, String)]) -> String {
 	let mut result = String::new();
 	let mut rest = template;
 	while let Some(start) = rest.find('{') {
@@ -116,17 +167,7 @@ fn notice(kind: &str, e: &Value, templates: &Value) -> Option<(String, String, S
 		rest = &rest[start + end + 1..];
 	}
 	result.push_str(rest);
-	let result = result
-		.split_whitespace()
-		.collect::<Vec<_>>()
-		.join(" ")
-		.chars()
-		.take(450)
-		.collect::<String>();
-	if result.is_empty() {
-		return None;
-	}
-	Some((result, label.into(), login))
+	result.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(450).collect()
 }
 impl NodeDescriptor for TwitchNoticeNode {
 	fn describe(&self) -> NodeSpec {
@@ -180,7 +221,7 @@ impl StatefulNode for TwitchNoticeNode {
 		let event = get_required_json(inputs, "payload")?;
 		let meta = inputs.get("meta").and_then(|v| v.as_json().ok()).cloned().unwrap_or(json!({}));
 		let templates = props.get("templates").and_then(|v| v.as_json().ok()).cloned().unwrap_or(json!({}));
-		let Some((content, label, login)) = notice(&kind, &event, &templates) else {
+		let Some(Notice { facts, content, screen, label, login }) = notice(&kind, &event, &templates) else {
 			return Ok(NodeOutput::new().fire_exec("on_skip"));
 		};
 		let id = if kind.ends_with("redemption.add") {
@@ -204,7 +245,7 @@ impl StatefulNode for TwitchNoticeNode {
 			.set_data("flags", SocketValue::Json(json!(["obs.event.notice"])))
 			.set_data(
 				"meta",
-				SocketValue::Json(json!({"quick_effect_label":label,"quick_effect_duration_ms":6500,"event_type":kind,"event_id":id})),
+				SocketValue::Json(json!({"quick_effect_label":label,"quick_effect_duration_ms":6500,"event_type":kind,"event_id":id,"screen_text":screen,"facts":facts})),
 			)
 			.fire_exec("on_notice"))
 	}
@@ -214,29 +255,53 @@ mod tests {
 	use super::*;
 	#[test]
 	fn redemption_is_receipt_not_execution_claim() {
-		let (s, _, _) = notice(
+		let s = notice(
 			"channel.channel_points_custom_reward_redemption.add",
 			&json!({"user_name":"Alice {url}","reward":{"title":"ズーム"}}),
 			&json!({}),
 		)
-		.unwrap();
+		.unwrap()
+		.content;
 		assert_eq!(s, "Alice {url}さんが「ズーム」を交換した。");
 	}
 	#[test]
 	fn gift_privacy_and_fanout() {
 		let e = json!({"is_anonymous":true,"user_name":"private","total":10});
-		let (s, _, _) = notice("channel.subscription.gift", &e, &json!({})).unwrap();
+		let s = notice("channel.subscription.gift", &e, &json!({})).unwrap().content;
 		assert!(!s.contains("private"));
 		assert!(s.contains("10件"));
 		assert!(notice("channel.subscribe", &json!({"user_name":"recipient","is_gift":true}), &json!({})).is_none());
 	}
 	#[test]
+	fn a_page_gets_the_facts_without_reading_the_sentence() {
+		let facts = |kind: &str, e: Value| notice(kind, &e, &json!({})).unwrap().facts;
+		let reward = facts(
+			"channel.channel_points_custom_reward_redemption.add",
+			json!({"user_name":"うさぎ","user_login":"usagi","user_input":"こんばんは","reward":{"id":"r1","title":"ズーム"}}),
+		);
+		assert_eq!((reward.who.as_str(), reward.login.as_str(), reward.message.as_str(), reward.amount), ("うさぎ", "usagi", "こんばんは", None));
+		assert_eq!(reward.reward, Some(Reward { id: "r1".into(), title: "ズーム".into() }));
+		let cheer = facts("channel.cheer", json!({"is_anonymous":true,"user_name":"private","user_login":"private","bits":500,"message":"Cheer500"}));
+		assert!(cheer.anonymous && cheer.who.is_empty() && cheer.login.is_empty());
+		assert_eq!((cheer.amount, cheer.unit.as_deref(), cheer.message.as_str()), (Some(500), Some("bits"), "Cheer500"));
+		let resub = facts("channel.subscription.message", json!({"user_name":"A","tier":"1000","cumulative_months":7,"message":{"text":"やあ"}}));
+		assert_eq!((resub.amount, resub.unit.as_deref(), resub.message.as_str(), resub.tier.as_str()), (Some(7), Some("months"), "やあ", "1000"));
+		assert_eq!(facts("channel.raid", json!({"from_broadcaster_user_name":"G","from_broadcaster_user_login":"g","viewers":12})).unit.as_deref(), Some("viewers"));
+	}
+	#[test]
 	fn raid_uses_source_and_does_not_invent_game() {
 		let e = json!({"from_broadcaster_user_name":"Guest","from_broadcaster_user_login":"guest_1","viewers":12});
-		let (s, _, _) = notice("channel.raid", &e, &json!({})).unwrap();
+		let Notice { content: s, screen, .. } = notice("channel.raid", &e, &json!({})).unwrap();
+		assert_eq!(screen, "Guestさんが12人とRaidに来てくれた。ようこそ！");
 		assert!(s.contains("12人"));
 		assert!(s.contains("https://www.twitch.tv/guest_1"));
 		assert!(notice("channel.raid", &json!({"from_broadcaster_user_name":"Guest"}), &json!({})).is_none());
+	}
+	#[test]
+	fn bits_name_the_amount_and_keep_anonymous_viewers_private() {
+		let e = json!({"is_anonymous":true,"user_name":null,"bits":500});
+		assert_eq!(notice("channel.cheer", &e, &json!({})).unwrap().content, "匿名の方、500ビッツありがとう！");
+		assert!(notice("channel.cheer", &json!({"user_name":"A"}), &json!({})).is_none());
 	}
 	#[test]
 	fn templates_and_dedup() {

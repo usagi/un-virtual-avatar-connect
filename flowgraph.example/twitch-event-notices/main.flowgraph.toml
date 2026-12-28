@@ -8,7 +8,7 @@ feature = "flowgraph.ingress.twitch_eventsub"
 position = [80, 80]
 [nodes.properties]
 token_key = "broadcaster"
-event_types = ["channel.channel_points_custom_reward_redemption.add", "channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.raid"]
+event_types = ["channel.channel_points_custom_reward_redemption.add", "channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.cheer", "channel.raid"]
 
 [[nodes]]
 id = "notice"

@@ -121,7 +121,7 @@ active_modes=["streaming"]
 		p.memory_overflow_summary_enabled = Some(false);
 	}
 	let usage = Arc::new(RwLock::new(AiUsageTelemetry::default()));
-	let service = AiService::new(p, state.clone(), None, None, None, Arc::new(AtomicBool::new(false)), usage.clone())
+	let service = AiService::new(p, state.clone(), Arc::new(AtomicBool::new(false)), usage.clone())
 		.await
 		.unwrap();
 	(dir, service)
@@ -286,6 +286,7 @@ async fn turn(s: &AiService, model: &str, case: &str, prompt: &str) {
 	let start = std::time::Instant::now();
 	let epoch = jiff::Timestamp::now().as_millisecond();
 	let mut row = json!({"case":case,"model":model,"epoch":epoch});
+	let mut dispatched = None;
 	let interrupt = async {
 		if floor {
 			tokio::time::sleep(Duration::from_millis(900)).await;
@@ -293,7 +294,10 @@ async fn turn(s: &AiService, model: &str, case: &str, prompt: &str) {
 				line(s, "訂正、今の質問には答えなくていいよ。").await;
 			}
 			s.state.read().await.speech_floor.set_held("mic", false);
-		} else if case == "barge" {
+		} else if case == "filler" || case == "cancel_call" {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            line(s, if case == "filler" { "ん？" } else { "今の質問は取り消し。返事は不要だよ。" }).await;
+        } else if case == "barge" {
 			tokio::time::sleep(Duration::from_millis(250)).await;
 			line(s, "訂正。さっきの質問は取り消し。返事は不要だよ。").await;
 		}
@@ -312,10 +316,12 @@ async fn turn(s: &AiService, model: &str, case: &str, prompt: &str) {
 				}
 				last = d.get_id();
 				let token = d.meta["utterance_id"].as_str().unwrap();
-				if playback.freshness(token).is_some_and(|g| g.commit_playback()) {
+				let guard = playback.freshness(token);
+				if guard.as_ref().is_none_or(|g| g.commit_playback()) {
 					let mut part = playback.track_segment(token);
 					part.started(d.meta["segment_index"].as_u64().unwrap() as u32, d.content.clone());
 					first.get_or_insert(d.get_datetime().as_millisecond() - epoch);
+					dispatched.get_or_insert(start.elapsed().as_millis());
 					speech.push_str(&d.content);
 					part.completed();
 				}
@@ -327,6 +333,7 @@ async fn turn(s: &AiService, model: &str, case: &str, prompt: &str) {
 	 _=sink=>unreachable!(),
 	};
 	row["first"] = json!(first);
+	row["sink_ms"] = json!(dispatched);
 	row["ms"] = json!(start.elapsed().as_millis());
 	match r {
 		Ok(Ok(())) => (),
@@ -369,6 +376,48 @@ async fn turn(s: &AiService, model: &str, case: &str, prompt: &str) {
 	tokio::time::sleep(Duration::from_millis(40)).await;
 	row["memory"] = json!(s.episode_memory.lock().await.snapshot(SystemTime::now()).map(|v| v.memory));
 	println!("VAC_LONG {row}");
+}
+
+#[tokio::test]
+#[ignore = "Paid OpenAI replay with isolated state and simulated playback"]
+async fn replay_addressed_speech() {
+	let model = "gpt-6.2-sol";
+	for (case, prior, prompt) in [
+		("alias", "", "ヘルシー"),
+		("retry", "ヘルシー", "なんで返事してめんどくさいよ"),
+		("repeat", "理由を聞かせて", "なぜ応答しない"),
+		("fragment", "ヘルシー", "ん？"),
+		("direct", "", "先生、聞こえている？"),
+		("held", "", "先生、どう思う？"),
+		("filler", "", "残りHPが1だよ。回復すべき？どう思う？"),
+		("barge", "", "どう思う？"),
+		("cancel_call", "", "ケルシー、どう思う？"),
+		("quiet", "", "ケルシー、今は返事しないで。"),
+		("quote", "", "「ケルシー、聞こえる？」という台詞だった。"),
+		("game", "", "右の部屋に入ります"),
+		("plan", "", "次は回復してからセーブしよう"),
+		("self", "", "どうするかな。あ、自分でわかった。"),
+	] {
+		let (_dir, s) = fixture(model, true).await;
+		{
+			let mut lock = s.persona.write().await;
+			let p = Arc::make_mut(&mut *lock);
+			p.memory_capacity = Some(16);
+			if std::env::var("VAC_REPLAY_POLICY").as_deref() == Ok("conversation") {
+				p.turn_management.as_mut().unwrap().response_policy = ResponsePolicy::Conversation;
+			}
+			p.min_interval_in_secs = Some(3);
+			p.force_activate_regex_pattern = Some("(ケルシー|ヘルシー)".into());
+			p.custom_instructions = Some(
+				"ゲーム配信のAI共演者、ケルシー先生。名前を呼ばれたら、また直接の質問には短く答える。自然な日本語の常体で話す。".into(),
+			);
+			*s.decision.write().await = Arc::new(DecisionSpec::from_persona(p).unwrap());
+		}
+		if !prior.is_empty() {
+			line(&s, prior).await;
+		}
+		turn(&s, model, case, prompt).await;
+	}
 }
 
 async fn extended(model: &str, group: &str) {
@@ -469,3 +518,6 @@ async fn compare_extended() {
 	)
 	.await;
 }
+
+#[path = "long_policy_replay.rs"]
+mod long_policy_replay;

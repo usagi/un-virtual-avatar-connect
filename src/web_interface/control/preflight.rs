@@ -323,7 +323,7 @@ async fn post_tts_self_test(state: Data<SharedState>, body: Json<TtsSelfTestRequ
 		Err(response) => return response,
 	};
 
-	let (trigger, mut events) = {
+	let (trigger, mut events, text) = {
 		let state_guard = state.read().await;
 		let event_rx = state_guard.control_event_tx.subscribe();
 		let flowgraph = state_guard.flowgraph.clone();
@@ -354,10 +354,19 @@ async fn post_tts_self_test(state: Data<SharedState>, body: Json<TtsSelfTestRequ
 				"error": "flowgraph_worker_unavailable"
 			}));
 		};
-		(trigger, event_rx)
+		// 入口を通らずに読み上げるので、辞書はここで当てる。
+		let text = super::dictionary_speech::read_as(&runtime.speech_routes, &node_id, text);
+		(trigger, event_rx, text)
 	};
 
+	let cause_id = vac_core::cause::next();
+	let _ = state.read().await.control_event_tx.send(ControlEvent::FlowgraphTriggered {
+		cause_id,
+		node_id: node_id.clone(),
+		feature: "flowgraph.tts.speak".into(),
+	});
 	let event = TriggerEvent::new(node_id.clone())
+		.with_cause(Some(cause_id))
 		.with_exec("exec_in")
 		.with_override("text", SocketValue::String(text))
 		.with_override("lane", SocketValue::String("system".into()))

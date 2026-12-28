@@ -1,12 +1,12 @@
 # Twitchイベント通知
 
-EventSubで受けたチャネポ交換、フォロー、サブスク、再サブスクの共有、サブギフト、被Raidを、モデレーターのチャット投稿とアニメーション付き画面通知へ接続する汎用例。個人名・報酬ID・認証情報を含まない。
+EventSubで受けたチャネポ交換、フォロー、サブスク、再サブスクの共有、サブギフト、ビッツ、被Raidを、モデレーターのチャット投稿とアニメーション付き画面通知へ接続する汎用例。個人名・報酬ID・認証情報を含まない。
 
 ## 接続
 
-- `broadcaster` token key: 配信者本人。`channel:read:redemptions`、`channel:read:subscriptions`、`moderator:read:followers` が必要。
+- `broadcaster` token key: 配信者本人。`channel:read:redemptions`、`channel:read:subscriptions`、`moderator:read:followers`、`bits:read` が必要。
 - `moderator` token key: 通知を投稿するアカウント。`user:write:chat` が必要。送信者IDはトークン検証から取得する。
-- OBSブラウザソース: UNVACのWebサーバーの `/obs-template/effect?channel=stream-alerts&limit=100`。背景は透過。通知は約6.5秒ずつ順番に表示する。
+- OBSブラウザソース: UNVACのWebサーバーの `/obs`。背景は透過。通知は順番に表示する。見た目と長さは、窓の「つなぐ相手 → OBS」で選ぶ。画面に出す文からは、`{url}` を含む文を外す。
 
 既にEventSub ingressがある場合は、その出力から通知ノードへ分岐する。同じイベントを複数の通知ノードに渡さない。例全体を既存購読と重ねて導入すると二重通知になる。
 

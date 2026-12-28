@@ -6,6 +6,9 @@ pub(super) fn classify(error: &anyhow::Error) -> (&'static str, Option<u16>) {
 		if let Some(error) = cause.downcast_ref::<ResponsesClientError>() {
 			return match error {
 				ResponsesClientError::Api { status, body } => (api_category(*status, body), Some(*status)),
+				ResponsesClientError::Stream { code, kind, .. } => (stream_category(code.as_deref(), kind.as_deref()), None),
+				ResponsesClientError::Login(super::chatgpt::LoginError::Network) => ("transport", None),
+				ResponsesClientError::Login(_) => ("login", None),
 				ResponsesClientError::Transport(_) => ("transport", None),
 				ResponsesClientError::Decode { .. } => ("response_decode", None),
 				ResponsesClientError::Encode(_) => ("request_encode", None),
@@ -16,12 +19,74 @@ pub(super) fn classify(error: &anyhow::Error) -> (&'static str, Option<u16>) {
 	("other", None)
 }
 
+/// 流し始めた後のエラーには HTTP の状態が無い。種類は code だけで決める。
+fn stream_category(code: Option<&str>, kind: Option<&str>) -> &'static str {
+	match code {
+		_ if out_of_funds(code) || kind == Some("insufficient_quota") => "quota_exhausted",
+		_ if plan_category(code).is_some() => plan_category(code).unwrap_or("api"),
+		Some("rate_limit_exceeded") => "rate_limited",
+		Some("invalid_api_key") => "authentication",
+		Some("server_error") => "provider_unavailable",
+		_ => "api",
+	}
+}
+
+/// 残高か、決めておいた上限を使い切った。待っても直らない。
+fn out_of_funds(code: Option<&str>) -> bool {
+	matches!(
+		code,
+		Some(
+			"credit_balance_exhausted"
+				| "insufficient_quota"
+				| "organization_spend_limit_exceeded"
+				| "project_spend_limit_exceeded"
+				| "api_key_spend_limit_exceeded"
+				| "organization_usage_limit_exceeded"
+		)
+	)
+}
+
+/// ChatGPT のプランで使う時だけ返るコード。
+fn plan_category(code: Option<&str>) -> Option<&'static str> {
+	Some(match code? {
+		"subscription_sharing_usage_limit_exceeded" => "plan_limit",
+		"subscription_sharing_user_not_eligible" => "plan_unavailable",
+		"subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" => "provider_unavailable",
+		// 許可を後から取り消した時も、ログインし直せば選び直せる。
+		"subscription_sharing_invalid_user" | "chatpass_v2_scope_not_authorized" | "chatpass_v2_invalid_authorization_context" => "login",
+		_ => return None,
+	})
+}
+
+/// 記録に残してよいコード。文章や URL、鍵が混ざらないよう、短い記号だけを通す。
+pub(super) fn plain_code(code: &str) -> Option<String> {
+	let plain = (1..=64).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+	plain.then(|| code.to_string())
+}
+
+/// 提供元が返したエラーのコード。
+pub(super) fn provider_code(error: &anyhow::Error) -> Option<String> {
+	let code = error.chain().find_map(|cause| match cause.downcast_ref::<ResponsesClientError>()? {
+		ResponsesClientError::Stream { code, kind, .. } => code.clone().or_else(|| kind.clone()),
+		ResponsesClientError::Api { body, .. } => body_code(body),
+		_ => None,
+	})?;
+	plain_code(&code)
+}
+
+fn body_code(body: &str) -> Option<String> {
+	let value = serde_json::from_str::<serde_json::Value>(body).ok()?;
+	value.pointer("/error/code")?.as_str().map(str::to_string)
+}
+
 // Only structured provider error codes are recognized; never copy provider text.
 fn api_category(status: u16, body: &str) -> &'static str {
+	let code = body_code(body);
+	if let Some(category) = plan_category(code.as_deref()) {
+		return category;
+	}
 	if status == 429 {
-		let value = serde_json::from_str::<serde_json::Value>(body).ok();
-		let code = value.as_ref().and_then(|v| v.pointer("/error/code")).and_then(|v| v.as_str());
-		if matches!(code, Some("credit_balance_exhausted" | "insufficient_quota")) {
+		if out_of_funds(code.as_deref()) {
 			return "quota_exhausted";
 		}
 		return "rate_limited";
@@ -41,6 +106,18 @@ pub(super) fn issue(persona: &str, stage: &str, error: &anyhow::Error) -> crate:
 		"quota_exhausted" => (
 			"AIのAPI利用残高または利用枠が不足している。",
 			"API提供元の残高・利用上限を確認する。解消後、改めて話しかけて応答を確認する。",
+		),
+		"plan_limit" => (
+			"ChatGPTのプランで使える量の上限に達した。",
+			"ChatGPTの設定の「使用量」で、プランとこのアプリの上限を確認する。",
+		),
+		"plan_unavailable" => (
+			"このChatGPTのアカウントでは、プランをアプリで使えない。",
+			"ChatGPTの契約とワークスペースの設定を確認するか、別のAIサービスを選ぶ。",
+		),
+		"login" => (
+			"ChatGPTのログインが必要。",
+			"つなぐ相手のAIで、もう一度ChatGPTにログインする。",
 		),
 		"authentication" => (
 			"AIのAPI認証に失敗した。",
@@ -116,6 +193,37 @@ mod tests {
 		] {
 			assert_eq!(api_category(429, body), "rate_limited");
 		}
+	}
+
+	#[test]
+	fn failure_diagnostic_reads_codes_sent_inside_the_stream() {
+		for (code, want) in [
+			(Some("insufficient_quota"), "quota_exhausted"),
+			(Some("project_spend_limit_exceeded"), "quota_exhausted"),
+			(Some("subscription_sharing_usage_limit_exceeded"), "plan_limit"),
+			(Some("rate_limit_exceeded"), "rate_limited"),
+			(Some("server_error"), "provider_unavailable"),
+			(None, "api"),
+		] {
+			let error = ResponsesClientError::Stream { code: code.map(Into::into), kind: None, message: "private".into() };
+			assert_eq!(classify(&anyhow::Error::new(error).context("SSE")), (want, None));
+		}
+	}
+
+	#[test]
+	fn failure_diagnostic_keeps_only_a_plain_provider_code() {
+		let stream = |code: Option<&str>, kind: &str| {
+			anyhow::Error::new(ResponsesClientError::Stream { code: code.map(Into::into), kind: Some(kind.into()), message: "private".into() })
+		};
+		let unknown = stream(None, "insufficient_quota");
+		assert_eq!((classify(&unknown).0, provider_code(&unknown).as_deref()), ("quota_exhausted", Some("insufficient_quota")));
+		assert_eq!(provider_code(&stream(Some("new_code"), "x")).as_deref(), Some("new_code"));
+		for code in ["see https://example.com", "sk-SECRET", ""] {
+			assert_eq!(provider_code(&stream(Some(code), "x")), None);
+		}
+		let plan = r#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#;
+		assert_eq!(api_category(429, plan), "plan_limit");
+		assert_eq!(api_category(403, r#"{"error":{"code":"chatpass_v2_scope_not_authorized"}}"#), "login");
 	}
 
 	#[test]

@@ -245,6 +245,8 @@ const KNOWN_KIND_LIST: readonly ControlEventKind[] = [
 	"twitch_chat_send_result",
 	"twitch_event_sub_received",
 	"avatar_camera_effect",
+	"flowgraph_triggered",
+	"flowgraph_effect",
 	"voice_input_state",
 	"tts_lifecycle",
 	"ai_activation_decision",

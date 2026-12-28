@@ -178,8 +178,13 @@ fn resolve_model_dir(configured: &str) -> Result<PathBuf, String> {
 	Ok(bundled_model_dir(&executable))
 }
 
+/// The UNPM package has no folders, so the model may sit beside the program itself.
 fn bundled_model_dir(executable: &Path) -> PathBuf {
-	executable.parent().unwrap_or_else(|| Path::new(".")).join("models").join("english2kana")
+	let beside = executable.parent().unwrap_or_else(|| Path::new("."));
+	if beside.join("english2kana-v1.onnx").is_file() {
+		return beside.to_path_buf();
+	}
+	beside.join("models").join("english2kana")
 }
 
 fn fail_open(content: String, model_dir: &str, error: String) -> NodeOutput {

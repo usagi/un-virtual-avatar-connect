@@ -52,3 +52,6 @@ __pycache__/
 
 # Locally recorded avatar control diagnostics
 /docs/roadmap/avatar-ai-control-live-runs/
+
+# Legacy local theme copies from pre-MIT builds
+/apps/un-connect/.private/

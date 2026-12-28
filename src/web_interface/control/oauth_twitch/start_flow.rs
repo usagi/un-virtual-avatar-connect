@@ -14,9 +14,10 @@ use crate::SharedState;
 
 use super::OAuthStartResponse;
 
-pub(super) async fn start_oauth(state: &SharedState, account: OAuthAccount) -> Result<OAuthStartResponse> {
+/// `rewards` なら、報酬を変える許可まで持つトークンになるまで、済んでいるとはみなさない。
+pub(super) async fn start_oauth(state: &SharedState, account: OAuthAccount, rewards: bool) -> Result<OAuthStartResponse> {
 	// 1) Build OAuthIdent from config.
-	let (sessions, tx, ident) = {
+	let (sessions, tx, mut ident, expected) = {
 		let s = state.read().await;
 		let twitch = s
 			.twitch
@@ -37,7 +38,11 @@ pub(super) async fn start_oauth(state: &SharedState, account: OAuthAccount) -> R
 				OAuthIdent::for_moderator(es, mc)
 			}
 		};
-		(s.twitch_oauth.clone(), s.control_event_tx.clone(), ident)
+		let expected = match account {
+			OAuthAccount::Broadcaster => twitch.broadcaster_login(),
+			OAuthAccount::Moderator => twitch.moderator_login(),
+		};
+		(s.twitch_oauth.clone(), s.control_event_tx.clone(), ident, expected)
 	};
 
 	if ident.client_id.is_empty() {
@@ -62,7 +67,13 @@ pub(super) async fn start_oauth(state: &SharedState, account: OAuthAccount) -> R
 		}
 	}
 	// Stored tokens are still valid -> skip DCF.
-	if oauth::try_load_valid_token_for(&ident).await.is_some() {
+	let enough = match oauth::try_load_valid_token_for(&ident).await {
+		// 名前を変えた後は、前のアカウントのログインで済ませない。
+		Some(token) if oauth::other_account(&token, &expected).await.is_some() => false,
+		Some(token) => !rewards || oauth::validate_user_access_token_scopes(&token, oauth::REWARDS_SCOPE).await.is_ok(),
+		None => false,
+	};
+	if enough {
 		log::info!(
 			"[ControlAPI/oauth] {}: stored token is valid, DCF will not be started",
 			account.as_tag()
@@ -71,6 +82,12 @@ pub(super) async fn start_oauth(state: &SharedState, account: OAuthAccount) -> R
 			outcome: "already_authorized",
 			session: None,
 		});
+	}
+
+	// 許可を求める画面が二度手間にならないよう、配信者のログインでは報酬の許可も一緒に求める。
+	// 持っていない古いトークンも、ほかの機能ではそのまま使える。
+	if matches!(account, OAuthAccount::Broadcaster) && !ident.scopes.split_whitespace().any(|s| s == oauth::REWARDS_SCOPE) {
+		ident.scopes = format!("{} {}", ident.scopes, oauth::REWARDS_SCOPE);
 	}
 
 	// 3) Start DCF.

@@ -468,6 +468,9 @@ impl AvatarLinkUnaaZSpec {
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct AvatarLinkUnmfzSpec {
+	/// Stable companion identity survives a local route rename.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub subject_id: Option<String>,
 	pub base_key_expr: String,
 	#[serde(default = "default_unmfz_topic_mode")]
 	pub topic_mode: String,
@@ -480,7 +483,7 @@ fn default_unmfz_topic_mode() -> String {
 }
 
 fn default_unmfz_schema_major() -> u16 {
-	1
+	2
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -541,7 +544,27 @@ pub struct Twitch {
 	pub tokens: Option<BTreeMap<String, TwitchTokenKeySpec>>,
 }
 
+fn normal_login(name: &str) -> String {
+	name.trim().trim_start_matches('#').to_lowercase()
+}
+
 impl Twitch {
+	/// 配信者の名前。
+	pub fn broadcaster_login(&self) -> String {
+		normal_login(self.eventsub.as_ref().and_then(|e| e.broadcaster_login.as_deref()).unwrap_or(&self.username))
+	}
+
+	/// 投稿用の名前。決めていなければ空。
+	pub fn moderator_login(&self) -> String {
+		normal_login(self.moderator.as_ref().and_then(|m| m.login.as_deref()).unwrap_or_default())
+	}
+
+	/// コメントを読まない相手。自分の投稿を読み戻さないよう、投稿用も入れる。
+	pub fn ignored_logins(&self) -> std::collections::HashSet<String> {
+		let listed = self.ignore_logins.iter().flatten().map(|name| normal_login(name));
+		listed.chain([self.moderator_login()]).filter(|name| !name.is_empty()).collect()
+	}
+
 	/// Phase ζ-1: 実効的に有効な token_keys を返す。
 	///
 	/// - `token_keys` が明示されていればそれを使う（空リストでも空のまま返す）
@@ -696,6 +719,9 @@ pub struct Conf {
 	/// actix-web のレスポンス圧縮（`Accept-Encoding` に応じて br / gzip / deflate 等）。`false` で無効。
 	#[serde(default = "bool_true")]
 	pub web_ui_compress: bool,
+	/// 操作を許す、ほかの Web ページの送り元（例 `"https://overlay.example"`）。この PC の中のページは書かなくてよい。
+	#[serde(default)]
+	pub web_ui_allowed_origins: Vec<String>,
 	// デフォルト値を Some("resources".to_string()) に指定
 	#[serde(default = "default_web_ui_resources_path")]
 	pub web_ui_resources_path: Option<String>,
@@ -806,6 +832,9 @@ pub struct Conf {
 	/// プロファイル移動で齟齬が出る）。`#[serde(default)]` は `Deserialize` で常に `None` から始めるため。
 	#[serde(skip, default)]
 	pub source_path: Option<PathBuf>,
+	/// いまの配信の支度で休んでいる配線（fq）。設定の隣の `*.preparations.json` から読む。
+	#[serde(skip, default)]
+	pub paused_flows: Vec<String>,
 }
 
 /// Control API（`/api/v1/control/*` と `/ws/control`）の認証ポリシー。
@@ -952,6 +981,7 @@ impl Conf {
 		let mut conf: Self = toml::from_str(&conf_str)?;
 		// Phase VI-γ-1: 自分の出自を覚えておく。CLI 解決後の絶対パス寄りに正規化しておくと、
 		// カレントディレクトリ違いでの再起動でも取り違えない（失敗しても入力パスをそのまま採用）。
+		conf.paused_flows = crate::preparation::paused_flows(&path);
 		conf.source_path = Some(std::fs::canonicalize(&path).unwrap_or(path));
 		runtime_mode::validate_runtime_modes(&conf)?;
 		conf.perception.validate()?;

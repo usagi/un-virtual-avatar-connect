@@ -141,12 +141,13 @@ async fn post(state: web::Data<SharedState>, request_paylaod: web::Json<OutputRe
 	Ok(HttpResponse::Ok().content_type(CONTENT_TYPE_APPLICATION_JSON).json(output_response))
 }
 
+/// 自作のページがあればそれを、無ければ作り付けの画面を返す。
 #[actix_web::get("/output")]
 pub async fn get_index(paths: web::Data<OutputPaths>) -> Result<impl Responder> {
 	let path = paths.root.join("index.html");
 	match tokio::fs::read_to_string(&path).await {
 		Ok(content) => Ok(HttpResponse::Ok().content_type("text/html").body(content)),
-		_ => Ok(HttpResponse::NotFound().finish()),
+		_ => Ok(super::stage::html()),
 	}
 }
 

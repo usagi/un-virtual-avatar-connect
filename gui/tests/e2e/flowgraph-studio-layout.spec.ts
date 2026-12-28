@@ -3,6 +3,40 @@ import { expect, test } from "@playwright/test";
 import { openFlowgraphStudio, tokenQuery } from "./fixtures";
 
 test.describe("GUI redesign: Flowgraph Studio layout", () => {
+	test("追加内容の確認は見出しへ移動し、適用せず元のカードに戻れる", async ({ page }) => {
+		await page.setViewportSize({ width: 1366, height: 768 });
+		await page.goto(`/gui/${tokenQuery()}`);
+		await page.getByRole("main").getByRole("button", { name: "用途から機能を追加", exact: true }).first().click();
+		const choices = page.getByRole("button", { name: /^追加内容を確認:/ });
+		const preview = page.getByRole("region", { name: "機能の追加内容" });
+		for (const choice of [choices.first(), choices.last()]) {
+			await choice.focus();
+			await choice.press("Enter");
+			await expect(preview.getByRole("heading")).toBeFocused();
+			await expect(preview.getByRole("button", { name: "このVACへ追加して適用" })).toBeInViewport({ ratio: 1 });
+			await preview.getByRole("button", { name: "一覧に戻る" }).click();
+			await expect(preview).toHaveCount(0);
+			await expect(choice).toBeFocused();
+		}
+	});
+
+	test("幅の切替でレイアウト更新が循環せず、キャンバスを維持する", async ({ page }) => {
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		await page.setViewportSize({ width: 1440, height: 940 });
+		await page.goto(`/gui/${tokenQuery()}#flowgraph`);
+		await openFlowgraphStudio(page);
+		const files = page.getByTestId("flowgraph-files-pane");
+		await expect(files).toBeVisible();
+		for (const width of [1024, 1440, 1024]) {
+			await page.setViewportSize({ width, height: 768 });
+			await expect(files).toBeVisible({ visible: width === 1440 });
+			await expect(page.getByTestId("flowgraph-canvas-pane")).toBeVisible();
+			await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+		}
+		expect(errors).toEqual([]);
+	});
+
 	test("Flowgraph Studioをナビゲーションから直接開く", async ({ page }, testInfo) => {
 		await page.goto(`/gui/${tokenQuery()}#flowgraph`);
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { describeAiDecision } from "./aiDecision";
 	import { onMount } from "svelte";
 	import { api } from "./api";
 	import type { ControlEvent, ControlEventHistoryItem, ControlEventKind } from "./types";
@@ -66,16 +67,20 @@
 				return `${ev.event_type} reward=${ev.reward_title ?? ev.reward_id ?? "-"} actor=${ev.actor_login}`;
 			case "voice_input_state":
 				return `${ev.muted ? "muted" : "active"} workers=${ev.worker_count}`;
+			case "flowgraph_triggered":
+				return `画面からの発火 ${ev.node_id}`;
+			case "flowgraph_effect":
+				return `${ev.ok ? "成功" : "失敗"} ${ev.node_id} (${ev.feature})`;
 			case "avatar_camera_effect":
 				return `カメラ ${ev.target_link_id}: ${ev.phase} ${JSON.stringify(ev.details)}`;
 			case "tts_lifecycle":
 				return `${ev.phase} ${ev.lane} ${ev.engine}/${ev.voice} utterance=${ev.utterance_id || "-"} ${ev.text_chars} chars ${ev.elapsed_ms}ms${ev.wait_ms === undefined ? "" : ` wait=${ev.wait_ms}ms`}${ev.error ? ` ${ev.error}` : ""}`;
 			case "ai_activation_decision":
-				return `${ev.persona_id} ${ev.outcome} @${ev.observation_channel}#${ev.observation_datum_id} floor=${ev.speech_floor_wait_ms}ms${ev.score === undefined ? "" : ` score=${ev.score}/${ev.threshold}`}${ev.remaining_interval_secs === undefined ? "" : ` remaining=${ev.remaining_interval_secs}s`}`;
+				return describeAiDecision(ev);
 			case "ai_initiative_decision":
 				return `${ev.persona_id} ${ev.outcome} idle=${ev.idle_secs}s attempts=${ev.attempts_last_hour}/h speeches=${ev.speeches_last_hour}/h`;
 			case "ai_turn_decision":
-				return `${ev.persona_id} ${ev.action} ${ev.speak ?? "（発話なし）"}`;
+				return describeAiDecision(ev);
 			case "ai_request_context":
 				return `${ev.persona_id} 入力 #${ev.observation_datum_id} ${ev.model} 画像=${ev.observations.reduce((n, o) => n + o.input_image_count, 0)}`;
 			case "ai_tool_call":

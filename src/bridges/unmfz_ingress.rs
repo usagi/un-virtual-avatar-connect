@@ -14,7 +14,7 @@ use tokio::task::JoinHandle;
 use un_motion_frame_zenoh::{Subscriber, TopicMode, ZenohTopicStrategy};
 
 const DEFAULT_UNMFZ_BASE_KEY: &str = "un-motion/frame";
-const DEFAULT_UNMFZ_SCHEMA_MAJOR: i64 = 1;
+const DEFAULT_UNMFZ_SCHEMA_MAJOR: i64 = 2;
 
 #[derive(Debug, Clone)]
 pub struct FlowgraphUnmfzIngress {
@@ -63,6 +63,9 @@ impl FlowgraphUnmfzIngress {
 			other => return Err(format!("unknown UNMF/Z topic_mode: {other}")),
 		};
 		let schema_major = u16::try_from(self.schema_major).map_err(|_| format!("schema_major out of u16 range: {}", self.schema_major))?;
+		if !matches!(schema_major, 1 | 2) {
+			return Err(format!("unsupported UNMF/Z version: {schema_major}"));
+		}
 		Ok(ZenohTopicStrategy::new(self.base_key_expr.clone(), mode).with_schema_major(schema_major))
 	}
 }
@@ -118,7 +121,12 @@ fn spawn_one(
 				}
 				_ = tokio::time::sleep(poll) => {
 					while let Some(message) = subscriber.try_recv_message() {
-						let frame = match vac_motion::unmf::decode_unmfz_payload(&message.payload) {
+						let decoded = if entry.schema_major == 1 {
+							un_motion_frame_zenoh::decode_frame_v1(&message.payload)
+						} else {
+							un_motion_frame_zenoh::decode_frame(&message.payload)
+						};
+						let frame = match decoded {
 							Ok(frame) => frame,
 							Err(e) => {
 								log::warn!("《Flowgraph/UNMFZ》 decode 失敗 node_id={} key={}: {}", node_id, message.key_expr, e);
@@ -132,7 +140,7 @@ fn spawn_one(
 							"key_expr": message.key_expr,
 							"subscribe_key_expr": subscribe_key_expr,
 							"byte_len": message.payload.len(),
-							"encoding": "unmfz_msgpack",
+							"encoding": if entry.schema_major == 1 { "unmfz_msgpack" } else { "unmfz_protobuf" },
 						});
 						let ev = TriggerEvent::new(&node_id)
 							.with_exec("__trigger__")
@@ -205,7 +213,7 @@ mod tests {
 		assert_eq!(v.node_id, "n1");
 		assert_eq!(v.base_key_expr, "un-motion/frame");
 		assert_eq!(v.poll_ms, 1);
-		assert_eq!(v.schema_major, 1);
+		assert_eq!(v.schema_major, 2);
 	}
 
 	#[test]

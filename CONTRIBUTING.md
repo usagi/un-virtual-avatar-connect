@@ -1,6 +1,6 @@
-# Virtual Avatar Connect 開発プロジェクトへの貢献の前に
+# U.N. Connect 開発プロジェクトへの貢献の前に
 
-Virtual Avatar Connect 開発プロジェクトへの貢献の前に、以下のガイドラインをお読みください。
+U.N. Connect 開発プロジェクトへの貢献の前に、以下のガイドラインをお読みください。
 
 リポジトリ内の補助 command と platform script の方針は [`docs/development-guidelines.md`](docs/development-guidelines.md) を正本とします。
 
@@ -17,7 +17,7 @@ Virtual Avatar Connect 開発プロジェクトへの貢献の前に、以下の
 
 ### 「提案」
 
-- 冒頭でVACの挙動の変更や追加する機能について簡潔に記述して下さい。
+- 冒頭でU.N. Connectの挙動の変更や追加する機能について簡潔に記述して下さい。
 - 提案の理由や背景を記述して下さい。
 
 ### 「不具合」
@@ -26,7 +26,7 @@ Virtual Avatar Connect 開発プロジェクトへの貢献の前に、以下の
   1. 再現手順
   2. 期待した挙動
   3. 実際の挙動
-  4. VACのバージョン
+  4. U.N. Connectのバージョン
   5. 関連する設定（API KEYなど一般公開するとよくない部分は隠して下さい。）
 
 ### 「質問」

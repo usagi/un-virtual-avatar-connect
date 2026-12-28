@@ -664,7 +664,7 @@ fn evaluate_vosk(input: &Path, model_spec: &str, reference: Option<String>, json
 	let input_duration_ms = samples_to_ms(input_samples.len());
 	let audio = analyze_audio(&input_samples);
 	let vad = estimate_speech_region(&input_samples);
-	let model_dir = crate::processor::voice_vosk_model::resolve_vosk_model_dir(model_spec).map_err(anyhow::Error::msg)?;
+	let model_dir = crate::processor::voice_vosk_model::resolve_vosk_model_dir(model_spec, |_, _| true).map_err(anyhow::Error::msg)?;
 	let model_path = model_dir
 		.to_str()
 		.ok_or_else(|| anyhow!("Vosk model path is not UTF-8: {}", model_dir.display()))?;

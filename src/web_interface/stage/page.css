@@ -1,0 +1,68 @@
+/* --accent と、字幕の --size と --back は、見た目の設定から入る。 */
+:root { --size: 1; --back: .78; --accent: #ffc857; --ink: #fffdf6; --dark: rgba(13,10,28,.78); font-family: "Segoe UI Variable Display","Segoe UI","Yu Gothic UI","Noto Sans JP",sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: var(--ink); }
+#frame, #sky, #flash, #alert { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* 字幕 */
+#lines { position: fixed; left: 6vw; right: 6vw; bottom: 5vh; display: grid; gap: 1.2vh; justify-items: center; text-align: center; }
+#lines.top { top: 5vh; bottom: auto; }
+#lines.left { right: 48vw; left: 3vw; justify-items: start; text-align: left; }
+#lines.right { left: 48vw; right: 3vw; justify-items: end; text-align: right; }
+.line { max-width: 100%; padding: .42em .8em; border-radius: .5em; background: rgba(13,10,28,var(--back)); opacity: 0; transform: translateY(1.2vh); transition: opacity .3s, transform .3s; overflow-wrap: anywhere; line-height: 1.3; text-wrap: balance; }
+.line.on { opacity: 1; transform: none; }
+.line b { margin-right: .6em; color: var(--accent); font-weight: 700; }
+.bare .line { padding: 0; text-shadow: 0 0 .5vh #000, 0 0 .9vh rgba(0,0,0,.9), 0 .25vh .4vh rgba(0,0,0,.9); }
+.line.tinted { color: var(--accent); }
+#talk { font-size: calc(4.4vh * var(--size)); font-weight: 600; }
+#chat { font-size: calc(2.9vh * var(--size)); }
+
+/* お知らせ */
+#alert { display: grid; justify-items: center; align-content: start; padding: 8vh 4vw; }
+#alert.center { align-content: center; padding-bottom: 20vh; }
+.card { display: grid; justify-items: center; gap: 1.2vh; max-width: 92vw; text-align: center; }
+.kind { font-size: 2.3vh; font-weight: 700; letter-spacing: .34em; text-indent: .34em; color: var(--accent); }
+.text { font-size: 5vh; font-weight: 750; line-height: 1.28; overflow-wrap: anywhere; text-wrap: balance; }
+.icon { width: 10vh; height: 10vh; color: var(--accent); }
+.icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.picture { max-width: 60vw; max-height: 34vh; object-fit: contain; }
+iframe { width: min(1280px, 80vw); aspect-ratio: 16/9; border: 0; }
+
+#alert.beam { padding-left: 0; padding-right: 0; }
+.beam .card { position: relative; width: 100vw; max-width: none; padding: 3vh 14vw; background: linear-gradient(90deg, transparent, var(--dark) 22%, var(--dark) 78%, transparent); animation: beam-in .55s cubic-bezier(.2,.8,.2,1) both; overflow: hidden; }
+.beam .card::before, .beam .card::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent); animation: spread .9s .15s cubic-bezier(.2,.8,.2,1) both; }
+.beam .card::before { top: 0; } .beam .card::after { bottom: 0; }
+.beam .shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.34) 50%, transparent 58%); animation: sweep 1.5s .35s ease-out both; }
+.beam .leave { animation: beam-out .45s ease-in both; }
+@keyframes beam-in { from { opacity: 0; clip-path: inset(50% 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes beam-out { to { opacity: 0; clip-path: inset(50% 0); } }
+@keyframes spread { from { transform: scaleX(0); } }
+@keyframes sweep { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+
+.party .card { padding: 3.4vh 5vw; border-radius: 4vh; background: var(--ink); color: #2a2140; box-shadow: 0 0 0 .8vh var(--accent), 0 2vh 6vh rgba(0,0,0,.35); animation: pop .6s cubic-bezier(.2,1.7,.4,1) both; }
+.party .kind { padding: .3em 1em; border-radius: 9em; background: var(--accent); color: #2a2140; }
+.party .icon { color: #2a2140; animation: nod 1s .5s ease-in-out infinite alternate; }
+.party .leave { animation: pop-out .35s ease-in both; }
+@keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-5deg); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(.7); } }
+@keyframes nod { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+
+.moon .halo { display: grid; place-items: center; position: relative; width: 24vh; height: 24vh; border-radius: 50%; background: radial-gradient(circle, var(--dark) 60%, transparent 71%); }
+.moon .halo > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; filter: drop-shadow(0 0 1.6vh var(--accent)); }
+.moon .halo circle { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 289; animation: draw 1.4s cubic-bezier(.3,.7,.2,1) both; }
+.moon .halo.photo { width: auto; height: auto; background: none; } .moon .halo.photo > svg { display: none; }
+.moon .text, .moon .kind, .plain .text, .plain .kind { text-shadow: 0 0 .9vh rgba(0,0,0,.9), 0 .3vh .5vh rgba(0,0,0,.8); }
+.moon .kind, .moon .text { animation: rise .7s .45s ease-out both; }
+.moon .leave, .plain .leave { animation: fade .5s ease-in both; }
+.plain .card { animation: rise .4s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 289; } to { stroke-dashoffset: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(2vh); } }
+@keyframes fade { to { opacity: 0; } }
+
+/* 演出 */
+#flash { background: var(--ink); opacity: 0; }
+#flash.on { animation: flash .9s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: .75; } 100% { opacity: 0; } }
+#frame { opacity: 0; transition: opacity .6s; box-shadow: inset 0 0 0 .5vh var(--accent), inset 0 0 9vh var(--accent); }
+#frame.on { opacity: 1; animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: .55; } }

@@ -43,9 +43,33 @@ pub struct ControlApiRuntime {
 	pub written_token_file: Option<PathBuf>,
 	/// Phase φ-1: Control API Table CRUD の allow-list スナップショット。
 	///
-	/// `ControlApiConf::tables` を init 時にコピーしたもの。`[[control_api.tables]]` を増やすには
-	/// 現状 VAC の再起動 (`POST /api/v1/control/restart`) が必要。GUI からの動的追加は φ 後続で検討。
-	pub tables: Vec<ControlTableEntry>,
+	/// `ControlApiConf::tables` を init 時にコピーしたもの。手で書き足した `[[control_api.tables]]` は再起動で読む。
+	/// `POST /dictionary/speech` で作った辞書は、その場で加わる。
+	pub tables: TableList,
+}
+
+/// 全 worker で共有する、編集してよい Table の一覧。
+#[derive(Debug, Clone, Default)]
+pub struct TableList(std::sync::Arc<std::sync::RwLock<Vec<ControlTableEntry>>>);
+
+impl From<Vec<ControlTableEntry>> for TableList {
+	fn from(tables: Vec<ControlTableEntry>) -> Self {
+		Self(std::sync::Arc::new(tables.into()))
+	}
+}
+
+impl TableList {
+	pub fn list(&self) -> Vec<ControlTableEntry> {
+		self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+	}
+
+	/// 同じ key があれば何もしない。
+	pub fn add(&self, entry: ControlTableEntry) {
+		let mut tables = self.0.write().unwrap_or_else(|e| e.into_inner());
+		if !tables.iter().any(|t| t.key == entry.key) {
+			tables.push(entry);
+		}
+	}
 }
 
 impl ControlApiRuntime {
@@ -64,7 +88,7 @@ impl ControlApiRuntime {
 			require_token_for_loopback: policy.require_token_for_loopback,
 			require_token_for_non_loopback: policy.require_token_for_non_loopback,
 			written_token_file,
-			tables: policy.tables.clone(),
+			tables: policy.tables.clone().into(),
 		})
 	}
 

@@ -25,7 +25,8 @@ pub(super) fn setup_desktop_ui(
 	if prepare_native_review()?.join("fail-ui-setup").is_file() {
 		anyhow::bail!("isolated review: injected desktop UI setup failure");
 	}
-	setup_tray(app, shutdown, gui_url.parse::<tauri::Url>()?.origin().ascii_serialization())?;
+	super::game_panel::install(app.handle().clone(), gui_url.parse()?);
+    setup_tray(app, shutdown, gui_url.parse::<tauri::Url>()?.origin().ascii_serialization())?;
 	let window = setup_main_window(app, gui_url)?;
 	attach_hide_on_close(window, app_handle);
 	log::info!("《Desktop》 Tauri system tray と WebView を初期化しました。");
@@ -35,7 +36,8 @@ pub(super) fn setup_desktop_ui(
 fn setup_tray(app: &mut tauri::App, shutdown: Arc<ShutdownBroker>, origin: String) -> tauri::Result<()> {
 	let open_gui = MenuItem::with_id(app, MENU_OPEN_GUI, "GUI を開く", true, None::<&str>)?;
 	let quit = MenuItem::with_id(app, MENU_QUIT, "終了", true, None::<&str>)?;
-	let menu = Menu::with_items(app, &[&open_gui, &quit])?;
+	let quick = MenuItem::with_id(app, "vac-game-prep", "配信準備を開く", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open_gui, &quick, &quit])?;
 	let icon = Image::from_bytes(include_bytes!("../../../assets/brand/vac/derived/vac-tray-default-16.png"))?;
 
 	let review = Arc::new(Mutex::new(CloseReview::default()));
@@ -48,6 +50,7 @@ fn setup_tray(app: &mut tauri::App, shutdown: Arc<ShutdownBroker>, origin: Strin
 		.show_menu_on_left_click(false)
 		.on_menu_event(move |app, event| match event.id().as_ref() {
 			MENU_OPEN_GUI => show_gui(app),
+            "vac-game-prep" => super::game_panel::open_from_tray(),
 			MENU_QUIT => request_reviewed_shutdown(app, shutdown.clone(), review.clone(), &origin),
 			_ => {}
 		})
@@ -134,7 +137,8 @@ fn setup_main_window(app: &mut tauri::App, gui_url: String) -> anyhow::Result<We
 		.icon(Image::from_bytes(include_bytes!(
 			"../../../assets/brand/vac/derived/vac-tray-default-32.png"
 		))?)?
-		.inner_size(MAIN_WINDOW_WIDTH, MAIN_WINDOW_HEIGHT)
+		.initialization_script("window.__vacGameHost = true")
+        .inner_size(MAIN_WINDOW_WIDTH, MAIN_WINDOW_HEIGHT)
 		.resizable(true)
 		.visible(true);
 	#[cfg(feature="desktop-native-review")]

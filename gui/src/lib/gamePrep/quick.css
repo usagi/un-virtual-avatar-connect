@@ -1,0 +1,338 @@
+.vacQuick {
+	--mint: #88e0ca;
+	--pink: #ec9cc8;
+	--line: #3b3d50;
+	--muted: #b5b7cb;
+	color-scheme: dark;
+	background: radial-gradient(ellipse at top right, #372b48 0, transparent 49%), #191a25;
+	color: #f6f4fd;
+	border: 1px solid #57566d;
+	border-top: 3px solid #c29ae3;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100dvh;
+	overflow: hidden;
+	font:
+		14px/1.5 "Segoe UI",
+		"Yu Gothic UI",
+		sans-serif;
+	text-align: left;
+}
+.vacQuick * {
+	box-sizing: border-box;
+}
+.vacQuick :is(header, footer, button, h1, .brand, .inline, .fields, .check, .search, article) {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.vacQuick :is(header, footer) {
+	padding: 13px 19px;
+	flex: none;
+}
+.vacQuick header {
+	border-bottom: 1px solid var(--line);
+}
+.vacQuick footer {
+	border-top: 1px solid var(--line);
+	background: #14152085;
+}
+.vacQuick .space {
+	flex: 1;
+}
+.vacQuick .brand {
+	color: var(--pink);
+	font-weight: 700;
+	letter-spacing: 0.05em;
+}
+.vacQuick .slash {
+	color: #827690;
+}
+.vacQuick button {
+	color: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	border: 1px solid var(--line);
+	background: #2a2b39;
+	border-radius: 9px;
+	padding: 9px 14px;
+	transition: background 0.12s;
+}
+.vacQuick button:hover {
+	background: #414055;
+}
+.vacQuick button:disabled {
+	opacity: 0.48;
+	cursor: default;
+}
+.vacQuick header button {
+	padding: 7px;
+	background: transparent;
+	border: 0;
+	color: #d5d2e5;
+}
+.vacQuick button.primary {
+	background: var(--pink);
+	color: #21152b;
+	border-color: transparent;
+}
+.vacQuick button.primary:hover {
+	background: #ffc3e0;
+}
+.vacQuick .scroll {
+	padding: 0 20px 18px;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #595874 transparent;
+}
+.vacQuick :is(h1, h2, p) {
+	margin: 0;
+}
+.vacQuick h1 {
+	font-size: 19px;
+	font-weight: 700;
+}
+.vacQuick h2 {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--muted);
+	margin: 13px 4px 5px;
+	letter-spacing: 0.06em;
+}
+.vacQuick .row {
+	background: transparent;
+	padding: 6px 10px;
+	gap: 13px;
+	width: 100%;
+	border: 1px solid transparent;
+	text-align: left;
+	font-size: 15px;
+}
+.vacQuick .row.highlight {
+	background: #372b40;
+	border-color: #a36d94;
+}
+.vacQuick .row:hover {
+	background: #343447;
+}
+.vacQuick .badge {
+	background: #313242;
+	border-radius: 11px;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	flex: none;
+	color: #cdc4ef;
+}
+.vacQuick .badge.running,
+.vacQuick article .badge {
+	background: #223d40;
+	color: var(--mint);
+}
+.vacQuick .info {
+	min-width: 0;
+	flex: 1;
+}
+.vacQuick .info :is(strong, small) {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.vacQuick .number {
+	font-variant-numeric: tabular-nums;
+	color: var(--pink);
+}
+.vacQuick small,
+.vacQuick p {
+	font-size: 13px;
+	color: var(--muted);
+	font-weight: 400;
+}
+.vacQuick :is(input:not([type="checkbox"]), select),
+.vacQuick .search {
+	background: #12131c;
+	border: 1px solid #514e65;
+	padding: 10px 12px;
+	border-radius: 8px;
+	color: #fff;
+	width: 100%;
+	min-width: 0;
+	font: inherit;
+}
+.vacQuick .search {
+	margin: 14px 20px 0;
+	width: auto;
+	color: #bcb8cd;
+	flex: none;
+}
+.vacQuick .search input:not([type="checkbox"]) {
+	padding: 0;
+	border: none;
+	outline: none !important;
+	box-shadow: none !important;
+}
+.vacQuick :focus-visible,
+.vacQuick .search:focus-within {
+	outline: 2px solid var(--pink);
+	outline-offset: 1px;
+}
+.vacQuick input[type="checkbox"] {
+	accent-color: var(--pink);
+	width: 16px;
+	height: 16px;
+}
+.vacQuick .form {
+	padding-top: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.vacQuick label:not(.inline) {
+	display: grid;
+	gap: 6px;
+	color: #d4d4e4;
+	font-size: 14px;
+	min-width: 0;
+}
+.vacQuick .pair {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: 1.2fr 1fr;
+}
+.vacQuick .inline {
+	flex: none;
+}
+.vacQuick .fields input:not([type="checkbox"]) {
+	max-width: 86px;
+}
+.vacQuick .preview {
+	border-left: 3px solid var(--pink);
+	background: #30293b;
+	padding: 12px 16px;
+	display: grid;
+	gap: 6px;
+	overflow-wrap: anywhere;
+}
+.vacQuick .checking {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+.vacQuick .checking > span {
+	width: 18px;
+	height: 18px;
+	border: 2px solid #47605e;
+	border-top-color: var(--mint);
+	border-radius: 50%;
+	flex: none;
+}
+.vacQuick .checking small {
+	display: block;
+	color: #d2d6e5;
+	margin-top: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.vacQuick .checking > span {
+		animation: vac-check 1s linear infinite;
+	}
+}
+@keyframes vac-check {
+	to {
+		transform: rotate(360deg);
+	}
+}
+.vacQuick .issue {
+	background: #292c3b;
+	color: var(--mint);
+	padding: 10px 20px;
+	max-height: 90px;
+	overflow: auto;
+}
+.vacQuick.notice header {
+	padding: 9px 16px;
+}
+.vacQuick.notice footer {
+	padding: 10px 16px;
+}
+.vacQuick.notice article {
+	flex: 1;
+	gap: 14px;
+	padding: 12px 20px;
+	min-height: 0;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.vacQuick.notice p {
+	font-size: 14px;
+	margin-top: 3px;
+}
+.vacQuick .notice-title {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	max-width: 304px;
+}
+.vacQuick .notice-title h1 {
+	flex: none;
+	font-size: 17px;
+}
+.vacQuick .notice-title strong {
+	color: var(--mint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.vacQuick .notice-title + p {
+	line-height: 1.35;
+}
+.vacQuick .series-name {
+	font-size: 11px;
+	color: #b3abc2;
+}
+.vacQuick .row .info small {
+	font-size: 12px;
+}
+.vacQuick .form .inline {
+	cursor: pointer;
+}
+.vacQuick .row .info strong {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+}
+.vacQuick .row .info strong span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.vacQuick .check {
+	color: var(--mint);
+	gap: 4px;
+	font-weight: 600;
+	font-size: 13px;
+}
+.vacQuick .failure,
+.vacQuick .failure .badge {
+	color: #ffc5bd;
+	background: #412728;
+}
+.vacQuick .caution .badge {
+	background: #4a3923;
+	color: #ffca85;
+}
+@media (max-width: 415px) {
+	.vacQuick:not(.notice) footer small {
+		display: none;
+	}
+	.vacQuick header {
+		gap: 5px;
+		padding: 10px;
+	}
+	.vacQuick .pair {
+		grid-template-columns: 1fr;
+	}
+}

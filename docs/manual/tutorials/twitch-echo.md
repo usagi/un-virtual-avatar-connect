@@ -2,7 +2,7 @@
 
 Twitch チャットを VAC に取り込んで util.log で確認する最小サンプル。
 
-> ソース: [`flowgraph.example/twitch-echo/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/twitch-echo/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-echo/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-echo/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 
@@ -18,7 +18,7 @@ ingress.twitch ─→ util.log
 ## 前提
 
 - `conf.example-twitch.toml` を参考に `[twitch]` / `[twitch.eventsub]` を conf.toml に用意
-- GUI の Twitch タブ（あるいは `POST /api/v1/control/oauth/twitch/broadcaster/start`）で Device Code Flow を完了
+- 窓の「つなぐ相手 → Twitch」（あるいは `POST /api/v1/control/oauth/twitch/broadcaster/start`）で Device Code Flow を完了
 
 ## 実行手順
 
@@ -34,4 +34,4 @@ ingress.twitch ─→ util.log
 
 ## 関連ノード
 
-[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraph-ingress-twitch) / [`flowgraph.util.log`](../node-catalog.md#flowgraph-util-log)
+[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraphingresstwitch) / [`flowgraph.util.log`](../node-catalog.md#flowgraphutillog)

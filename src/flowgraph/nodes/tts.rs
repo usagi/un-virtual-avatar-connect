@@ -82,10 +82,13 @@ impl NodeDescriptor for TtsSpeakNode {
 					PortSpec::input("max_pending", "Maximum Pending Items", SocketType::Int).with_default(SocketValue::Int(0)),
 					"0はlane既定（chat=20件、assistant/system=無制限）、負数は無制限、正数は明示上限。",
 				),
-				PortSpec::input("lip_sync_base_key", "Lip-sync UNMF/Z Base Key", SocketType::String)
+				PortSpec::input("lip_sync_base_key", "Lip-sync UNMF Base Key", SocketType::String)
 					.with_default(SocketValue::String(String::new())),
-				PortSpec::input("lip_sync_expression", "Lip-sync Expression", SocketType::String)
-					.with_default(SocketValue::String("JawOpen".into())),
+				described_port(
+					PortSpec::input("lip_sync_expression", "Lip-sync Expression", SocketType::String)
+						.with_default(SocketValue::String("JawOpen".into())),
+					"開度を送る表情名（既定 JawOpen）。対応UNAで五母音と閉唇を自動選択するには viseme:auto。手動では vrc.v_* に viseme:vrc、Fcl_MTH_* に viseme:fcl を指定。",
+				),
 				PortSpec::input("lip_sync_target_link_id", "Lip-sync Target Link ID", SocketType::String)
 					.with_default(SocketValue::String("avatar_lipsync".into())),
 				PortSpec::input("lip_sync_gain", "Lip-sync Gain", SocketType::Float).with_default(SocketValue::Float(1.0)),

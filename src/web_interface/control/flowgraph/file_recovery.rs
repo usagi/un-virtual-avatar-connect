@@ -40,9 +40,9 @@ fn backup_name_matches(path: &Path, name: &str) -> bool {
 
 #[derive(Debug, Serialize)]
 pub struct HistoryEntry {
-    fq: String,
+    pub fq: String,
     current_present: bool,
-    backups: Vec<String>,
+    pub backups: Vec<String>,
 }
 
 pub fn history(root: &Path) -> Result<Vec<HistoryEntry>,HttpResponse> {

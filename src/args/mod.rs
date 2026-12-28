@@ -26,6 +26,11 @@ pub struct Args {
 	#[arg(long, hide = true)]
 	pub desktop_primary: bool,
 
+	/// `CONF` の代わりに、利用者のアクティブなプロファイルを開く。なければ初期構成で作る。
+	/// ネイティブ画面が本体を起動するときに使う。
+	#[arg(long, hide = true)]
+	pub active_profile: bool,
+
 	/// デバッグモードを有効にします。ログの出力レベルが Trace に設定されログが滝のように流れ出します。
 	#[arg(short = 'D', long)]
 	pub debug: bool,

@@ -81,6 +81,7 @@ impl FlowgraphAiOutput {
 			.unwrap_or(&datum.content);
 		let meta = serde_json::to_value(&datum.meta).unwrap_or(serde_json::Value::Null);
 		let mut trigger = TriggerEvent::new(self.node_id.clone())
+			.with_cause(datum.cause_id)
 			.with_exec("__trigger__")
 			.with_override("__content__", SocketValue::String(datum.content.clone()))
 			.with_override("__persona_id__", SocketValue::String(persona_id.to_owned()))

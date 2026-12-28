@@ -16,7 +16,8 @@
 	 *    - 複数 OBS インスタンスの並列管理（widgets foundation 本体化）
 	 */
 	import { onDestroy } from "svelte";
-	import { ObsWsClient } from "./obsWsClient";
+	import { readyForStream } from "../gamePrep/controller.svelte";
+    import { ObsWsClient } from "./obsWsClient";
 	import { toastStore } from "../toasts.svelte";
 
 	const LS_URL = "vac.obs.url";
@@ -385,7 +386,11 @@
 	async function toggleStream() {
 		if (!client) return;
 		try {
-			await client.request("ToggleStream");
+			if (!streaming && !readyForStream()) {
+                toastStore.error("配信準備が完了していません", "ゲーム映像と Twitch の反映を確認するか、準備を終了してください。");
+                return;
+            }
+            await client.request(streaming ? "StopStream" : "StartStream");
 		} catch (e) {
 			toastStore.error("配信トグルに失敗", e instanceof Error ? e.message : String(e));
 		}

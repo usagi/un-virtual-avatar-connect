@@ -8,7 +8,7 @@ use super::{
 	StoredProfile, PROFILES_DIR, PROFILE_CONF_FILE, PROFILE_MANIFEST_FILE, SETTINGS_FILE,
 };
 
-const MAX_ARCHIVE_BYTES: usize = 32 * 1024 * 1024;
+pub(super) const MAX_ARCHIVE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_FILE_COUNT: usize = 1024;
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
@@ -100,12 +100,12 @@ fn collect_export_files(root: &Path, directory: &Path, output: &mut Vec<PathBuf>
 	Ok(())
 }
 
-fn export_ignored(path: &Path) -> bool {
+pub(super) fn export_ignored(path: &Path) -> bool {
 	if path == Path::new(PROFILE_MANIFEST_FILE) || path == Path::new(SETTINGS_FILE) {
 		return true;
 	}
 	if path.components().any(|component| {
-		matches!(component, Component::Normal(value) if matches!(value.to_str(), Some("credentials" | "tmp.local" | "flowgraph.disabled")))
+		matches!(component, Component::Normal(value) if matches!(value.to_str(), Some("credentials" | "recaps" | "tmp.local" | "flowgraph.disabled")))
 	}) {
 		return true;
 	}
@@ -163,7 +163,7 @@ fn find_inline_secret(value: &toml::Value) -> Option<&str> {
 	}
 }
 
-fn import_profile_bundle_at(root: PathBuf, id: &str, label: &str, bytes: &[u8]) -> Result<StoredProfile> {
+pub(super) fn import_profile_bundle_at(root: PathBuf, id: &str, label: &str, bytes: &[u8]) -> Result<StoredProfile> {
 	let _operation = super::lifecycle::operation_lock(&root)?;
 	validate_profile_id(id)?;
 	let label = validate_profile_label(label)?;
@@ -299,7 +299,7 @@ fn normalize_bundle_root(mut files: Vec<BundleFile>) -> Result<Vec<BundleFile>> 
 	Ok(files)
 }
 
-fn validate_bundle_path(path: &Path) -> Result<()> {
+pub(super) fn validate_bundle_path(path: &Path) -> Result<()> {
 	if path.as_os_str().is_empty() || path.is_absolute() || !path.components().all(|component| matches!(component, Component::Normal(_))) {
 		return Err(anyhow!("profile bundle pathが不正です: {}", path.display()));
 	}

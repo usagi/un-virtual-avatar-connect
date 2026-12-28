@@ -37,25 +37,25 @@ docs {
 
   ```bash
   # 同 PC から（loopback で require_token_for_loopback=false なら認証不要）
-  wscat -c ws://127.0.0.1:57000/api/v1/control/events
+  wscat -c ws://127.0.0.1:46000/api/v1/control/events
 
   # LAN から（Authorization ヘッダ）
-  wscat -c ws://192.168.0.1:57000/api/v1/control/events -H "Authorization: Bearer $VAC_CONTROL_API_BEARER_TOKEN"
+  wscat -c ws://192.168.0.1:46000/api/v1/control/events -H "Authorization: Bearer $VAC_CONTROL_API_BEARER_TOKEN"
 
   # ブラウザ / Authorization 付与不可な環境では ?token= クエリでフォールバック
-  wscat -c "ws://192.168.0.1:57000/api/v1/control/events?token=$VAC_CONTROL_API_BEARER_TOKEN"
+  wscat -c "ws://192.168.0.1:46000/api/v1/control/events?token=$VAC_CONTROL_API_BEARER_TOKEN"
   ```
 
   ## ブラウザから (DevTools Console)
 
   ```js
-  const ws = new WebSocket("ws://127.0.0.1:57000/api/v1/control/events");
+  const ws = new WebSocket("ws://127.0.0.1:46000/api/v1/control/events");
   ws.onmessage = (e) => console.log(JSON.parse(e.data));
   ```
 
   LAN 経由でトークンが要る場合:
   ```js
   const token = "YOUR_TOKEN";
-  const ws = new WebSocket(`ws://192.168.0.1:57000/api/v1/control/events?token=${encodeURIComponent(token)}`);
+  const ws = new WebSocket(`ws://192.168.0.1:46000/api/v1/control/events?token=${encodeURIComponent(token)}`);
   ```
 }

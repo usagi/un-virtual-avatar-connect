@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{StreamExt, stream::BoxStream};
-use crate::ai::{gemini_api, Provider};
+use crate::ai::{chatgpt, gemini_api, own_server::{self, OwnServer}, Provider};
 pub(crate) type Events = BoxStream<'static, Result<StreamEvent, ResponsesClientError>>;
 use serde::Serialize;
 
@@ -68,6 +68,9 @@ pub struct ResponsesClient {
 	google: Arc<str>,
 	xai: Arc<str>,
 	anthropic: Arc<str>,
+	own: Option<Arc<OwnServer>>,
+	/// OpenAI のモデルを、API キーではなく ChatGPT のプランで使う。
+	chatgpt: bool,
 	http: Arc<reqwest::Client>,
 	cfg: Arc<ResponsesClientConfig>,
 }
@@ -82,34 +85,40 @@ impl ResponsesClient {
 			Provider::Gemini => self.google = key.into(),
 			Provider::Xai => self.xai = key.into(),
 			Provider::Anthropic => self.anthropic = key.into(),
+			Provider::Own => unreachable!("自分のサーバーはアドレスと組で渡す"),
 		}
 		self
 	}
 
+	/// 以後の要求を、モデル名に関わらずすべてこのサーバーへ送る。
+	pub(crate) fn with_own_server(mut self, server: OwnServer) -> Self {
+		self.own = Some(Arc::new(server));
+		self
+	}
+
+	pub(crate) fn with_chatgpt(mut self) -> Self {
+		self.chatgpt = true;
+		self
+	}
+
+	/// このモデルへの要求を、ChatGPT のプランで送るか。
+	fn on_plan(&self, model: &str) -> bool {
+		self.chatgpt && self.provider(model) == Provider::OpenAi
+	}
+
+	fn provider(&self, model: &str) -> Provider {
+		if self.own.is_some() { Provider::Own } else { Provider::for_model(model) }
+	}
+
 	fn prepare(&self, request: &mut CreateResponseRequest) -> Result<(String, reqwest::RequestBuilder), ResponsesClientError> {
-		let (url, req) = if crate::ai::grok(&request.model) {
+		let (url, req) = if let Some(own) = &self.own {
+			own.post(&self.http)
+		} else if crate::ai::grok(&request.model) {
 			if self.xai.trim().is_empty() {
 				return Err(ResponsesClientError::Build("xAI APIキーが未設定です。VAC_XAI_API_KEY を確認してください".into()));
 			}
-			// xAI rejects allowed_tools. Send only authorized local functions.
-			use super::types::request::{Tool, ToolChoice, ToolChoiceMode};
-			if let Some(ToolChoice::Allowed(allowed)) = &request.tool_choice {
-				let tools = request.tools.get_or_insert_with(Vec::new);
-				tools.retain(|tool| matches!(tool, Tool::Function { name, .. }
-					if allowed.tools.iter().any(|a| a.kind == "function" && a.name.as_ref() == Some(name))));
-				if tools.is_empty() || allowed.tools.iter().any(|a| a.kind != "function") {
-					return Err(ResponsesClientError::Encode("Grokでは許可された関数ツールのみ使用できます".into()));
-				}
-				request.tool_choice = Some(ToolChoice::Mode(allowed.mode));
-			}
-			if matches!(request.tool_choice, Some(ToolChoice::Mode(ToolChoiceMode::None))) {
-				request.tools = None;
-				request.tool_choice = None;
-				request.parallel_tool_calls = None;
-			}
-			if request.tools.iter().flatten().any(|t| !matches!(t, Tool::Function { .. })) {
-				return Err(ResponsesClientError::Encode("Grokは関数ツールにのみ対応しています".into()));
-			}
+			only_functions(request, "Grok")?;
+			use super::types::request::Tool;
 			for tool in request.tools.iter_mut().flatten() {
 				if let Tool::Function { name, description, .. } = tool {
 					if name == "vac_emit_effect" {
@@ -153,6 +162,8 @@ impl ResponsesClient {
 			.build()
 			.map_err(|e| ResponsesClientError::Build(e.to_string()))?;
 		Ok(Self {
+			own: None,
+			chatgpt: false,
 			google: "".into(),
 			xai: "".into(),
 			anthropic: "".into(),
@@ -163,7 +174,7 @@ impl ResponsesClient {
 
 	/// 既存の `reqwest::Client` を使い回す。VAC 内で http client を共有したい場合に使う。
 	pub fn with_http(http: Arc<reqwest::Client>, cfg: ResponsesClientConfig) -> Self {
-		Self { anthropic: "".into(), xai: "".into(), google:"".into(), http, cfg: Arc::new(cfg) }
+		Self { own: None, chatgpt: false, anthropic: "".into(), xai: "".into(), google:"".into(), http, cfg: Arc::new(cfg) }
 	}
 
 	pub fn config(&self) -> &ResponsesClientConfig {
@@ -174,59 +185,114 @@ impl ResponsesClient {
 		&self.http
 	}
 
+	/// 要求を送り、成功した応答だけを返す。
+	///
+	/// 自分のサーバーに断られた時は、訳が分かれば形を変えて送り直す。
+	async fn post(&self, request: &mut CreateResponseRequest, stream: bool) -> Result<reqwest::Response, ResponsesClientError> {
+		let Some(own) = &self.own else { return self.post_once(request, stream).await };
+		only_functions(request, "自分のサーバー")?;
+		let mut limits = own.limits();
+		loop {
+			let mut shaped = request.clone();
+			own_server::shape(&mut shaped, limits);
+			match self.post_once(&mut shaped, stream).await {
+				Err(ResponsesClientError::Api { status, body }) => match limits.after(status, &body, request) {
+					Some(next) => limits = next,
+					None => return Err(ResponsesClientError::Api { status, body }),
+				},
+				Ok(response) => {
+					if limits != own.limits() {
+						log::warn!("AI のモデル {} に合わせて、以後の送り方を変えます: {limits:?}", request.model);
+						own.learn(limits);
+					}
+					return Ok(response);
+				}
+				result => return result,
+			}
+		}
+	}
+
+	async fn post_once(&self, request: &mut CreateResponseRequest, stream: bool) -> Result<reqwest::Response, ResponsesClientError> {
+		if self.on_plan(&request.model) {
+			return self.post_on_plan(request).await;
+		}
+		request.stream = Some(stream);
+		let (url, req) = self.prepare(request)?;
+		let body = serde_json::to_vec(request).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
+		self.send(&url, req, body, stream).await
+	}
+
+	async fn post_on_plan(&self, request: &CreateResponseRequest) -> Result<reqwest::Response, ResponsesClientError> {
+		let body = chatgpt::body(request).map_err(ResponsesClientError::Encode)?;
+		let body = serde_json::to_vec(&body).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
+		let url = chatgpt::responses_url();
+		let mut refused = None;
+		loop {
+			let token = chatgpt::token(refused.clone()).await?;
+			let req = self.http.post(&url).header(reqwest::header::CONTENT_TYPE, "application/json").bearer_auth(&token);
+			match self.send(&url, req, body.clone(), true).await {
+				// 期限の前に無効になることもある。1度だけ券を更新して送り直す。
+				Err(ResponsesClientError::Api { status: 401, .. }) if refused.is_none() => refused = Some(token),
+				result => return result,
+			}
+		}
+	}
+
+	async fn send(&self, url: &str, mut req: reqwest::RequestBuilder, body: Vec<u8>, stream: bool) -> Result<reqwest::Response, ResponsesClientError> {
+		log::debug!("《ResponsesClient》 POST {url} (body={}B, stream={stream}, timeout={:?})", body.len(), self.cfg.timeout);
+		if stream {
+			req = req.header(reqwest::header::ACCEPT, "text/event-stream");
+		}
+		let send_start = std::time::Instant::now();
+		let res = req.body(body).send().await.map_err(|e| {
+			log::error!("《ResponsesClient》 send() 失敗 url={url} stream={stream} elapsed={:?} err={e}", send_start.elapsed());
+			ResponsesClientError::Transport(e.to_string())
+		})?;
+		let status = res.status();
+		log::debug!("《ResponsesClient》 ← status={status} url={url} stream={stream} headers_elapsed={:?}", send_start.elapsed());
+		if status.is_success() {
+			return Ok(res);
+		}
+		let body = truncate_error_body(&res.text().await.unwrap_or_default());
+		log::warn!("《ResponsesClient》 non-success status={status} body={body}");
+		Err(ResponsesClientError::Api { status: status.as_u16(), body })
+	}
+
 	/// `POST /v1/responses`（non-stream）。
 	///
 	/// 呼び出し時に `request.stream` は強制的に `Some(false)` に上書きされる。
 	pub async fn create(&self, mut request: CreateResponseRequest) -> Result<Response, ResponsesClientError> {
-		if matches!(Provider::for_model(&request.model), Provider::Gemini | Provider::Anthropic) {
+		if self.on_plan(&request.model) {
+			// この経路は、流れでしか返事をくれない。
+			let mut events = self.create_stream(request).await?;
+			while let Some(event) = events.next().await {
+				match event? {
+					StreamEvent::Completed { response } | StreamEvent::Incomplete { response } => return Ok(response),
+					StreamEvent::Failed { response } => return Err(ResponsesClientError::in_stream(response.error)),
+					StreamEvent::Error { error } => return Err(ResponsesClientError::in_stream(Some(error))),
+					_ => {}
+				}
+			}
+			return Err(ResponsesClientError::Transport("incomplete stream".into()));
+		}
+		if matches!(self.provider(&request.model), Provider::Gemini | Provider::Anthropic) {
 			let mut events = self.create_stream(request).await?;
 			while let Some(event) = events.next().await {
 				if let StreamEvent::Completed{response} = event? { return Ok(response); }
 			}
 			return Err(ResponsesClientError::Transport("incomplete stream".into()));
 		}
-		request.stream = Some(false);
-		let (url, req) = self.prepare(&mut request)?;
-		let body = serde_json::to_vec(&request).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
-		log::debug!(
-			"《ResponsesClient》 POST {} (body={}B, stream=false, timeout={:?})",
-			url,
-			body.len(),
-			self.cfg.timeout
-		);
-
-		let req = req.body(body);
-		let send_start = std::time::Instant::now();
-		let res = req.send().await.map_err(|e| {
-			log::error!(
-				"《ResponsesClient》 send() 失敗 url={} elapsed={:?} err={}",
-				url,
-				send_start.elapsed(),
-				e
-			);
-			ResponsesClientError::Transport(e.to_string())
-		})?;
-
-		let status = res.status();
-		log::debug!(
-			"《ResponsesClient》 ← status={} url={} headers_elapsed={:?}",
-			status,
-			url,
-			send_start.elapsed()
-		);
+		let res = self.post(&mut request, false).await?;
 		let body_text = res.text().await.map_err(|e| ResponsesClientError::Transport(e.to_string()))?;
 
-		if !status.is_success() {
-			return Err(ResponsesClientError::Api {
-				status: status.as_u16(),
-				body: truncate_error_body(&body_text),
-			});
-		}
-
-		serde_json::from_str::<Response>(&body_text).map_err(|e| ResponsesClientError::Decode {
+		let mut response = serde_json::from_str::<Response>(&body_text).map_err(|e| ResponsesClientError::Decode {
 			error: e.to_string(),
 			body: truncate_error_body(&body_text),
-		})
+		})?;
+		if self.own.is_some() {
+			own_server::unwrap_answer(&mut response);
+		}
+		Ok(response)
 	}
 
 	/// `POST /v1/responses`（streaming）。
@@ -245,56 +311,20 @@ impl ResponsesClient {
 		&self,
 		mut request: CreateResponseRequest,
 	) -> Result<Events, ResponsesClientError> {
-		if Provider::for_model(&request.model) == Provider::Anthropic {
+		if self.provider(&request.model) == Provider::Anthropic {
 			return crate::ai::anthropic_api::send(&self.http, &self.anthropic, request).await;
 		}
-		if crate::ai::gemini(&request.model) {
+		if self.provider(&request.model) == Provider::Gemini {
 			return gemini_api::send(&self.http,&self.google,request).await;
 		}
-		request.stream = Some(true);
-		let (url, req) = self.prepare(&mut request)?;
-		let body = serde_json::to_vec(&request).map_err(|e| ResponsesClientError::Encode(e.to_string()))?;
-		log::debug!(
-			"《ResponsesClient》 POST {} (body={}B, stream=true, timeout={:?})",
-			url,
-			body.len(),
-			self.cfg.timeout
-		);
-
-		let req = req.header(reqwest::header::ACCEPT, "text/event-stream").body(body);
-		let send_start = std::time::Instant::now();
-		let res = req.send().await.map_err(|e| {
-			log::error!(
-				"《ResponsesClient》 send() 失敗 (stream) url={} elapsed={:?} err={}",
-				url,
-				send_start.elapsed(),
-				e
-			);
-			ResponsesClientError::Transport(e.to_string())
-		})?;
-
-		let status = res.status();
-		log::debug!(
-			"《ResponsesClient》 ← status={} url={} (stream) headers_elapsed={:?}",
-			status,
-			url,
-			send_start.elapsed()
-		);
-		if !status.is_success() {
-			let body_text = res.text().await.unwrap_or_default();
-			log::warn!(
-				"《ResponsesClient》 non-success status={} body={}",
-				status,
-				truncate_error_body(&body_text)
-			);
-			return Err(ResponsesClientError::Api {
-				status: status.as_u16(),
-				body: truncate_error_body(&body_text),
-			});
-		}
-
+		let res = self.post(&mut request, true).await?;
 		let bytes = res.bytes_stream();
-		Ok(stream_events(bytes).map(|item: Result<StreamEvent, SseError>| item.map_err(ResponsesClientError::from)).boxed())
+		let events = stream_events(bytes).map(|item: Result<StreamEvent, SseError>| item.map_err(ResponsesClientError::from));
+		if self.own.is_none() {
+			return Ok(events.boxed());
+		}
+		let mut answer = own_server::AnswerStream::default();
+		Ok(events.map(move |item| item.map(|event| answer.map(event))).boxed())
 	}
 
 	fn check_openai(&self) -> Result<(), ResponsesClientError> {
@@ -302,6 +332,46 @@ impl ResponsesClient {
 			return Err(ResponsesClientError::Build("OpenAI API key missing".into()));
 		}
 		Ok(())
+	}
+}
+
+/// `allowed_tools` を知らない相手へ、使ってよい関数だけを渡す。
+fn only_functions(request: &mut CreateResponseRequest, service: &str) -> Result<(), ResponsesClientError> {
+	use super::types::request::{Tool, ToolChoice, ToolChoiceMode};
+	if let Some(ToolChoice::Allowed(allowed)) = &request.tool_choice {
+		let tools = request.tools.get_or_insert_with(Vec::new);
+		tools.retain(|tool| matches!(tool, Tool::Function { name, .. }
+			if allowed.tools.iter().any(|a| a.kind == "function" && a.name.as_ref() == Some(name))));
+		if tools.is_empty() || allowed.tools.iter().any(|a| a.kind != "function") {
+			return Err(ResponsesClientError::Encode(format!("{service}では許可された関数ツールのみ使用できます")));
+		}
+		request.tool_choice = Some(ToolChoice::Mode(allowed.mode));
+	}
+	if matches!(request.tool_choice, Some(ToolChoice::Mode(ToolChoiceMode::None))) {
+		request.tools = None;
+		request.tool_choice = None;
+		request.parallel_tool_calls = None;
+	}
+	if request.tools.iter().flatten().any(|t| !matches!(t, Tool::Function { .. })) {
+		return Err(ResponsesClientError::Encode(format!("{service}は関数ツールにのみ対応しています")));
+	}
+	Ok(())
+}
+
+#[test]
+fn own_server_gets_every_model_and_only_its_own_key() {
+	let client = || ResponsesClient::new(ResponsesClientConfig {
+		api_key: "test-openai".into(), organization: Some("test-org".into()), ..Default::default()
+	}).unwrap().with_key(Provider::Xai, "test-xai".into());
+	for model in ["gemma", "grok-4.7", "claude-sonnet-5-5", "gemini-4-neon"] {
+		for (key, header) in [("", None), ("own", Some("Bearer own"))] {
+			let client = client().with_own_server(OwnServer::new("http://127.0.0.1:8080", key.into()).unwrap());
+			let mut req = CreateResponseRequest { model: model.into(), ..Default::default() };
+			let sent = client.prepare(&mut req).unwrap().1.build().unwrap();
+			assert_eq!(sent.url().as_str(), "http://127.0.0.1:8080/v1/responses");
+			assert_eq!(sent.headers().get("authorization").map(|v| v.to_str().unwrap()), header);
+			assert!(!sent.headers().contains_key("OpenAI-Organization"));
+		}
 	}
 }
 
@@ -327,8 +397,8 @@ fn xai_credentials_are_isolated() {
 	req.model="gpt-6-luna".into();
 	let o = client.prepare(&mut req).unwrap().1.build().unwrap();
 	assert_eq!(o.headers()["authorization"],"Bearer test-openai");
-	assert!(crate::ai::key_name("grok-4.3",Some("vac_openai_api_key")).is_err());
-	assert!(crate::ai::key_name("gemini-4-neon",Some("VAC_XAI_API_KEY")).is_err());
+	assert!(crate::ai::key_name(Provider::Xai,Some("vac_openai_api_key")).is_err());
+	assert!(crate::ai::key_name(Provider::Gemini,Some("VAC_XAI_API_KEY")).is_err());
 }
 
 impl From<SseError> for ResponsesClientError {
@@ -363,6 +433,20 @@ pub enum ResponsesClientError {
 	#[error("AI API error ({status}): {body}")]
 	Api { status: u16, body: String },
 
+	/// 応答を流し始めた後に、提供元が送ってきたエラー。
+	#[error("AI stream error (code={code:?}): {message}")]
+	Stream { code: Option<String>, kind: Option<String>, message: String },
+
+	#[error(transparent)]
+	Login(#[from] chatgpt::LoginError),
+
 	#[error("failed to decode response: {error} (body: {body})")]
 	Decode { error: String, body: String },
+}
+
+impl ResponsesClientError {
+	pub(crate) fn in_stream(error: Option<super::types::response::ErrorObject>) -> Self {
+		let error = error.unwrap_or_default();
+		Self::Stream { code: error.code, kind: error.kind, message: error.message.unwrap_or_else(|| "unknown".into()) }
+	}
 }

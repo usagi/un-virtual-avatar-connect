@@ -1,13 +1,13 @@
 <script lang="ts">
 	import FlowgraphSearchResults from "./FlowgraphSearchResults.svelte";
 	let searchRefresh = $state(0);
-	import { FEATURES } from "./featureCatalog";
+	import { matchingFeatures } from "./featureCatalog";
 	import { TABS, tabNavStore } from "./tabs.svelte";
 	let query = $state("");
 	let expanded = $state<string[]>([]);
 	let all = $state(false);
 	const normalized = $derived(query.normalize("NFKC").trim().toLocaleLowerCase());
-	const matching = $derived(FEATURES.filter((feature) => `${feature.label} ${feature.keywords}`.normalize("NFKC").toLocaleLowerCase().includes(normalized)));
+	const matching = $derived(matchingFeatures(normalized));
 	function toggle(id: string) {
 		expanded = expanded.includes(id) ? expanded.filter((value) => value !== id) : [...expanded, id];
 	}
@@ -19,7 +19,7 @@
 		<input id="outline-search" type="search" bind:value={query} placeholder="メニュー・Flowgraph名" onfocus={() => searchRefresh++} />
 		<button type="button" aria-pressed={all} onclick={() => (all = !all)}>{all ? "作業中の項目を中心に表示" : "全項目を展開"}</button>
 	</div>
-	<FlowgraphSearchResults query={normalized} refreshKey={searchRefresh} />
+	<FlowgraphSearchResults query={normalized} refreshKey={searchRefresh} noMenus={!matching.length} />
 	{#each TABS as tab, index (tab.id)}
 		{@const children = matching.filter((feature) => feature.tab === tab.id)}
 		{@const active = tabNavStore.active === tab.id}
@@ -30,7 +30,7 @@
 			{/if}
 			<div class="outline-section" class:active>
 				<div class="outline-heading">
-					<button class="section-link" type="button" aria-current={active ? "page" : undefined} onclick={() => tabNavStore.setActive(tab.id)}>{tab.label}</button>
+					<button class="section-link un-list-item" type="button" aria-current={active ? "page" : undefined} onclick={() => tabNavStore.setActive(tab.id)}>{tab.label}</button>
 					{#if children.length && !all && !normalized && !active}
 						<button class="section-expand" type="button" aria-label={`${tab.label}の項目`} aria-expanded={open} onclick={() => toggle(tab.id)}>{open ? "−" : "+"}</button>
 					{/if}
@@ -38,14 +38,19 @@
 				{#if open && children.length}
 					<ul>
 						{#each children as feature (feature.id)}
-							<li><button type="button" data-feature-link={feature.id} class:selected={tabNavStore.featureFocus?.id === feature.id} onclick={() => tabNavStore.openFeature(feature.tab, feature.id)}>{feature.label}</button></li>
+							<li><button type="button" data-feature-link={feature.id} class:selected={tabNavStore.featureFocus?.id === feature.id} onclick={() => tabNavStore.openFeature(feature.tab, feature.id)}>{feature.label}
+								{#if feature.id === "preflight" && /twitch|raid|イベント|レイド|模擬|試す|試運転/.test(normalized)}
+									<small>Twitchイベントを試す</small>
+								{:else if feature.id === "flowgraph-studio" && /口パク|リップシンク|口形|viseme/.test(normalized)}
+									<small>TTS: Speak の Lip-sync Expression に viseme:auto を指定すると口形を自動選択します。</small>
+								{/if}
+							</button></li>
 						{/each}
 					</ul>
 				{/if}
 			</div>
 		{/if}
 	{/each}
-	{#if normalized && !matching.length}<p class="outline-empty">一致するメニューはありません。</p>{/if}
 </nav>
 
 <style>
@@ -61,8 +66,8 @@
 	.section-link { flex: 1; text-align: left; padding: .6rem .55rem; font-weight: 650; }
 	.section-expand { width: 2rem; flex-shrink: 0; }
 	ul { list-style: none; padding: 0 0 .4rem .55rem; margin: 0; }
+	li button small { display: block; margin-top: .2rem; opacity: .8; overflow-wrap: anywhere; }
 	li button { width: 100%; padding: .4rem .55rem; text-align: left; line-height: 1.5; border-radius: .35rem; }
 	button:hover, .selected { background: color-mix(in srgb, currentColor 9%, transparent); }
 	button:focus-visible, input:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
-	.outline-empty { padding: .6rem; line-height: 1.6; }
 </style>

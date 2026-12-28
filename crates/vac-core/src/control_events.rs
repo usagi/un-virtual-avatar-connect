@@ -75,6 +75,12 @@ pub enum TtsLifecyclePhase {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiActivationOutcome {
+	Addressed,
+	Question,
+	ResumedQuestion,
+	Withdrawn,
+	Backchannel,
+	WaitingForReply,
 	Accepted,
 	Activated,
 	SkippedByScore,
@@ -152,6 +158,8 @@ pub struct RuntimeModeManagedAppOp {
 pub enum ControlEvent {
 	/// ChannelDatum の発生・更新・確定イベント。
 	ChannelDatum {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		phase: ChannelDatumPhase,
 		id: u64,
 		channel: String,
@@ -164,6 +172,8 @@ pub enum ControlEvent {
 	},
 	/// Voice worker が生成した partial / final。Flowgraph へ partial を流さず観測だけ可能にする。
 	VoiceRecognition {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		phase: VoiceRecognitionPhase,
 		node_id: String,
 		utterance_id: u64,
@@ -174,6 +184,8 @@ pub enum ControlEvent {
 	},
 	/// Twitch IRCがPRIVMSGを受信した事実。本文はChannelDatum側だけに保持し、診断イベントには複製しない。
 	TwitchChatReceived {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		node_id: String,
 		channel_login: String,
 		sender_login: String,
@@ -189,6 +201,8 @@ pub enum ControlEvent {
 	/// Twitch EventSub WebSocketから実通知を受信し、Flowgraph triggerへ渡した事実。
 	/// 生payloadや視聴者入力本文は複製せず、縦断診断に必要な識別子だけを保持する。
 	TwitchEventSubReceived {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		node_id: String,
 		event_type: String,
 		broadcaster_login: String,
@@ -202,15 +216,33 @@ pub enum ControlEvent {
 	},
 	/// Camera command diagnostics; delivery/response never implies rendered completion.
 	AvatarCameraEffect {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		node_id: String,
 		target_link_id: String,
 		phase: String,
 		details: serde_json::Value,
 	},
+	/// 画面や外部ツールが、Control API から出来事を1つ起こした。入力値は含めない。
+	FlowgraphTriggered {
+		cause_id: u64,
+		node_id: String,
+		feature: String,
+	},
+	/// 外から入った出来事が起こした、Flowgraph の副作用ノード1回の結果。本文や接続先は含めない。
+	/// `cause_id` が付く実行だけを発行し、定周期の処理では発行しない。
+	FlowgraphEffect {
+		cause_id: u64,
+		node_id: String,
+		feature: String,
+		ok: bool,
+	},
 	/// VAC内部のVoice Ingressソフトミュート状態が変化した。
 	VoiceInputState { muted: bool, worker_count: usize },
 	/// TTS driver の開始から合成・待機・再生完了までを観測する。
 	TtsLifecycle {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		phase: TtsLifecyclePhase,
 		node_id: String,
 		/// 同じ発話要求を開始から再生完了まで照合する識別子。
@@ -251,15 +283,22 @@ pub enum ControlEvent {
 	},
 	/// Failure stage/category only; never persist the provider error body.
 	AiReactionFailure {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		persona_id: String,
 		observation_datum_id: u64,
 		stage: String,
 		category: String,
+		/// 提供元が返したエラーの短い記号。
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		code: Option<String>,
 		http_status: Option<u16>,
 		observed_at: String,
 	},
 	/// AI が観測に対して発話するか、沈黙するかを決めた結果。
 	AiTurnDecision {
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		cause_id: Option<u64>,
 		persona_id: String,
 		observation_channel: String,
 		observation_datum_id: u64,
@@ -501,6 +540,8 @@ impl ControlEvent {
 			ControlEvent::TwitchChatSendResult { .. } => "twitch_chat_send_result",
 			ControlEvent::TwitchEventSubReceived { .. } => "twitch_event_sub_received",
 			ControlEvent::AvatarCameraEffect { .. } => "avatar_camera_effect",
+			ControlEvent::FlowgraphTriggered { .. } => "flowgraph_triggered",
+			ControlEvent::FlowgraphEffect { .. } => "flowgraph_effect",
 			ControlEvent::VoiceInputState { .. } => "voice_input_state",
 			ControlEvent::TtsLifecycle { .. } => "tts_lifecycle",
 			ControlEvent::AiTurnDecision { .. } => "ai_turn_decision",
@@ -532,6 +573,7 @@ mod tests {
 	#[test]
 	fn serializes_channel_datum_with_phase_tag() {
 		let ev = ControlEvent::ChannelDatum {
+			cause_id: None,
 			phase: ChannelDatumPhase::Pushed,
 			id: 42,
 			channel: "ai".to_string(),
@@ -551,6 +593,7 @@ mod tests {
 	#[test]
 	fn serializes_voice_recognition_with_phase_and_utterance() {
 		let ev = ControlEvent::VoiceRecognition {
+			cause_id: None,
 			phase: VoiceRecognitionPhase::Partial,
 			node_id: "solo/voice::in".to_string(),
 			utterance_id: 7,
@@ -581,6 +624,7 @@ mod tests {
 	#[test]
 	fn serializes_twitch_chat_evidence_without_message_text() {
 		let ev = ControlEvent::TwitchChatReceived {
+			cause_id: None,
 			node_id: "solo/twitch-chat::in".to_string(),
 			channel_login: "usaginetwork".to_string(),
 			sender_login: "viewer".to_string(),
@@ -598,6 +642,7 @@ mod tests {
 	#[test]
 	fn serializes_twitch_eventsub_evidence_without_user_input() {
 		let ev = ControlEvent::TwitchEventSubReceived {
+			cause_id: None,
 			node_id: "twitch-channel-points/main::eventsub".to_string(),
 			event_type: "channel.channel_points_custom_reward_redemption.add".to_string(),
 			broadcaster_login: "usaginetwork".to_string(),
@@ -619,6 +664,7 @@ mod tests {
 	#[test]
 	fn serializes_tts_lifecycle_with_timing() {
 		let ev = ControlEvent::TtsLifecycle {
+			cause_id: None,
 			phase: TtsLifecyclePhase::Queued,
 			node_id: "solo/ai-tts::speak".to_string(),
 			utterance_id: "turn-12:0".to_string(),
@@ -652,6 +698,7 @@ mod tests {
 	#[test]
 	fn serializes_ai_turn_decision_without_speech() {
 		let ev = ControlEvent::AiTurnDecision {
+			cause_id: None,
 			persona_id: "kaltsit".to_string(),
 			observation_channel: "user".to_string(),
 			observation_datum_id: 12,
@@ -766,6 +813,7 @@ mod tests {
 	#[test]
 	fn serializes_ai_turn_decision_episode_snapshot() {
 		let ev = ControlEvent::AiTurnDecision {
+			cause_id: None,
 			persona_id: "kaltsit".to_string(),
 			observation_channel: "user".to_string(),
 			observation_datum_id: 13,

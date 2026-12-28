@@ -1,8 +1,26 @@
-# 辞書エディタとクイック追加
+# 読み方の辞書
 
-配信中の用語登録と取消に加え、辞書の初回登録と既存の読み上げ処理への接続をGUIから行う手順です。クイック追加の実行経路や、接続案が対応しない構成は、引き続きStudioで編集できます。
+## 窓から直す
 
-## 画面から辞書を使い始める
+1. `Ctrl+K` を押し、「読み方」と入れて選びます（**つなぐ相手 → 読み上げ** の「読み方」と同じ場所です）。
+2. まちがって読まれる **言葉** と、正しい **読み方** を書き、`Enter` か **「覚える」** を押します。
+3. **「聞いてみる」** で確かめます。
+
+配信中でも、始め直さずに次の読み上げから効きます。はじめの1語を覚える時に、辞書を作り、読み上げの配線につなぎます。
+
+- **直す**：下の一覧で言葉を選び、読み方を書き換えます。
+- **消す**：行の「消す」を押します。すぐ後なら「元に戻す」で戻せます。
+- 言葉の欄に書くと、覚えた言葉を探せます。
+- 辞書を読めない時は、元の文章のまま読み上げます。
+- 辞書の実体は、プロファイルの `dictionaries` フォルダーにある TSV です。設定に登録済みの辞書があれば、それを使います。
+
+「この辞書を使っていない読み上げがあります」と出たら、**「そこでも使う」** を押します。自動でつなげない形の配線は、理由を表示し、変えません。
+
+## 2.1 までの画面と、自分で配線する人への説明
+
+以下は、2.1 までの窓の説明と、`conf.toml`・Flowgraph・Control API を直接使う時の詳細です。画面の名前は、3.0.0 の窓とは違います。
+
+### 2.1 の画面から辞書を使い始める
 
 「辞書」の **辞書を追加・読み上げに接続** を開きます。辞書・保存と反映・変更予定を同じ画面で確認できます。既存の「辞書の編集」「クイック追加」はその下に残ります。
 
@@ -24,10 +42,10 @@
 以下は、手動で構成する場合と、既存の辞書編集・クイック追加の詳細です。
 
 > 関連ソース:
-> - Control API: [`src/web_interface/control/table/mod.rs`](https://github.com/usagi/virtual-avatar-connect/blob/v2/src/web_interface/control/table/mod.rs) /
->   [`src/web_interface/control/flowgraph/mod.rs`](https://github.com/usagi/virtual-avatar-connect/blob/v2/src/web_interface/control/flowgraph/mod.rs)
-> - GUI: [`gui/src/lib/control/dictionary/`](https://github.com/usagi/virtual-avatar-connect/tree/v2/gui/src/lib/control/dictionary)
-> - ロードマップ仕様: [phase-phi-control-api-dictionary-editor.md](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/phase-phi-control-api-dictionary-editor.md)
+> - Control API: [`src/web_interface/control/table/mod.rs`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/src/web_interface/control/table/mod.rs) /
+>   [`src/web_interface/control/flowgraph/mod.rs`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/src/web_interface/control/flowgraph/mod.rs)
+> - GUI: [`gui/src/lib/control/dictionary/`](https://github.com/usagi/un-virtual-avatar-connect/tree/main/gui/src/lib/control/dictionary)
+> - ロードマップ仕様: [phase-phi-control-api-dictionary-editor.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-phi-control-api-dictionary-editor.md)
 
 ---
 
@@ -61,7 +79,7 @@
 
 ## 前提
 
-- [`flowgraph.example/dictionary/basic-replace.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/dictionary/basic-replace.flowgraph.toml)
+- [`flowgraph.example/dictionary/basic-replace.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/dictionary/basic-replace.flowgraph.toml)
   などの辞書を食わせる flowgraph が既に動いている
 - GUI （Svelte ビルド済み）が `gui/dist/` に配置済み、または `npm run dev` で別ポート経由でアクセスしている
 
@@ -84,7 +102,7 @@ editable = true
 `fq ID` は `{フォルダ}/{ファイル名}::{ノード ID}` 形式（拡張子 `.flowgraph.toml` は抜く）。
 GUI の Flowgraph Studio → Node Card の「id」欄や、`GET /api/v1/control/flowgraph/tree` でも確認できる。
 
-> ※ `[[control_api.tables]]` は **起動時 snapshot**。反映には VAC の再起動が必要（reload では拾わない）。
+> ※ ファイルを直接書き換えた `[[control_api.tables]]` は、本体の再起動で反映されます（窓の「読み方」から作った辞書は、すぐ使えます）。
 
 ---
 
@@ -102,7 +120,7 @@ GUI の Flowgraph Studio → Node Card の「id」欄や、`GET /api/v1/control/
 
 以前掲載していた配線例は、辞書の読込実行と `dictionary` 入力が欠けていたため撤回しました。その例を流用している場合は、クイック追加からの書込を止め、辞書エディタで現在の内容を確認してください。初期導入で自動生成する経路は、上記の条件を検証してから提供します。
 
-読み上げへの適用は別の経路です。[basic-replace のサンプル](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/dictionary/basic-replace.flowgraph.toml) は Web 入力ごとに TSV を読み、置換結果をログへ出します。実際の読み上げでは、その結果を選択した音声合成経路へ接続してください。
+読み上げへの適用は別の経路です。[basic-replace のサンプル](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/dictionary/basic-replace.flowgraph.toml) は Web 入力ごとに TSV を読み、置換結果をログへ出します。実際の読み上げでは、その結果を選択した音声合成経路へ接続してください。
 
 ---
 
@@ -129,7 +147,7 @@ VAC を再起動して辞書タブを開く。以下 2 つのウィジェット�
   - `forget_node_id` が conf に未設定なら自動的に disabled
   - Locked な行は `forget` ノード側で保護されます。取消の受付だけでは削除完了を確認できません。保存結果を観測する構成では、`on_locked` を失敗として扱い履歴を保持します。
 
-以下は、既存の直接入力形式（`request_format = "direct"`、省略時も同じ）の送信例です。`chat-echo/main::learn` は例示用の入口名で、組み込み機能ではありません。この入力を受けて最新TSVを読み、更新・保存するグラフが必要です。Control入力から導入する場合は、[辞書更新サンプルの設定](https://github.com/usagi/virtual-avatar-connect/tree/v2/flowgraph.example/dictionary-control-update) の `request_format = "control_meta"` と入口・結果観測を組み合わせてください。両形式の入力は同一ではありません。
+以下は、既存の直接入力形式（`request_format = "direct"`、省略時も同じ）の送信例です。`chat-echo/main::learn` は例示用の入口名で、組み込み機能ではありません。この入力を受けて最新TSVを読み、更新・保存するグラフが必要です。Control入力から導入する場合は、[辞書更新サンプルの設定](https://github.com/usagi/un-virtual-avatar-connect/tree/main/flowgraph.example/dictionary-control-update) の `request_format = "control_meta"` と入口・結果観測を組み合わせてください。両形式の入力は同一ではありません。
 
 ```
 POST /api/v1/control/flowgraph/default/trigger/chat-echo/main::learn
@@ -152,7 +170,7 @@ Authorization: Bearer <token>
 
 `quick_add.learn_observe` / `forget_observe` を設定した構成では、その要求の保存ノードの結果を最大2秒待ちます。「保存完了」「既に登録」「競合」「失敗」を区別し、失敗・競合・結果未確認では入力を保持します。待機時間を過ぎても処理を取り消したことにはならず、自動再送もしません。現在の辞書を確認してから次の操作を行ってください。
 
-観測設定のない既存構成では、従来どおり実行要求の受付までを表示します。受付は保存完了の証明ではありません。結果観測を含む配線・設定例は [dictionary-control-update](https://github.com/usagi/virtual-avatar-connect/tree/v2/flowgraph.example/dictionary-control-update) にあります。初回導入フォームからの自動接続は未提供です。
+観測設定のない既存構成では、従来どおり実行要求の受付までを表示します。受付は保存完了の証明ではありません。結果観測を含む配線・設定例は [dictionary-control-update](https://github.com/usagi/un-virtual-avatar-connect/tree/main/flowgraph.example/dictionary-control-update) にあります。初回導入フォームからの自動接続は未提供です。
 
 ## よくある落とし穴
 
@@ -185,7 +203,7 @@ Authorization: Bearer <token>
 
 ## 関連
 
-- [conf-reference.md §5.1](../conf-reference.md#51-control_apitables--辞書--汎用-table-の-gui-編集許可リスト-phase-φ)
+- [conf-reference.md §5.1](../conf-reference.md#51-control_apitables--glossary--汎用-table-の-gui-編集許可リスト-phase-φ--grn)
 - [Node Catalog](../node-catalog.md) の `flowgraph.glossary.*` / `flowgraph.table.*`
-- Roadmap: [phase-phi-control-api-dictionary-editor.md](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/phase-phi-control-api-dictionary-editor.md)
-- Backlog: [backlog-nodes.md](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/backlog-nodes.md)（`flowgraph.util.timer_interval` 予定など）
+- Roadmap: [phase-phi-control-api-dictionary-editor.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-phi-control-api-dictionary-editor.md)
+- Backlog: [backlog-nodes.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/backlog-nodes.md)（`flowgraph.util.timer_interval` 予定など）

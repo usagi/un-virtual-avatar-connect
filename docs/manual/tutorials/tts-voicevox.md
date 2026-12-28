@@ -2,7 +2,7 @@
 
 `tts.speak` で VOICEVOX Engine または AivisSpeech Engine に接続して読み上げる。
 
-> ソース: [`flowgraph.example/tts-voicevox/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/tts-voicevox/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-voicevox/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-voicevox/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 
@@ -32,8 +32,8 @@ ingress.web_input ─→ tts.speak (engine="voicevox",
 
 1. `flowgraph.example/tts-voicevox/` を `flowgraph/` にコピー
 2. `main.flowgraph.toml` の `voice` / `endpoint` / `engine` を環境に合わせて差し替え
-3. VAC 再起動 or Reload
-4. <http://127.0.0.1:57000/input> に文字列 → VOICEVOX / AivisSpeech が読み上げ
+3. U.N. Connect を始め直す
+4. <http://127.0.0.1:46000/input> に文字列 → VOICEVOX / AivisSpeech が読み上げ
 
 ## 現時点の限界（`extra` 入力）
 
@@ -47,4 +47,4 @@ VOICEVOX / AivisSpeech には `volumeScale` / `intonationScale` / `prePhonemeLen
 
 ## 関連ノード
 
-[`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

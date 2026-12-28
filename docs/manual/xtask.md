@@ -4,10 +4,28 @@
 
 `.cargo/config.toml` が `cargo xtask` を `cargo run -p xtask --` へ展開する。docs と開発手順では短い形式を使う。
 
-## リリースビルド
+## 配布物を作る
+
+配布する ZIP は `make-unpm-package` で作ります。取得や公開は行いません。
+
+```sh
+cargo xtask make-unpm-package --manager-zip <un-packagemanager-2.10.0-windows-x86_64.zip> --version <version>
+```
+
+- 必要な物：公式の UNPM 2.10.0 の Windows 版 ZIP、`extrude-licenses` 2.1.0 以上、Python、`cargo xtask model english2kana` で用意した英語読みのモデル
+- 中身は `unpm-catalog.toml` の一覧と一致しなければ失敗します。画像を変えた時は `sha256` も直します。
+- 作った人のフォルダー名が実行ファイルや文書に残っていれば失敗します。
+- 同じ版のタグがあれば失敗します。手元の試作には `--rehearsal` を付けます。出力先は `target/review/unpm-dist` です。
+- 音声の部品（Vosk、Vulkan 版と CPU 版の Whisper、英語読み）を含みます。展開後が 128 MiB を超えるため、UNPM 2.7.0 以降で入れられます。
+- 同梱する MinGW の DLL からは、デバッグ情報だけを外します。元のファイルは `licenses/Vosk-0.3.45.source.json` の値と照合してから使います。
+
+## 以前の窓のリリースビルド
+
+以下は、2.1 までの窓（`virtual-avatar-connect-desktop.exe`）を作る手順です。`release-build` は `--previous-window` を付けた時だけ動きます。
+
 
 ```console
-cargo xtask release-build
+cargo xtask release-build --previous-window
 ```
 
 `gui/` で `npm ci` と `npm run build` を実行した後、desktop / CLIと必要なSTT workerを生成する。
@@ -35,8 +53,8 @@ Windowsでは、Voskの実行に同梱する `libvosk.dll`、`libgcc_s_seh-1.dll
 用途に応じて次のvariantを明示できる。
 
 ```console
-cargo xtask release-build --variant portable
-cargo xtask release-build --variant minimal
+cargo xtask release-build --previous-window --variant portable
+cargo xtask release-build --previous-window --variant minimal
 ```
 
 - `portable`: Voskを含む本体 + Vulkan Whisper worker + 汎用CPU Whisper worker + AVX2 CPU Whisper worker。Vulkanを利用できなければ、CPU機能に応じたworkerへ自動降格する。
@@ -95,8 +113,8 @@ Windows配布物には、Vosk本体および確認したGCC/MinGWランタイム
 Windowsでは各workerを`C:\u\<repo-hash>`配下の短い専用targetへ分離して構築する。CMake/MSVCの長い一時pathを避けつつnative依存のcacheを維持するため、本体だけの変更ではwhisper.cppを再構築しない。
 
 ```console
-cargo xtask release-build --variant portable --target-dir target/build-portable --skip-npm-ci
-cargo xtask release-build --variant portable --target-dir target/build-portable --skip-npm-ci
+cargo xtask release-build --previous-window --variant portable --target-dir target/build-portable --skip-npm-ci
+cargo xtask release-build --previous-window --variant portable --target-dir target/build-portable --skip-npm-ci
 ```
 
 Vulkan SDKを持たない開発環境では通常の`cargo build`を使えるが、一般配布パッケージはVulkan SDKを用意した環境で`portable`を生成する。
@@ -329,7 +347,7 @@ cargo xtask flowgraph-check --root flowgraph.local
 cargo xtask flowgraph-check --root "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id\flowgraph.local" --require-streaming-contract
 ```
 
-検査は`target/release/virtual-avatar-connect-cli`、次に`target/debug/virtual-avatar-connect-cli`を直接使う。xtask内部からCargoを再帰起動しないため、検査だけで本体の大規模再ビルドは発生しない。別の成果物を使う場合は`--cli <path>`を指定する。一般Flowgraphのloadではcontractは情報表示だけ、配信用profileは`--require-streaming-contract`で`blocked`をexit 1にする。
+検査は`target/release/un-connect-cli`、次に`target/debug/un-connect-cli`を直接使う。xtask内部からCargoを再帰起動しないため、検査だけで本体の大規模再ビルドは発生しない。別の成果物を使う場合は`--cli <path>`を指定する。一般Flowgraphのloadではcontractは情報表示だけ、配信用profileは`--require-streaming-contract`で`blocked`をexit 1にする。
 
 Git管理外の個人設定は通常の`cargo test`から暗黙に読み込まない。開発用設定やAPPDATA管理プロファイルを確認するときだけ、このcommandへ対象を明示する。
 

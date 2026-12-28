@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, oneshot, Semaphore};
 
 use crate::avatar_motion::{AvatarMotionConfig, AvatarMotionController};
 use crate::control_events::{ControlEvent, TtsLifecyclePhase};
-use crate::flowgraph::tts::driver::{maybe_save_wav, AudioContext, TtsDriver, TtsError, TtsOutcome, TtsRequest, TtsSynthesis};
+use crate::flowgraph::tts::driver::{maybe_save_wav, AudioContext, PlaybackPosition, TtsDriver, TtsError, TtsOutcome, TtsRequest, TtsSynthesis};
 
 /// TTS要求ごとの処理時間をControl APIへ通知する観測情報。
 #[derive(Clone)]
@@ -24,6 +24,7 @@ pub(crate) struct SpeechLifecycleObserver {
 	lane: SpeechLane,
 	text_chars: usize,
 	observation_origin: Option<(String, u64)>,
+	cause_id: Option<u64>,
 	started: Instant,
 }
 
@@ -46,6 +47,7 @@ impl SpeechLifecycleObserver {
 			lane,
 			text_chars,
 			observation_origin: None,
+			cause_id: vac_core::cause::current(),
 			started: Instant::now(),
 		}
 	}
@@ -68,6 +70,7 @@ impl SpeechLifecycleObserver {
 		wait_ms: Option<u64>,
 	) {
 		let _ = self.tx.send(ControlEvent::TtsLifecycle {
+			cause_id: self.cause_id,
 			phase,
 			node_id: self.node_id.clone(),
 			utterance_id: self.utterance_id.clone(),
@@ -306,12 +309,19 @@ impl<T> FairSpeechQueue<T> {
 	}
 }
 
+struct SynthesizedSpeech {
+	contacts: Option<un_motion_lipsync::LipTrack>,
+	wav: Vec<u8>,
+	audio_path: String,
+	levels: Option<crate::avatar_motion::SpeechSignal>,
+}
+
 struct ScheduledPayload {
 	text: String,
 	freshness: Option<crate::speech_playback::SpeechFreshness>,
 	speech_floor: Option<(Arc<crate::state::SpeechFloorManager>, String)>,
 	playback_segment: crate::speech_playback::SpeechPlaybackSegment,
-	synthesis: Option<oneshot::Receiver<Result<(Vec<u8>, String), TtsError>>>,
+	synthesis: Option<oneshot::Receiver<Result<SynthesizedSpeech, TtsError>>>,
 	synthesis_cancelled: Arc<AtomicBool>,
 	completion: oneshot::Sender<Result<TtsOutcome, TtsError>>,
 	observer: Option<SpeechLifecycleObserver>,
@@ -385,6 +395,7 @@ impl SpeechScheduler {
 		let (completion_tx, completion_rx) = oneshot::channel();
 		let slots = self.synthesis_slots.clone();
 		let synthesis_observer = observer.clone();
+		let lip_analysis = lip_sync.as_ref().filter(|cfg| cfg.enabled()).map(|cfg| (cfg.gain, crate::avatar_motion::speech_shapes(&cfg.expression).is_some()));
 		let synthesis_cancelled = Arc::new(AtomicBool::new(false));
 		if self
 			.tx
@@ -425,10 +436,28 @@ impl SpeechScheduler {
 				if synthesis_cancelled.load(Ordering::Acquire) {
 					return Err(TtsError::Playback("Speech Schedulerが破棄したため合成を中止しました".into()));
 				}
-				match driver.synthesize(&request).await? {
+				let (speech, contacts) = if lip_analysis.is_some() {
+					driver.synthesize_with_lips(&request).await?
+				} else {
+					(driver.synthesize(&request).await?, None)
+				};
+				match speech {
 					TtsSynthesis::Wav(wav) => {
 						let audio_path = maybe_save_wav(&wav, &request.save_path).await?;
-						Ok((wav, audio_path))
+						// Analyze during synthesis look-ahead, before committing playback.
+						let (wav, levels) = if let Some((gain, visemes)) = lip_analysis {
+							tokio::task::spawn_blocking(move || {
+								let levels = crate::avatar_motion::SpeechSignal::analyze(&wav, gain, visemes)
+									.map_err(|err| log::warn!("《Speech LipSync》 {err}"))
+									.ok();
+								(wav, levels)
+							})
+							.await
+							.map_err(|err| TtsError::Synthesis(format!("lip-sync task: {err}")))?
+						} else {
+							(wav, None)
+						};
+						Ok(SynthesizedSpeech { wav, audio_path, levels, contacts })
 					}
 					TtsSynthesis::SelfPlayed => Err(TtsError::Config(format!(
 						"engine '{}' が遅延再生不能な合成結果を返しました",
@@ -547,14 +576,15 @@ async fn run_scheduler(
 			continue;
 		}
 		let result = match synthesis {
-			Ok(Ok((wav, audio_path))) => {
+			Ok(Ok(SynthesizedSpeech { wav, audio_path, levels, contacts })) => {
 				if item.payload.freshness.as_ref().is_some_and(|guard| guard.is_cancelled()) {
 					drop_stopped_item(item, queue.len(), "before_playback");
 					continue;
 				}
 				let audio = AudioContext { sink: audio_sink.as_ref() };
+				let (position, tracker) = levels.as_ref().map(|_| PlaybackPosition::pair()).unzip();
 				let delivered = audio
-					.play_wav_if(wav.clone(), || {
+					.play_wav_if(wav, tracker, || {
 						item.payload.freshness.as_ref().is_none_or(|guard| guard.commit_playback())
 					})
 					.await;
@@ -570,8 +600,8 @@ async fn run_scheduler(
 							if let Some(observer) = item.payload.observer.as_ref() {
 								observer.emit(TtsLifecyclePhase::PlaybackStarted, Some(true), None);
 							}
-							if let Some(config) = item.payload.lip_sync {
-								if let Err(error) = avatar_motion.start_lip_sync(&wav, config) {
+							if let (Some(config), Some(levels), Some(position)) = (item.payload.lip_sync, levels, position) {
+								if let Err(error) = avatar_motion.start_lip_sync(levels, contacts, position, config) {
 									log::warn!("《Speech LipSync》 {error}");
 								}
 							}

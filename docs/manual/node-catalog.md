@@ -33,441 +33,441 @@ cargo xtask docs bless-node-catalog
 ## Index
 
 - **ai**
-  - [`flowgraph.ai.analyze`](#flowgraph-ai-analyze) — AI Analyze
-  - [`flowgraph.ai.observe`](#flowgraph-ai-observe) — AI Observe
-  - [`flowgraph.ingress.ai_avatar_intent`](#flowgraph-ingress-ai-avatar-intent) — AI Avatar Intent
-  - [`flowgraph.ingress.ai_avatar_pose`](#flowgraph-ingress-ai-avatar-pose) — AI Avatar Pose
-  - [`flowgraph.ingress.ai_response`](#flowgraph-ingress-ai-response) — AI Response
-  - [`flowgraph.ingress.ai_speech`](#flowgraph-ingress-ai-speech) — AI Speech
+  - [`flowgraph.ai.analyze`](#flowgraphaianalyze) — AI Analyze
+  - [`flowgraph.ai.observe`](#flowgraphaiobserve) — AI Observe
+  - [`flowgraph.ingress.ai_avatar_intent`](#flowgraphingressai_avatar_intent) — AI Avatar Intent
+  - [`flowgraph.ingress.ai_avatar_pose`](#flowgraphingressai_avatar_pose) — AI Avatar Pose
+  - [`flowgraph.ingress.ai_response`](#flowgraphingressai_response) — AI Response
+  - [`flowgraph.ingress.ai_speech`](#flowgraphingressai_speech) — AI Speech
 - **audio**
-  - [`flowgraph.audio.envelope`](#flowgraph-audio-envelope) — Audio Envelope
-  - [`flowgraph.audio.pitch`](#flowgraph-audio-pitch) — Audio Pitch
-  - [`flowgraph.audio.play`](#flowgraph-audio-play) — Audio Play
+  - [`flowgraph.audio.envelope`](#flowgraphaudioenvelope) — Audio Envelope
+  - [`flowgraph.audio.pitch`](#flowgraphaudiopitch) — Audio Pitch
+  - [`flowgraph.audio.play`](#flowgraphaudioplay) — Audio Play
 - **avatar**
-  - [`flowgraph.avatar.intent_play_unmfz`](#flowgraph-avatar-intent-play-unmfz) — Avatar: Play Intent to UNMF/Z
-  - [`flowgraph.avatar.intent_to_unmf`](#flowgraph-avatar-intent-to-unmf) — Avatar: Intent to UNMF
-  - [`flowgraph.avatar.pose_asset_play_unmfz`](#flowgraph-avatar-pose-asset-play-unmfz) — Avatar: Play Pose Asset to UNMF/Z
-  - [`flowgraph.avatar.pose_catalog_lookup`](#flowgraph-avatar-pose-catalog-lookup) — Avatar: Lookup Pose Catalog
+  - [`flowgraph.avatar.intent_play_unmfz`](#flowgraphavatarintent_play_unmfz) — Avatar: Play Intent to UNMF/Z
+  - [`flowgraph.avatar.intent_to_unmf`](#flowgraphavatarintent_to_unmf) — Avatar: Intent to UNMF
+  - [`flowgraph.avatar.pose_asset_play_unmfz`](#flowgraphavatarpose_asset_play_unmfz) — Avatar: Play Pose Asset to UNMF/Z
+  - [`flowgraph.avatar.pose_catalog_lookup`](#flowgraphavatarpose_catalog_lookup) — Avatar: Lookup Pose Catalog
 - **bytes**
-  - [`flowgraph.bytes.from_base64`](#flowgraph-bytes-from-base64) — Bytes From Base64
-  - [`flowgraph.bytes.len`](#flowgraph-bytes-len) — Bytes Length
-  - [`flowgraph.bytes.to_base64`](#flowgraph-bytes-to-base64) — Bytes To Base64
+  - [`flowgraph.bytes.from_base64`](#flowgraphbytesfrom_base64) — Bytes From Base64
+  - [`flowgraph.bytes.len`](#flowgraphbyteslen) — Bytes Length
+  - [`flowgraph.bytes.to_base64`](#flowgraphbytesto_base64) — Bytes To Base64
 - **collection**
-  - [`flowgraph.collection.deque`](#flowgraph-collection-deque) — Deque
-  - [`flowgraph.collection.priority_queue`](#flowgraph-collection-priority-queue) — Priority Queue
-  - [`flowgraph.collection.reservoir_sample`](#flowgraph-collection-reservoir-sample) — Reservoir Sample
-  - [`flowgraph.collection.ring_buffer`](#flowgraph-collection-ring-buffer) — Ring Buffer
+  - [`flowgraph.collection.deque`](#flowgraphcollectiondeque) — Deque
+  - [`flowgraph.collection.priority_queue`](#flowgraphcollectionpriority_queue) — Priority Queue
+  - [`flowgraph.collection.reservoir_sample`](#flowgraphcollectionreservoir_sample) — Reservoir Sample
+  - [`flowgraph.collection.ring_buffer`](#flowgraphcollectionring_buffer) — Ring Buffer
 - **command**
-  - [`flowgraph.command.authorize`](#flowgraph-command-authorize) — Command Authorize
-  - [`flowgraph.command.match`](#flowgraph-command-match) — Command Match
-  - [`flowgraph.command.set`](#flowgraph-command-set) — Command Set
+  - [`flowgraph.command.authorize`](#flowgraphcommandauthorize) — Command Authorize
+  - [`flowgraph.command.match`](#flowgraphcommandmatch) — Command Match
+  - [`flowgraph.command.set`](#flowgraphcommandset) — Command Set
 - **compare**
-  - [`flowgraph.compare.eq`](#flowgraph-compare-eq) — Equal
-  - [`flowgraph.compare.float_gt`](#flowgraph-compare-float-gt) — Float >
-  - [`flowgraph.compare.float_lt`](#flowgraph-compare-float-lt) — Float <
-  - [`flowgraph.compare.int_ge`](#flowgraph-compare-int-ge) — Int >=
-  - [`flowgraph.compare.int_gt`](#flowgraph-compare-int-gt) — Int >
-  - [`flowgraph.compare.int_le`](#flowgraph-compare-int-le) — Int <=
-  - [`flowgraph.compare.int_lt`](#flowgraph-compare-int-lt) — Int <
-  - [`flowgraph.compare.neq`](#flowgraph-compare-neq) — Not Equal
+  - [`flowgraph.compare.eq`](#flowgraphcompareeq) — Equal
+  - [`flowgraph.compare.float_gt`](#flowgraphcomparefloat_gt) — Float >
+  - [`flowgraph.compare.float_lt`](#flowgraphcomparefloat_lt) — Float <
+  - [`flowgraph.compare.int_ge`](#flowgraphcompareint_ge) — Int >=
+  - [`flowgraph.compare.int_gt`](#flowgraphcompareint_gt) — Int >
+  - [`flowgraph.compare.int_le`](#flowgraphcompareint_le) — Int <=
+  - [`flowgraph.compare.int_lt`](#flowgraphcompareint_lt) — Int <
+  - [`flowgraph.compare.neq`](#flowgraphcompareneq) — Not Equal
 - **constants**
-  - [`flowgraph.constants.math`](#flowgraph-constants-math) — Math Constants
-  - [`flowgraph.constants.physics`](#flowgraph-constants-physics) — Physics Constants
+  - [`flowgraph.constants.math`](#flowgraphconstantsmath) — Math Constants
+  - [`flowgraph.constants.physics`](#flowgraphconstantsphysics) — Physics Constants
 - **convert**
-  - [`flowgraph.convert.bool_to_string`](#flowgraph-convert-bool-to-string) — Bool → String
-  - [`flowgraph.convert.float_to_int`](#flowgraph-convert-float-to-int) — Float → Int
-  - [`flowgraph.convert.float_to_string`](#flowgraph-convert-float-to-string) — Float → String
-  - [`flowgraph.convert.int_to_float`](#flowgraph-convert-int-to-float) — Int → Float
-  - [`flowgraph.convert.int_to_string`](#flowgraph-convert-int-to-string) — Int → String
-  - [`flowgraph.convert.json_to_msgpack`](#flowgraph-convert-json-to-msgpack) — JSON → MessagePack
-  - [`flowgraph.convert.json_to_toml`](#flowgraph-convert-json-to-toml) — JSON → TOML
-  - [`flowgraph.convert.msgpack_to_json`](#flowgraph-convert-msgpack-to-json) — MessagePack → JSON
-  - [`flowgraph.convert.ron_to_toml`](#flowgraph-convert-ron-to-toml) — RON → TOML
-  - [`flowgraph.convert.string_to_float`](#flowgraph-convert-string-to-float) — String → Float
-  - [`flowgraph.convert.string_to_int`](#flowgraph-convert-string-to-int) — String → Int
-  - [`flowgraph.convert.toml_to_json`](#flowgraph-convert-toml-to-json) — TOML → JSON
-  - [`flowgraph.convert.toml_to_ron`](#flowgraph-convert-toml-to-ron) — TOML → RON
+  - [`flowgraph.convert.bool_to_string`](#flowgraphconvertbool_to_string) — Bool → String
+  - [`flowgraph.convert.float_to_int`](#flowgraphconvertfloat_to_int) — Float → Int
+  - [`flowgraph.convert.float_to_string`](#flowgraphconvertfloat_to_string) — Float → String
+  - [`flowgraph.convert.int_to_float`](#flowgraphconvertint_to_float) — Int → Float
+  - [`flowgraph.convert.int_to_string`](#flowgraphconvertint_to_string) — Int → String
+  - [`flowgraph.convert.json_to_msgpack`](#flowgraphconvertjson_to_msgpack) — JSON → MessagePack
+  - [`flowgraph.convert.json_to_toml`](#flowgraphconvertjson_to_toml) — JSON → TOML
+  - [`flowgraph.convert.msgpack_to_json`](#flowgraphconvertmsgpack_to_json) — MessagePack → JSON
+  - [`flowgraph.convert.ron_to_toml`](#flowgraphconvertron_to_toml) — RON → TOML
+  - [`flowgraph.convert.string_to_float`](#flowgraphconvertstring_to_float) — String → Float
+  - [`flowgraph.convert.string_to_int`](#flowgraphconvertstring_to_int) — String → Int
+  - [`flowgraph.convert.toml_to_json`](#flowgraphconverttoml_to_json) — TOML → JSON
+  - [`flowgraph.convert.toml_to_ron`](#flowgraphconverttoml_to_ron) — TOML → RON
 - **datetime**
-  - [`flowgraph.datetime.add_duration`](#flowgraph-datetime-add-duration) — DateTime + Duration
-  - [`flowgraph.datetime.diff`](#flowgraph-datetime-diff) — DateTime - DateTime
-  - [`flowgraph.datetime.epoch_ms`](#flowgraph-datetime-epoch-ms) — DateTime -> Epoch ms
-  - [`flowgraph.datetime.format`](#flowgraph-datetime-format) — DateTime Format
-  - [`flowgraph.datetime.from_epoch_ms`](#flowgraph-datetime-from-epoch-ms) — Epoch ms -> DateTime
-  - [`flowgraph.datetime.now`](#flowgraph-datetime-now) — DateTime Now
-  - [`flowgraph.datetime.parse`](#flowgraph-datetime-parse) — DateTime Parse
-  - [`flowgraph.datetime.sub_duration`](#flowgraph-datetime-sub-duration) — DateTime - Duration
-  - [`flowgraph.datetime.try_parse`](#flowgraph-datetime-try-parse) — DateTime Try Parse
+  - [`flowgraph.datetime.add_duration`](#flowgraphdatetimeadd_duration) — DateTime + Duration
+  - [`flowgraph.datetime.diff`](#flowgraphdatetimediff) — DateTime - DateTime
+  - [`flowgraph.datetime.epoch_ms`](#flowgraphdatetimeepoch_ms) — DateTime -> Epoch ms
+  - [`flowgraph.datetime.format`](#flowgraphdatetimeformat) — DateTime Format
+  - [`flowgraph.datetime.from_epoch_ms`](#flowgraphdatetimefrom_epoch_ms) — Epoch ms -> DateTime
+  - [`flowgraph.datetime.now`](#flowgraphdatetimenow) — DateTime Now
+  - [`flowgraph.datetime.parse`](#flowgraphdatetimeparse) — DateTime Parse
+  - [`flowgraph.datetime.sub_duration`](#flowgraphdatetimesub_duration) — DateTime - Duration
+  - [`flowgraph.datetime.try_parse`](#flowgraphdatetimetry_parse) — DateTime Try Parse
 - **db**
-  - [`flowgraph.db.sqlite.query`](#flowgraph-db-sqlite-query) — SQLite Query
+  - [`flowgraph.db.sqlite.query`](#flowgraphdbsqlitequery) — SQLite Query
 - **dictionary**
-  - [`flowgraph.dictionary.from_entries`](#flowgraph-dictionary-from-entries) — Dictionary From Entries
-  - [`flowgraph.dictionary.get`](#flowgraph-dictionary-get) — Dictionary Get
-  - [`flowgraph.dictionary.has`](#flowgraph-dictionary-has) — Dictionary Has
-  - [`flowgraph.dictionary.keys`](#flowgraph-dictionary-keys) — Dictionary Keys
-  - [`flowgraph.dictionary.remove`](#flowgraph-dictionary-remove) — Dictionary Remove
-  - [`flowgraph.dictionary.set`](#flowgraph-dictionary-set) — Dictionary Set
+  - [`flowgraph.dictionary.from_entries`](#flowgraphdictionaryfrom_entries) — Dictionary From Entries
+  - [`flowgraph.dictionary.get`](#flowgraphdictionaryget) — Dictionary Get
+  - [`flowgraph.dictionary.has`](#flowgraphdictionaryhas) — Dictionary Has
+  - [`flowgraph.dictionary.keys`](#flowgraphdictionarykeys) — Dictionary Keys
+  - [`flowgraph.dictionary.remove`](#flowgraphdictionaryremove) — Dictionary Remove
+  - [`flowgraph.dictionary.set`](#flowgraphdictionaryset) — Dictionary Set
 - **easing**
-  - [`flowgraph.easing.apply`](#flowgraph-easing-apply) — Easing apply
+  - [`flowgraph.easing.apply`](#flowgrapheasingapply) — Easing apply
 - **file**
-  - [`flowgraph.file.read_bytes`](#flowgraph-file-read-bytes) — File Read Bytes
-  - [`flowgraph.file.read_json`](#flowgraph-file-read-json) — File Read JSON
-  - [`flowgraph.file.read_ron`](#flowgraph-file-read-ron) — File Read RON
-  - [`flowgraph.file.read_string`](#flowgraph-file-read-string) — File Read String
-  - [`flowgraph.file.read_toml`](#flowgraph-file-read-toml) — File Read TOML
-  - [`flowgraph.file.write_bytes`](#flowgraph-file-write-bytes) — File Write Bytes
-  - [`flowgraph.file.write_json`](#flowgraph-file-write-json) — File Write JSON
-  - [`flowgraph.file.write_ron`](#flowgraph-file-write-ron) — File Write RON
-  - [`flowgraph.file.write_string`](#flowgraph-file-write-string) — File Write String
-  - [`flowgraph.file.write_toml`](#flowgraph-file-write-toml) — File Write TOML
+  - [`flowgraph.file.read_bytes`](#flowgraphfileread_bytes) — File Read Bytes
+  - [`flowgraph.file.read_json`](#flowgraphfileread_json) — File Read JSON
+  - [`flowgraph.file.read_ron`](#flowgraphfileread_ron) — File Read RON
+  - [`flowgraph.file.read_string`](#flowgraphfileread_string) — File Read String
+  - [`flowgraph.file.read_toml`](#flowgraphfileread_toml) — File Read TOML
+  - [`flowgraph.file.write_bytes`](#flowgraphfilewrite_bytes) — File Write Bytes
+  - [`flowgraph.file.write_json`](#flowgraphfilewrite_json) — File Write JSON
+  - [`flowgraph.file.write_ron`](#flowgraphfilewrite_ron) — File Write RON
+  - [`flowgraph.file.write_string`](#flowgraphfilewrite_string) — File Write String
+  - [`flowgraph.file.write_toml`](#flowgraphfilewrite_toml) — File Write TOML
 - **flow**
-  - [`flowgraph.flow.branch`](#flowgraph-flow-branch) — Branch
-  - [`flowgraph.flow.gate`](#flowgraph-flow-gate) — Gate
-  - [`flowgraph.flow.merge_bool`](#flowgraph-flow-merge-bool) — Merge Events (bool)
-  - [`flowgraph.flow.merge_bytes`](#flowgraph-flow-merge-bytes) — Merge Events (bytes)
-  - [`flowgraph.flow.merge_datetime`](#flowgraph-flow-merge-datetime) — Merge Events (datetime)
-  - [`flowgraph.flow.merge_float`](#flowgraph-flow-merge-float) — Merge Events (float)
-  - [`flowgraph.flow.merge_int`](#flowgraph-flow-merge-int) — Merge Events (int)
-  - [`flowgraph.flow.merge_json`](#flowgraph-flow-merge-json) — Merge Events (json)
-  - [`flowgraph.flow.merge_motion_frame`](#flowgraph-flow-merge-motion-frame) — Merge Events (motion_frame)
-  - [`flowgraph.flow.merge_quantity`](#flowgraph-flow-merge-quantity) — Merge Events (quantity)
-  - [`flowgraph.flow.merge_string`](#flowgraph-flow-merge-string) — Merge Events (string)
-  - [`flowgraph.flow.merge_table`](#flowgraph-flow-merge-table) — Merge Events (table)
-  - [`flowgraph.flow.merge_unmf`](#flowgraph-flow-merge-unmf) — Merge Events (unmf)
+  - [`flowgraph.flow.branch`](#flowgraphflowbranch) — Branch
+  - [`flowgraph.flow.gate`](#flowgraphflowgate) — Gate
+  - [`flowgraph.flow.merge_bool`](#flowgraphflowmerge_bool) — Merge Events (bool)
+  - [`flowgraph.flow.merge_bytes`](#flowgraphflowmerge_bytes) — Merge Events (bytes)
+  - [`flowgraph.flow.merge_datetime`](#flowgraphflowmerge_datetime) — Merge Events (datetime)
+  - [`flowgraph.flow.merge_float`](#flowgraphflowmerge_float) — Merge Events (float)
+  - [`flowgraph.flow.merge_int`](#flowgraphflowmerge_int) — Merge Events (int)
+  - [`flowgraph.flow.merge_json`](#flowgraphflowmerge_json) — Merge Events (json)
+  - [`flowgraph.flow.merge_motion_frame`](#flowgraphflowmerge_motion_frame) — Merge Events (motion_frame)
+  - [`flowgraph.flow.merge_quantity`](#flowgraphflowmerge_quantity) — Merge Events (quantity)
+  - [`flowgraph.flow.merge_string`](#flowgraphflowmerge_string) — Merge Events (string)
+  - [`flowgraph.flow.merge_table`](#flowgraphflowmerge_table) — Merge Events (table)
+  - [`flowgraph.flow.merge_unmf`](#flowgraphflowmerge_unmf) — Merge Events (unmf)
 - **glossary**
-  - [`flowgraph.glossary.forget`](#flowgraph-glossary-forget) — Glossary Forget
-  - [`flowgraph.glossary.learn`](#flowgraph-glossary-learn) — Glossary Learn
-  - [`flowgraph.glossary.match`](#flowgraph-glossary-match) — Glossary Match
-  - [`flowgraph.glossary.replace`](#flowgraph-glossary-replace) — Glossary Replace
+  - [`flowgraph.glossary.forget`](#flowgraphglossaryforget) — Glossary Forget
+  - [`flowgraph.glossary.learn`](#flowgraphglossarylearn) — Glossary Learn
+  - [`flowgraph.glossary.match`](#flowgraphglossarymatch) — Glossary Match
+  - [`flowgraph.glossary.replace`](#flowgraphglossaryreplace) — Glossary Replace
 - **http**
-  - [`flowgraph.http.request`](#flowgraph-http-request) — HTTP Request
+  - [`flowgraph.http.request`](#flowgraphhttprequest) — HTTP Request
 - **ingress**
-  - [`flowgraph.ingress.control`](#flowgraph-ingress-control) — Control Input
-  - [`flowgraph.ingress.file_watch`](#flowgraph-ingress-file-watch) — File Watch Ingress
-  - [`flowgraph.ingress.osc_udp`](#flowgraph-ingress-osc-udp) — OSC UDP Ingress
-  - [`flowgraph.ingress.twitch`](#flowgraph-ingress-twitch) — Twitch Ingress
-  - [`flowgraph.ingress.twitch_eventsub`](#flowgraph-ingress-twitch-eventsub) — Twitch EventSub Ingress
-  - [`flowgraph.ingress.unmfz`](#flowgraph-ingress-unmfz) — UNMF/Z Ingress
-  - [`flowgraph.ingress.vmc_udp`](#flowgraph-ingress-vmc-udp) — VMC UDP Ingress
-  - [`flowgraph.ingress.voice`](#flowgraph-ingress-voice) — Voice Ingress
-  - [`flowgraph.ingress.web_input`](#flowgraph-ingress-web-input) — Web Input Ingress
+  - [`flowgraph.ingress.control`](#flowgraphingresscontrol) — Control Input
+  - [`flowgraph.ingress.file_watch`](#flowgraphingressfile_watch) — File Watch Ingress
+  - [`flowgraph.ingress.osc_udp`](#flowgraphingressosc_udp) — OSC UDP Ingress
+  - [`flowgraph.ingress.twitch`](#flowgraphingresstwitch) — Twitch Ingress
+  - [`flowgraph.ingress.twitch_eventsub`](#flowgraphingresstwitch_eventsub) — Twitch EventSub Ingress
+  - [`flowgraph.ingress.unmfz`](#flowgraphingressunmfz) — UNMF/Z Ingress
+  - [`flowgraph.ingress.vmc_udp`](#flowgraphingressvmc_udp) — VMC UDP Ingress
+  - [`flowgraph.ingress.voice`](#flowgraphingressvoice) — Voice Ingress
+  - [`flowgraph.ingress.web_input`](#flowgraphingressweb_input) — Web Input Ingress
 - **json**
-  - [`flowgraph.json.get`](#flowgraph-json-get) — JSON Get
-  - [`flowgraph.json.parse`](#flowgraph-json-parse) — JSON Parse
-  - [`flowgraph.json.set_string`](#flowgraph-json-set-string) — JSON Set String
-  - [`flowgraph.json.stringify`](#flowgraph-json-stringify) — JSON Stringify
-  - [`flowgraph.json.try_parse`](#flowgraph-json-try-parse) — JSON Try Parse
+  - [`flowgraph.json.get`](#flowgraphjsonget) — JSON Get
+  - [`flowgraph.json.parse`](#flowgraphjsonparse) — JSON Parse
+  - [`flowgraph.json.set_string`](#flowgraphjsonset_string) — JSON Set String
+  - [`flowgraph.json.stringify`](#flowgraphjsonstringify) — JSON Stringify
+  - [`flowgraph.json.try_parse`](#flowgraphjsontry_parse) — JSON Try Parse
 - **list**
-  - [`flowgraph.list.aggregate_numbers`](#flowgraph-list-aggregate-numbers) — List Aggregate Numbers
-  - [`flowgraph.list.binary_search_json`](#flowgraph-list-binary-search-json) — List Binary Search JSON
-  - [`flowgraph.list.filter_json_eq`](#flowgraph-list-filter-json-eq) — List Filter JSON Eq
-  - [`flowgraph.list.get`](#flowgraph-list-get) — List Get
-  - [`flowgraph.list.is_empty`](#flowgraph-list-is-empty) — List Is Empty
-  - [`flowgraph.list.len`](#flowgraph-list-len) — List Length
-  - [`flowgraph.list.map_json_get`](#flowgraph-list-map-json-get) — List Map JSON Get
-  - [`flowgraph.list.range`](#flowgraph-list-range) — List Range
-  - [`flowgraph.list.slice`](#flowgraph-list-slice) — List Slice
-  - [`flowgraph.list.sort_json`](#flowgraph-list-sort-json) — List Sort JSON
-  - [`flowgraph.list.string_get`](#flowgraph-list-string-get) — String List Get
-  - [`flowgraph.list.top_k_json`](#flowgraph-list-top-k-json) — List Top-K JSON
-  - [`flowgraph.list.window`](#flowgraph-list-window) — List Window
+  - [`flowgraph.list.aggregate_numbers`](#flowgraphlistaggregate_numbers) — List Aggregate Numbers
+  - [`flowgraph.list.binary_search_json`](#flowgraphlistbinary_search_json) — List Binary Search JSON
+  - [`flowgraph.list.filter_json_eq`](#flowgraphlistfilter_json_eq) — List Filter JSON Eq
+  - [`flowgraph.list.get`](#flowgraphlistget) — List Get
+  - [`flowgraph.list.is_empty`](#flowgraphlistis_empty) — List Is Empty
+  - [`flowgraph.list.len`](#flowgraphlistlen) — List Length
+  - [`flowgraph.list.map_json_get`](#flowgraphlistmap_json_get) — List Map JSON Get
+  - [`flowgraph.list.range`](#flowgraphlistrange) — List Range
+  - [`flowgraph.list.slice`](#flowgraphlistslice) — List Slice
+  - [`flowgraph.list.sort_json`](#flowgraphlistsort_json) — List Sort JSON
+  - [`flowgraph.list.string_get`](#flowgraphliststring_get) — String List Get
+  - [`flowgraph.list.top_k_json`](#flowgraphlisttop_k_json) — List Top-K JSON
+  - [`flowgraph.list.window`](#flowgraphlistwindow) — List Window
 - **literal**
-  - [`flowgraph.literal.bool`](#flowgraph-literal-bool) — Bool Literal
-  - [`flowgraph.literal.float`](#flowgraph-literal-float) — Float Literal
-  - [`flowgraph.literal.int`](#flowgraph-literal-int) — Int Literal
-  - [`flowgraph.literal.json`](#flowgraph-literal-json) — JSON Literal
-  - [`flowgraph.literal.string`](#flowgraph-literal-string) — String Literal
-  - [`flowgraph.literal.strings`](#flowgraph-literal-strings) — String List Literal
+  - [`flowgraph.literal.bool`](#flowgraphliteralbool) — Bool Literal
+  - [`flowgraph.literal.float`](#flowgraphliteralfloat) — Float Literal
+  - [`flowgraph.literal.int`](#flowgraphliteralint) — Int Literal
+  - [`flowgraph.literal.json`](#flowgraphliteraljson) — JSON Literal
+  - [`flowgraph.literal.string`](#flowgraphliteralstring) — String Literal
+  - [`flowgraph.literal.strings`](#flowgraphliteralstrings) — String List Literal
 - **logic**
-  - [`flowgraph.logic.and`](#flowgraph-logic-and) — And
-  - [`flowgraph.logic.not`](#flowgraph-logic-not) — Not
-  - [`flowgraph.logic.or`](#flowgraph-logic-or) — Or
-  - [`flowgraph.logic.xor`](#flowgraph-logic-xor) — Xor
+  - [`flowgraph.logic.and`](#flowgraphlogicand) — And
+  - [`flowgraph.logic.not`](#flowgraphlogicnot) — Not
+  - [`flowgraph.logic.or`](#flowgraphlogicor) — Or
+  - [`flowgraph.logic.xor`](#flowgraphlogicxor) — Xor
 - **map**
-  - [`flowgraph.map.get`](#flowgraph-map-get) — Map Get
-  - [`flowgraph.map.has`](#flowgraph-map-has) — Map Has
-  - [`flowgraph.map.keys`](#flowgraph-map-keys) — Map Keys
+  - [`flowgraph.map.get`](#flowgraphmapget) — Map Get
+  - [`flowgraph.map.has`](#flowgraphmaphas) — Map Has
+  - [`flowgraph.map.keys`](#flowgraphmapkeys) — Map Keys
 - **math**
-  - [`flowgraph.math.abs_float`](#flowgraph-math-abs-float) — Float abs
-  - [`flowgraph.math.abs_int`](#flowgraph-math-abs-int) — Int abs
-  - [`flowgraph.math.acos`](#flowgraph-math-acos) — Float acos
-  - [`flowgraph.math.acosh`](#flowgraph-math-acosh) — Float acosh
-  - [`flowgraph.math.asin`](#flowgraph-math-asin) — Float asin
-  - [`flowgraph.math.asinh`](#flowgraph-math-asinh) — Float asinh
-  - [`flowgraph.math.atan`](#flowgraph-math-atan) — Float atan
-  - [`flowgraph.math.atan2`](#flowgraph-math-atan2) — Float atan2
-  - [`flowgraph.math.atanh`](#flowgraph-math-atanh) — Float atanh
-  - [`flowgraph.math.ceil`](#flowgraph-math-ceil) — Float ceil
-  - [`flowgraph.math.clamp_float`](#flowgraph-math-clamp-float) — Float clamp
-  - [`flowgraph.math.clamp_int`](#flowgraph-math-clamp-int) — Int clamp
-  - [`flowgraph.math.cos`](#flowgraph-math-cos) — Float cos
-  - [`flowgraph.math.cosh`](#flowgraph-math-cosh) — Float cosh
-  - [`flowgraph.math.deg_to_rad`](#flowgraph-math-deg-to-rad) — Float deg → rad
-  - [`flowgraph.math.exp`](#flowgraph-math-exp) — Float exp
-  - [`flowgraph.math.float_add`](#flowgraph-math-float-add) — Float +
-  - [`flowgraph.math.float_div`](#flowgraph-math-float-div) — Float /
-  - [`flowgraph.math.float_mul`](#flowgraph-math-float-mul) — Float *
-  - [`flowgraph.math.float_sub`](#flowgraph-math-float-sub) — Float -
-  - [`flowgraph.math.floor`](#flowgraph-math-floor) — Float floor
-  - [`flowgraph.math.int_add`](#flowgraph-math-int-add) — Int +
-  - [`flowgraph.math.int_div`](#flowgraph-math-int-div) — Int /
-  - [`flowgraph.math.int_max`](#flowgraph-math-int-max) — Int max
-  - [`flowgraph.math.int_min`](#flowgraph-math-int-min) — Int min
-  - [`flowgraph.math.int_mod`](#flowgraph-math-int-mod) — Int %
-  - [`flowgraph.math.int_mul`](#flowgraph-math-int-mul) — Int *
-  - [`flowgraph.math.int_sub`](#flowgraph-math-int-sub) — Int -
-  - [`flowgraph.math.inverse_lerp`](#flowgraph-math-inverse-lerp) — Float inverse_lerp
-  - [`flowgraph.math.lerp`](#flowgraph-math-lerp) — Float lerp
-  - [`flowgraph.math.ln`](#flowgraph-math-ln) — Float ln
-  - [`flowgraph.math.log10`](#flowgraph-math-log10) — Float log10
-  - [`flowgraph.math.log2`](#flowgraph-math-log2) — Float log2
-  - [`flowgraph.math.max_float`](#flowgraph-math-max-float) — Float max
-  - [`flowgraph.math.min_float`](#flowgraph-math-min-float) — Float min
-  - [`flowgraph.math.normalize_angle_deg_0_360`](#flowgraph-math-normalize-angle-deg-0-360) — Normalize angle [0, 360) deg
-  - [`flowgraph.math.normalize_angle_deg_signed`](#flowgraph-math-normalize-angle-deg-signed) — Normalize angle [-180, 180) deg
-  - [`flowgraph.math.normalize_angle_rad_0_2pi`](#flowgraph-math-normalize-angle-rad-0-2pi) — Normalize angle [0, 2π) rad
-  - [`flowgraph.math.normalize_angle_rad_signed`](#flowgraph-math-normalize-angle-rad-signed) — Normalize angle [-π, π) rad
-  - [`flowgraph.math.pow`](#flowgraph-math-pow) — Float pow
-  - [`flowgraph.math.rad_to_deg`](#flowgraph-math-rad-to-deg) — Float rad → deg
-  - [`flowgraph.math.remap`](#flowgraph-math-remap) — Float remap
-  - [`flowgraph.math.round`](#flowgraph-math-round) — Float round
-  - [`flowgraph.math.sign_float`](#flowgraph-math-sign-float) — Float sign
-  - [`flowgraph.math.sign_int`](#flowgraph-math-sign-int) — Int sign
-  - [`flowgraph.math.sin`](#flowgraph-math-sin) — Float sin
-  - [`flowgraph.math.sinh`](#flowgraph-math-sinh) — Float sinh
-  - [`flowgraph.math.smoothstep`](#flowgraph-math-smoothstep) — Float smoothstep
-  - [`flowgraph.math.sqrt`](#flowgraph-math-sqrt) — Float sqrt
-  - [`flowgraph.math.tan`](#flowgraph-math-tan) — Float tan
-  - [`flowgraph.math.tanh`](#flowgraph-math-tanh) — Float tanh
+  - [`flowgraph.math.abs_float`](#flowgraphmathabs_float) — Float abs
+  - [`flowgraph.math.abs_int`](#flowgraphmathabs_int) — Int abs
+  - [`flowgraph.math.acos`](#flowgraphmathacos) — Float acos
+  - [`flowgraph.math.acosh`](#flowgraphmathacosh) — Float acosh
+  - [`flowgraph.math.asin`](#flowgraphmathasin) — Float asin
+  - [`flowgraph.math.asinh`](#flowgraphmathasinh) — Float asinh
+  - [`flowgraph.math.atan`](#flowgraphmathatan) — Float atan
+  - [`flowgraph.math.atan2`](#flowgraphmathatan2) — Float atan2
+  - [`flowgraph.math.atanh`](#flowgraphmathatanh) — Float atanh
+  - [`flowgraph.math.ceil`](#flowgraphmathceil) — Float ceil
+  - [`flowgraph.math.clamp_float`](#flowgraphmathclamp_float) — Float clamp
+  - [`flowgraph.math.clamp_int`](#flowgraphmathclamp_int) — Int clamp
+  - [`flowgraph.math.cos`](#flowgraphmathcos) — Float cos
+  - [`flowgraph.math.cosh`](#flowgraphmathcosh) — Float cosh
+  - [`flowgraph.math.deg_to_rad`](#flowgraphmathdeg_to_rad) — Float deg → rad
+  - [`flowgraph.math.exp`](#flowgraphmathexp) — Float exp
+  - [`flowgraph.math.float_add`](#flowgraphmathfloat_add) — Float +
+  - [`flowgraph.math.float_div`](#flowgraphmathfloat_div) — Float /
+  - [`flowgraph.math.float_mul`](#flowgraphmathfloat_mul) — Float *
+  - [`flowgraph.math.float_sub`](#flowgraphmathfloat_sub) — Float -
+  - [`flowgraph.math.floor`](#flowgraphmathfloor) — Float floor
+  - [`flowgraph.math.int_add`](#flowgraphmathint_add) — Int +
+  - [`flowgraph.math.int_div`](#flowgraphmathint_div) — Int /
+  - [`flowgraph.math.int_max`](#flowgraphmathint_max) — Int max
+  - [`flowgraph.math.int_min`](#flowgraphmathint_min) — Int min
+  - [`flowgraph.math.int_mod`](#flowgraphmathint_mod) — Int %
+  - [`flowgraph.math.int_mul`](#flowgraphmathint_mul) — Int *
+  - [`flowgraph.math.int_sub`](#flowgraphmathint_sub) — Int -
+  - [`flowgraph.math.inverse_lerp`](#flowgraphmathinverse_lerp) — Float inverse_lerp
+  - [`flowgraph.math.lerp`](#flowgraphmathlerp) — Float lerp
+  - [`flowgraph.math.ln`](#flowgraphmathln) — Float ln
+  - [`flowgraph.math.log10`](#flowgraphmathlog10) — Float log10
+  - [`flowgraph.math.log2`](#flowgraphmathlog2) — Float log2
+  - [`flowgraph.math.max_float`](#flowgraphmathmax_float) — Float max
+  - [`flowgraph.math.min_float`](#flowgraphmathmin_float) — Float min
+  - [`flowgraph.math.normalize_angle_deg_0_360`](#flowgraphmathnormalize_angle_deg_0_360) — Normalize angle [0, 360) deg
+  - [`flowgraph.math.normalize_angle_deg_signed`](#flowgraphmathnormalize_angle_deg_signed) — Normalize angle [-180, 180) deg
+  - [`flowgraph.math.normalize_angle_rad_0_2pi`](#flowgraphmathnormalize_angle_rad_0_2pi) — Normalize angle [0, 2π) rad
+  - [`flowgraph.math.normalize_angle_rad_signed`](#flowgraphmathnormalize_angle_rad_signed) — Normalize angle [-π, π) rad
+  - [`flowgraph.math.pow`](#flowgraphmathpow) — Float pow
+  - [`flowgraph.math.rad_to_deg`](#flowgraphmathrad_to_deg) — Float rad → deg
+  - [`flowgraph.math.remap`](#flowgraphmathremap) — Float remap
+  - [`flowgraph.math.round`](#flowgraphmathround) — Float round
+  - [`flowgraph.math.sign_float`](#flowgraphmathsign_float) — Float sign
+  - [`flowgraph.math.sign_int`](#flowgraphmathsign_int) — Int sign
+  - [`flowgraph.math.sin`](#flowgraphmathsin) — Float sin
+  - [`flowgraph.math.sinh`](#flowgraphmathsinh) — Float sinh
+  - [`flowgraph.math.smoothstep`](#flowgraphmathsmoothstep) — Float smoothstep
+  - [`flowgraph.math.sqrt`](#flowgraphmathsqrt) — Float sqrt
+  - [`flowgraph.math.tan`](#flowgraphmathtan) — Float tan
+  - [`flowgraph.math.tanh`](#flowgraphmathtanh) — Float tanh
 - **mode**
-  - [`flowgraph.mode.equals`](#flowgraph-mode-equals) — Mode Equals
-  - [`flowgraph.mode.get`](#flowgraph-mode-get) — Mode Get
-  - [`flowgraph.mode.transit`](#flowgraph-mode-transit) — Mode Transit
+  - [`flowgraph.mode.equals`](#flowgraphmodeequals) — Mode Equals
+  - [`flowgraph.mode.get`](#flowgraphmodeget) — Mode Get
+  - [`flowgraph.mode.transit`](#flowgraphmodetransit) — Mode Transit
 - **motion**
-  - [`flowgraph.motion.filter`](#flowgraph-motion-filter) — Motion: Filter OSC Messages
-  - [`flowgraph.motion.map`](#flowgraph-motion-map) — Motion: Map Numeric Args
-  - [`flowgraph.motion.vmc_parse`](#flowgraph-motion-vmc-parse) — Motion: VMC OSC Parse
+  - [`flowgraph.motion.filter`](#flowgraphmotionfilter) — Motion: Filter OSC Messages
+  - [`flowgraph.motion.map`](#flowgraphmotionmap) — Motion: Map Numeric Args
+  - [`flowgraph.motion.vmc_parse`](#flowgraphmotionvmc_parse) — Motion: VMC OSC Parse
 - **noise**
-  - [`flowgraph.noise.perlin_1d`](#flowgraph-noise-perlin-1d) — Perlin 1D
-  - [`flowgraph.noise.perlin_2d`](#flowgraph-noise-perlin-2d) — Perlin 2D
+  - [`flowgraph.noise.perlin_1d`](#flowgraphnoiseperlin_1d) — Perlin 1D
+  - [`flowgraph.noise.perlin_2d`](#flowgraphnoiseperlin_2d) — Perlin 2D
 - **notify**
-  - [`flowgraph.notify.desktop`](#flowgraph-notify-desktop) — Notify: Desktop
+  - [`flowgraph.notify.desktop`](#flowgraphnotifydesktop) — Notify: Desktop
 - **obs**
-  - [`flowgraph.obs.get_current_program_scene`](#flowgraph-obs-get-current-program-scene) — OBS: Get Current Program Scene
-  - [`flowgraph.obs.get_source_screenshot`](#flowgraph-obs-get-source-screenshot) — OBS: Get Explicit Source Screenshot
-  - [`flowgraph.obs.request`](#flowgraph-obs-request) — OBS: Request
-  - [`flowgraph.obs.set_current_program_scene`](#flowgraph-obs-set-current-program-scene) — OBS: Set Current Program Scene
-  - [`flowgraph.obs.set_scene_item_enabled`](#flowgraph-obs-set-scene-item-enabled) — OBS: Set Scene Item Enabled
-  - [`flowgraph.obs.start_record`](#flowgraph-obs-start-record) — OBS: Start Record
-  - [`flowgraph.obs.start_stream`](#flowgraph-obs-start-stream) — OBS: Start Stream
-  - [`flowgraph.obs.stop_record`](#flowgraph-obs-stop-record) — OBS: Stop Record
-  - [`flowgraph.obs.stop_stream`](#flowgraph-obs-stop-stream) — OBS: Stop Stream
-  - [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraph-obs-trigger-studio-mode-transition) — OBS: Trigger Studio Mode Transition
+  - [`flowgraph.obs.get_current_program_scene`](#flowgraphobsget_current_program_scene) — OBS: Get Current Program Scene
+  - [`flowgraph.obs.get_source_screenshot`](#flowgraphobsget_source_screenshot) — OBS: Get Explicit Source Screenshot
+  - [`flowgraph.obs.request`](#flowgraphobsrequest) — OBS: Request
+  - [`flowgraph.obs.set_current_program_scene`](#flowgraphobsset_current_program_scene) — OBS: Set Current Program Scene
+  - [`flowgraph.obs.set_scene_item_enabled`](#flowgraphobsset_scene_item_enabled) — OBS: Set Scene Item Enabled
+  - [`flowgraph.obs.start_record`](#flowgraphobsstart_record) — OBS: Start Record
+  - [`flowgraph.obs.start_stream`](#flowgraphobsstart_stream) — OBS: Start Stream
+  - [`flowgraph.obs.stop_record`](#flowgraphobsstop_record) — OBS: Stop Record
+  - [`flowgraph.obs.stop_stream`](#flowgraphobsstop_stream) — OBS: Stop Stream
+  - [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraphobstrigger_studio_mode_transition) — OBS: Trigger Studio Mode Transition
 - **ocr**
-  - [`flowgraph.ocr.recognize`](#flowgraph-ocr-recognize) — OCR Recognize
+  - [`flowgraph.ocr.recognize`](#flowgraphocrrecognize) — OCR Recognize
 - **osc**
-  - [`flowgraph.osc.send`](#flowgraph-osc-send) — OSC: UDP Send
+  - [`flowgraph.osc.send`](#flowgraphoscsend) — OSC: UDP Send
 - **output**
-  - [`flowgraph.bos.output`](#flowgraph-bos-output) — BOS Output
+  - [`flowgraph.bos.output`](#flowgraphbosoutput) — BOS Output
 - **physics**
-  - [`flowgraph.physics.damper`](#flowgraph-physics-damper) — Physics Damper
-  - [`flowgraph.physics.gravity`](#flowgraph-physics-gravity) — Physics Gravity
-  - [`flowgraph.physics.integrator`](#flowgraph-physics-integrator) — Physics Integrator
-  - [`flowgraph.physics.spring`](#flowgraph-physics-spring) — Physics Spring
+  - [`flowgraph.physics.damper`](#flowgraphphysicsdamper) — Physics Damper
+  - [`flowgraph.physics.gravity`](#flowgraphphysicsgravity) — Physics Gravity
+  - [`flowgraph.physics.integrator`](#flowgraphphysicsintegrator) — Physics Integrator
+  - [`flowgraph.physics.spring`](#flowgraphphysicsspring) — Physics Spring
 - **process**
-  - [`flowgraph.process.kill`](#flowgraph-process-kill) — Process: Kill
-  - [`flowgraph.process.running`](#flowgraph-process-running) — Process: Running
-  - [`flowgraph.process.spawn`](#flowgraph-process-spawn) — Process: Spawn
-  - [`flowgraph.process.wait`](#flowgraph-process-wait) — Process: Wait
+  - [`flowgraph.process.kill`](#flowgraphprocesskill) — Process: Kill
+  - [`flowgraph.process.running`](#flowgraphprocessrunning) — Process: Running
+  - [`flowgraph.process.spawn`](#flowgraphprocessspawn) — Process: Spawn
+  - [`flowgraph.process.wait`](#flowgraphprocesswait) — Process: Wait
 - **random**
-  - [`flowgraph.dist.categorical`](#flowgraph-dist-categorical) — Distribution categorical
-  - [`flowgraph.dist.exponential`](#flowgraph-dist-exponential) — Distribution exponential
-  - [`flowgraph.dist.normal`](#flowgraph-dist-normal) — Distribution normal
-  - [`flowgraph.dist.poisson`](#flowgraph-dist-poisson) — Distribution poisson
-  - [`flowgraph.prng.sequence`](#flowgraph-prng-sequence) — PRNG Sequence
-  - [`flowgraph.prng.uniform_float`](#flowgraph-prng-uniform-float) — PRNG uniform (float)
-  - [`flowgraph.prng.uniform_int`](#flowgraph-prng-uniform-int) — PRNG uniform (int)
-  - [`flowgraph.random.normal`](#flowgraph-random-normal) — Random normal
-  - [`flowgraph.random.uniform_float`](#flowgraph-random-uniform-float) — Random uniform (float)
-  - [`flowgraph.random.uniform_int`](#flowgraph-random-uniform-int) — Random uniform (int)
+  - [`flowgraph.dist.categorical`](#flowgraphdistcategorical) — Distribution categorical
+  - [`flowgraph.dist.exponential`](#flowgraphdistexponential) — Distribution exponential
+  - [`flowgraph.dist.normal`](#flowgraphdistnormal) — Distribution normal
+  - [`flowgraph.dist.poisson`](#flowgraphdistpoisson) — Distribution poisson
+  - [`flowgraph.prng.sequence`](#flowgraphprngsequence) — PRNG Sequence
+  - [`flowgraph.prng.uniform_float`](#flowgraphprnguniform_float) — PRNG uniform (float)
+  - [`flowgraph.prng.uniform_int`](#flowgraphprnguniform_int) — PRNG uniform (int)
+  - [`flowgraph.random.normal`](#flowgraphrandomnormal) — Random normal
+  - [`flowgraph.random.uniform_float`](#flowgraphrandomuniform_float) — Random uniform (float)
+  - [`flowgraph.random.uniform_int`](#flowgraphrandomuniform_int) — Random uniform (int)
 - **regex**
-  - [`flowgraph.regex.replace`](#flowgraph-regex-replace) — Regex Replace
+  - [`flowgraph.regex.replace`](#flowgraphregexreplace) — Regex Replace
 - **screenshot**
-  - [`flowgraph.screenshot.capture`](#flowgraph-screenshot-capture) — Screenshot Capture
+  - [`flowgraph.screenshot.capture`](#flowgraphscreenshotcapture) — Screenshot Capture
 - **state**
-  - [`flowgraph.state.accumulator`](#flowgraph-state-accumulator) — Accumulator
-  - [`flowgraph.state.bool`](#flowgraph-state-bool) — Bool State
-  - [`flowgraph.state.int_counter`](#flowgraph-state-int-counter) — Int Counter
-  - [`flowgraph.state.latch`](#flowgraph-state-latch) — Latch
+  - [`flowgraph.state.accumulator`](#flowgraphstateaccumulator) — Accumulator
+  - [`flowgraph.state.bool`](#flowgraphstatebool) — Bool State
+  - [`flowgraph.state.int_counter`](#flowgraphstateint_counter) — Int Counter
+  - [`flowgraph.state.latch`](#flowgraphstatelatch) — Latch
 - **string**
-  - [`flowgraph.string.concat`](#flowgraph-string-concat) — String Concat
-  - [`flowgraph.string.contains`](#flowgraph-string-contains) — String Contains
-  - [`flowgraph.string.english_to_katakana`](#flowgraph-string-english-to-katakana) — English to Katakana (ONNX)
-  - [`flowgraph.string.join`](#flowgraph-string-join) — String Join
-  - [`flowgraph.string.len`](#flowgraph-string-len) — String Length
-  - [`flowgraph.string.replace`](#flowgraph-string-replace) — String Replace
-  - [`flowgraph.string.split`](#flowgraph-string-split) — String Split
+  - [`flowgraph.string.concat`](#flowgraphstringconcat) — String Concat
+  - [`flowgraph.string.contains`](#flowgraphstringcontains) — String Contains
+  - [`flowgraph.string.english_to_katakana`](#flowgraphstringenglish_to_katakana) — English to Katakana (ONNX)
+  - [`flowgraph.string.join`](#flowgraphstringjoin) — String Join
+  - [`flowgraph.string.len`](#flowgraphstringlen) — String Length
+  - [`flowgraph.string.replace`](#flowgraphstringreplace) — String Replace
+  - [`flowgraph.string.split`](#flowgraphstringsplit) — String Split
 - **system**
-  - [`flowgraph.system.cpu_usage`](#flowgraph-system-cpu-usage) — System: CPU Usage
-  - [`flowgraph.system.load_avg`](#flowgraph-system-load-avg) — System: Load Average
-  - [`flowgraph.system.memory`](#flowgraph-system-memory) — System: Memory
-  - [`flowgraph.system.process_list`](#flowgraph-system-process-list) — System: Process List
+  - [`flowgraph.system.cpu_usage`](#flowgraphsystemcpu_usage) — System: CPU Usage
+  - [`flowgraph.system.load_avg`](#flowgraphsystemload_avg) — System: Load Average
+  - [`flowgraph.system.memory`](#flowgraphsystemmemory) — System: Memory
+  - [`flowgraph.system.process_list`](#flowgraphsystemprocess_list) — System: Process List
 - **table**
-  - [`flowgraph.table.concat`](#flowgraph-table-concat) — Table Concat
-  - [`flowgraph.table.draw`](#flowgraph-table-draw) — Table Draw
-  - [`flowgraph.table.from_json`](#flowgraph-table-from-json) — Table From JSON
-  - [`flowgraph.table.load_google_sheet_auth`](#flowgraph-table-load-google-sheet-auth) — Table Load Google Sheet Auth
-  - [`flowgraph.table.load_google_sheet_public`](#flowgraph-table-load-google-sheet-public) — Table Load Google Sheet Public
-  - [`flowgraph.table.load_tsv`](#flowgraph-table-load-tsv) — Table Load TSV
-  - [`flowgraph.table.load_xlsx`](#flowgraph-table-load-xlsx) — Table Load XLSX
-  - [`flowgraph.table.to_json`](#flowgraph-table-to-json) — Table To JSON
-  - [`flowgraph.table.write_tsv`](#flowgraph-table-write-tsv) — Table Write TSV
+  - [`flowgraph.table.concat`](#flowgraphtableconcat) — Table Concat
+  - [`flowgraph.table.draw`](#flowgraphtabledraw) — Table Draw
+  - [`flowgraph.table.from_json`](#flowgraphtablefrom_json) — Table From JSON
+  - [`flowgraph.table.load_google_sheet_auth`](#flowgraphtableload_google_sheet_auth) — Table Load Google Sheet Auth
+  - [`flowgraph.table.load_google_sheet_public`](#flowgraphtableload_google_sheet_public) — Table Load Google Sheet Public
+  - [`flowgraph.table.load_tsv`](#flowgraphtableload_tsv) — Table Load TSV
+  - [`flowgraph.table.load_xlsx`](#flowgraphtableload_xlsx) — Table Load XLSX
+  - [`flowgraph.table.to_json`](#flowgraphtableto_json) — Table To JSON
+  - [`flowgraph.table.write_tsv`](#flowgraphtablewrite_tsv) — Table Write TSV
 - **translate**
-  - [`flowgraph.translate.gas`](#flowgraph-translate-gas) — Translate (GAS)
-  - [`flowgraph.translate.libre`](#flowgraph-translate-libre) — Translate (LibreTranslate)
+  - [`flowgraph.translate.gas`](#flowgraphtranslategas) — Translate (GAS)
+  - [`flowgraph.translate.libre`](#flowgraphtranslatelibre) — Translate (LibreTranslate)
 - **tts**
-  - [`flowgraph.tts.speak`](#flowgraph-tts-speak) — TTS: Speak
+  - [`flowgraph.tts.speak`](#flowgraphttsspeak) — TTS: Speak
 - **twitch**
-  - [`flowgraph.ingress.twitch_stream_state`](#flowgraph-ingress-twitch-stream-state) — Twitch Stream State
-  - [`flowgraph.twitch.ad_run`](#flowgraph-twitch-ad-run) — Twitch: Run Ad
-  - [`flowgraph.twitch.ban`](#flowgraph-twitch-ban) — Twitch: Ban User
-  - [`flowgraph.twitch.channel_info_update`](#flowgraph-twitch-channel-info-update) — Twitch: Update Channel Info
-  - [`flowgraph.twitch.chat_clear`](#flowgraph-twitch-chat-clear) — Twitch: Clear Chat
-  - [`flowgraph.twitch.chat_send`](#flowgraph-twitch-chat-send) — Twitch: Chat Send
-  - [`flowgraph.twitch.chat_settings_update`](#flowgraph-twitch-chat-settings-update) — Twitch: Update Chat Settings
-  - [`flowgraph.twitch.clip_command`](#flowgraph-twitch-clip-command) — Twitch: Moderator Clip Command
-  - [`flowgraph.twitch.clip_create`](#flowgraph-twitch-clip-create) — Twitch: Create Clip
-  - [`flowgraph.twitch.event_notice`](#flowgraph-twitch-event-notice) — Twitch: Event Notice
-  - [`flowgraph.twitch.get_token`](#flowgraph-twitch-get-token) — Twitch: Get Token
-  - [`flowgraph.twitch.goals_get`](#flowgraph-twitch-goals-get) — Twitch: Get Goals
-  - [`flowgraph.twitch.poll_create`](#flowgraph-twitch-poll-create) — Twitch: Create Poll
-  - [`flowgraph.twitch.poll_end`](#flowgraph-twitch-poll-end) — Twitch: End Poll
-  - [`flowgraph.twitch.prediction_create`](#flowgraph-twitch-prediction-create) — Twitch: Create Prediction
-  - [`flowgraph.twitch.prediction_end`](#flowgraph-twitch-prediction-end) — Twitch: End Prediction
-  - [`flowgraph.twitch.raid_cancel`](#flowgraph-twitch-raid-cancel) — Twitch: Cancel Raid
-  - [`flowgraph.twitch.raid_start`](#flowgraph-twitch-raid-start) — Twitch: Start Raid
-  - [`flowgraph.twitch.random_clip`](#flowgraph-twitch-random-clip) — Twitch: Random Clip
-  - [`flowgraph.twitch.shield_mode_update`](#flowgraph-twitch-shield-mode-update) — Twitch: Update Shield Mode
-  - [`flowgraph.twitch.stream_marker_create`](#flowgraph-twitch-stream-marker-create) — Twitch: Create Stream Marker
-  - [`flowgraph.twitch.timeout`](#flowgraph-twitch-timeout) — Twitch: Timeout User
-  - [`flowgraph.twitch.user_id_by_login`](#flowgraph-twitch-user-id-by-login) — Twitch: User ID by Login
-  - [`flowgraph.twitch.validate_token`](#flowgraph-twitch-validate-token) — Twitch: Validate Token
+  - [`flowgraph.ingress.twitch_stream_state`](#flowgraphingresstwitch_stream_state) — Twitch Stream State
+  - [`flowgraph.twitch.ad_run`](#flowgraphtwitchad_run) — Twitch: Run Ad
+  - [`flowgraph.twitch.ban`](#flowgraphtwitchban) — Twitch: Ban User
+  - [`flowgraph.twitch.channel_info_update`](#flowgraphtwitchchannel_info_update) — Twitch: Update Channel Info
+  - [`flowgraph.twitch.chat_clear`](#flowgraphtwitchchat_clear) — Twitch: Clear Chat
+  - [`flowgraph.twitch.chat_send`](#flowgraphtwitchchat_send) — Twitch: Chat Send
+  - [`flowgraph.twitch.chat_settings_update`](#flowgraphtwitchchat_settings_update) — Twitch: Update Chat Settings
+  - [`flowgraph.twitch.clip_command`](#flowgraphtwitchclip_command) — Twitch: Moderator Clip Command
+  - [`flowgraph.twitch.clip_create`](#flowgraphtwitchclip_create) — Twitch: Create Clip
+  - [`flowgraph.twitch.event_notice`](#flowgraphtwitchevent_notice) — Twitch: Event Notice
+  - [`flowgraph.twitch.get_token`](#flowgraphtwitchget_token) — Twitch: Get Token
+  - [`flowgraph.twitch.goals_get`](#flowgraphtwitchgoals_get) — Twitch: Get Goals
+  - [`flowgraph.twitch.poll_create`](#flowgraphtwitchpoll_create) — Twitch: Create Poll
+  - [`flowgraph.twitch.poll_end`](#flowgraphtwitchpoll_end) — Twitch: End Poll
+  - [`flowgraph.twitch.prediction_create`](#flowgraphtwitchprediction_create) — Twitch: Create Prediction
+  - [`flowgraph.twitch.prediction_end`](#flowgraphtwitchprediction_end) — Twitch: End Prediction
+  - [`flowgraph.twitch.raid_cancel`](#flowgraphtwitchraid_cancel) — Twitch: Cancel Raid
+  - [`flowgraph.twitch.raid_start`](#flowgraphtwitchraid_start) — Twitch: Start Raid
+  - [`flowgraph.twitch.random_clip`](#flowgraphtwitchrandom_clip) — Twitch: Random Clip
+  - [`flowgraph.twitch.shield_mode_update`](#flowgraphtwitchshield_mode_update) — Twitch: Update Shield Mode
+  - [`flowgraph.twitch.stream_marker_create`](#flowgraphtwitchstream_marker_create) — Twitch: Create Stream Marker
+  - [`flowgraph.twitch.timeout`](#flowgraphtwitchtimeout) — Twitch: Timeout User
+  - [`flowgraph.twitch.user_id_by_login`](#flowgraphtwitchuser_id_by_login) — Twitch: User ID by Login
+  - [`flowgraph.twitch.validate_token`](#flowgraphtwitchvalidate_token) — Twitch: Validate Token
 - **un_app**
-  - [`flowgraph.un.app.command`](#flowgraph-un-app-command) — UN App: Command
-  - [`flowgraph.un.app.event`](#flowgraph-un-app-event) — UN App: Event
-  - [`flowgraph.un.app.status`](#flowgraph-un-app-status) — UN App: Status
-  - [`flowgraph.unavatar.camera_effect`](#flowgraph-unavatar-camera-effect) — UNAvatar: Camera Effect
+  - [`flowgraph.un.app.command`](#flowgraphunappcommand) — UN App: Command
+  - [`flowgraph.un.app.event`](#flowgraphunappevent) — UN App: Event
+  - [`flowgraph.un.app.status`](#flowgraphunappstatus) — UN App: Status
+  - [`flowgraph.unavatar.camera_effect`](#flowgraphunavatarcamera_effect) — UNAvatar: Camera Effect
 - **unit**
-  - [`flowgraph.unit.assign`](#flowgraph-unit-assign) — Unit Assign
-  - [`flowgraph.unit.convert`](#flowgraph-unit-convert) — Unit Convert
-  - [`flowgraph.unit.get_dim_string`](#flowgraph-unit-get-dim-string) — Dimension -> String
-  - [`flowgraph.unit.get_unit_string`](#flowgraph-unit-get-unit-string) — Unit -> String
-  - [`flowgraph.unit.same_dimension`](#flowgraph-unit-same-dimension) — Same Dimension?
-  - [`flowgraph.unit.strip`](#flowgraph-unit-strip) — Unit Strip
-  - [`flowgraph.unit.to_json`](#flowgraph-unit-to-json) — Unit -> JSON
-  - [`flowgraph.unit.try_parse`](#flowgraph-unit-try-parse) — Unit Try Parse
+  - [`flowgraph.unit.assign`](#flowgraphunitassign) — Unit Assign
+  - [`flowgraph.unit.convert`](#flowgraphunitconvert) — Unit Convert
+  - [`flowgraph.unit.get_dim_string`](#flowgraphunitget_dim_string) — Dimension -> String
+  - [`flowgraph.unit.get_unit_string`](#flowgraphunitget_unit_string) — Unit -> String
+  - [`flowgraph.unit.same_dimension`](#flowgraphunitsame_dimension) — Same Dimension?
+  - [`flowgraph.unit.strip`](#flowgraphunitstrip) — Unit Strip
+  - [`flowgraph.unit.to_json`](#flowgraphunitto_json) — Unit -> JSON
+  - [`flowgraph.unit.try_parse`](#flowgraphunittry_parse) — Unit Try Parse
 - **unmf**
-  - [`flowgraph.unmf.extract_blendshape`](#flowgraph-unmf-extract-blendshape) — UNMF: Extract BlendShape
-  - [`flowgraph.unmf.extract_bone`](#flowgraph-unmf-extract-bone) — UNMF: Extract Bone
-  - [`flowgraph.unmf.filter`](#flowgraph-unmf-filter) — UNMF: Filter
-  - [`flowgraph.unmf.from_vmc`](#flowgraph-unmf-from-vmc) — UNMF: From VMC
-  - [`flowgraph.unmf.map`](#flowgraph-unmf-map) — UNMF: Map
-  - [`flowgraph.unmf.to_vmc`](#flowgraph-unmf-to-vmc) — UNMF: To VMC
-  - [`flowgraph.unmfz.decode`](#flowgraph-unmfz-decode) — UNMF/Z: Decode
-  - [`flowgraph.unmfz.encode`](#flowgraph-unmfz-encode) — UNMF/Z: Encode
-  - [`flowgraph.unmfz.publish`](#flowgraph-unmfz-publish) — UNMF/Z: Publish
-  - [`flowgraph.unmfz.resolve_endpoint`](#flowgraph-unmfz-resolve-endpoint) — UNMF/Z: Resolve Endpoint
-  - [`flowgraph.unmfz.subscribe`](#flowgraph-unmfz-subscribe) — UNMF/Z: Subscribe Once
+  - [`flowgraph.unmf.extract_blendshape`](#flowgraphunmfextract_blendshape) — UNMF: Extract BlendShape
+  - [`flowgraph.unmf.extract_bone`](#flowgraphunmfextract_bone) — UNMF: Extract Bone
+  - [`flowgraph.unmf.filter`](#flowgraphunmffilter) — UNMF: Filter
+  - [`flowgraph.unmf.from_vmc`](#flowgraphunmffrom_vmc) — UNMF: From VMC
+  - [`flowgraph.unmf.map`](#flowgraphunmfmap) — UNMF: Map
+  - [`flowgraph.unmf.to_vmc`](#flowgraphunmfto_vmc) — UNMF: To VMC
+  - [`flowgraph.unmfz.decode`](#flowgraphunmfzdecode) — UNMF/Z: Decode
+  - [`flowgraph.unmfz.encode`](#flowgraphunmfzencode) — UNMF/Z: Encode
+  - [`flowgraph.unmfz.publish`](#flowgraphunmfzpublish) — UNMF/Z: Publish
+  - [`flowgraph.unmfz.resolve_endpoint`](#flowgraphunmfzresolve_endpoint) — UNMF/Z: Resolve Endpoint
+  - [`flowgraph.unmfz.subscribe`](#flowgraphunmfzsubscribe) — UNMF/Z: Subscribe Once
 - **util**
-  - [`flowgraph.util.debounce`](#flowgraph-util-debounce) — Debounce
-  - [`flowgraph.util.delay`](#flowgraph-util-delay) — Delay
-  - [`flowgraph.util.edge_detect`](#flowgraph-util-edge-detect) — Edge detect
-  - [`flowgraph.util.format`](#flowgraph-util-format) — Format Quantity
-  - [`flowgraph.util.log`](#flowgraph-util-log) — Log
-  - [`flowgraph.util.prev_value`](#flowgraph-util-prev-value) — Previous value
-  - [`flowgraph.util.rate_limit`](#flowgraph-util-rate-limit) — Rate Limit
-  - [`flowgraph.util.sample_hold`](#flowgraph-util-sample-hold) — Sample & hold
-  - [`flowgraph.util.throttle`](#flowgraph-util-throttle) — Throttle
-  - [`flowgraph.util.timer_interval`](#flowgraph-util-timer-interval) — Timer Interval
+  - [`flowgraph.util.debounce`](#flowgraphutildebounce) — Debounce
+  - [`flowgraph.util.delay`](#flowgraphutildelay) — Delay
+  - [`flowgraph.util.edge_detect`](#flowgraphutiledge_detect) — Edge detect
+  - [`flowgraph.util.format`](#flowgraphutilformat) — Format Quantity
+  - [`flowgraph.util.log`](#flowgraphutillog) — Log
+  - [`flowgraph.util.prev_value`](#flowgraphutilprev_value) — Previous value
+  - [`flowgraph.util.rate_limit`](#flowgraphutilrate_limit) — Rate Limit
+  - [`flowgraph.util.sample_hold`](#flowgraphutilsample_hold) — Sample & hold
+  - [`flowgraph.util.throttle`](#flowgraphutilthrottle) — Throttle
+  - [`flowgraph.util.timer_interval`](#flowgraphutiltimer_interval) — Timer Interval
 - **vec**
-  - [`flowgraph.vec2.add`](#flowgraph-vec2-add) — Vec2 add
-  - [`flowgraph.vec2.distance`](#flowgraph-vec2-distance) — Vec2 distance
-  - [`flowgraph.vec2.dot`](#flowgraph-vec2-dot) — Vec2 dot
-  - [`flowgraph.vec2.length`](#flowgraph-vec2-length) — Vec2 length
-  - [`flowgraph.vec2.lerp`](#flowgraph-vec2-lerp) — Vec2 lerp
-  - [`flowgraph.vec2.make`](#flowgraph-vec2-make) — Vec2 make
-  - [`flowgraph.vec2.normalize`](#flowgraph-vec2-normalize) — Vec2 normalize
-  - [`flowgraph.vec2.scale`](#flowgraph-vec2-scale) — Vec2 scale
-  - [`flowgraph.vec2.sub`](#flowgraph-vec2-sub) — Vec2 sub
-  - [`flowgraph.vec2.unpack`](#flowgraph-vec2-unpack) — Vec2 unpack
-  - [`flowgraph.vec3.add`](#flowgraph-vec3-add) — Vec3 add
-  - [`flowgraph.vec3.distance`](#flowgraph-vec3-distance) — Vec3 distance
-  - [`flowgraph.vec3.dot`](#flowgraph-vec3-dot) — Vec3 dot
-  - [`flowgraph.vec3.length`](#flowgraph-vec3-length) — Vec3 length
-  - [`flowgraph.vec3.lerp`](#flowgraph-vec3-lerp) — Vec3 lerp
-  - [`flowgraph.vec3.make`](#flowgraph-vec3-make) — Vec3 make
-  - [`flowgraph.vec3.normalize`](#flowgraph-vec3-normalize) — Vec3 normalize
-  - [`flowgraph.vec3.scale`](#flowgraph-vec3-scale) — Vec3 scale
-  - [`flowgraph.vec3.sub`](#flowgraph-vec3-sub) — Vec3 sub
-  - [`flowgraph.vec3.unpack`](#flowgraph-vec3-unpack) — Vec3 unpack
+  - [`flowgraph.vec2.add`](#flowgraphvec2add) — Vec2 add
+  - [`flowgraph.vec2.distance`](#flowgraphvec2distance) — Vec2 distance
+  - [`flowgraph.vec2.dot`](#flowgraphvec2dot) — Vec2 dot
+  - [`flowgraph.vec2.length`](#flowgraphvec2length) — Vec2 length
+  - [`flowgraph.vec2.lerp`](#flowgraphvec2lerp) — Vec2 lerp
+  - [`flowgraph.vec2.make`](#flowgraphvec2make) — Vec2 make
+  - [`flowgraph.vec2.normalize`](#flowgraphvec2normalize) — Vec2 normalize
+  - [`flowgraph.vec2.scale`](#flowgraphvec2scale) — Vec2 scale
+  - [`flowgraph.vec2.sub`](#flowgraphvec2sub) — Vec2 sub
+  - [`flowgraph.vec2.unpack`](#flowgraphvec2unpack) — Vec2 unpack
+  - [`flowgraph.vec3.add`](#flowgraphvec3add) — Vec3 add
+  - [`flowgraph.vec3.distance`](#flowgraphvec3distance) — Vec3 distance
+  - [`flowgraph.vec3.dot`](#flowgraphvec3dot) — Vec3 dot
+  - [`flowgraph.vec3.length`](#flowgraphvec3length) — Vec3 length
+  - [`flowgraph.vec3.lerp`](#flowgraphvec3lerp) — Vec3 lerp
+  - [`flowgraph.vec3.make`](#flowgraphvec3make) — Vec3 make
+  - [`flowgraph.vec3.normalize`](#flowgraphvec3normalize) — Vec3 normalize
+  - [`flowgraph.vec3.scale`](#flowgraphvec3scale) — Vec3 scale
+  - [`flowgraph.vec3.sub`](#flowgraphvec3sub) — Vec3 sub
+  - [`flowgraph.vec3.unpack`](#flowgraphvec3unpack) — Vec3 unpack
 - **vmc**
-  - [`flowgraph.vmc.extract_blendshape`](#flowgraph-vmc-extract-blendshape) — VMC: Extract BlendShape
-  - [`flowgraph.vmc.extract_bone_pos`](#flowgraph-vmc-extract-bone-pos) — VMC: Extract Bone Pos
-  - [`flowgraph.vmc.extract_root_pos`](#flowgraph-vmc-extract-root-pos) — VMC: Extract Root Pos
-  - [`flowgraph.vmc.send_bone_pos`](#flowgraph-vmc-send-bone-pos) — VMC: Send Bone Pos
-  - [`flowgraph.vmc.send_root_pos`](#flowgraph-vmc-send-root-pos) — VMC: Send Root Pos
+  - [`flowgraph.vmc.extract_blendshape`](#flowgraphvmcextract_blendshape) — VMC: Extract BlendShape
+  - [`flowgraph.vmc.extract_bone_pos`](#flowgraphvmcextract_bone_pos) — VMC: Extract Bone Pos
+  - [`flowgraph.vmc.extract_root_pos`](#flowgraphvmcextract_root_pos) — VMC: Extract Root Pos
+  - [`flowgraph.vmc.send_bone_pos`](#flowgraphvmcsend_bone_pos) — VMC: Send Bone Pos
+  - [`flowgraph.vmc.send_root_pos`](#flowgraphvmcsend_root_pos) — VMC: Send Root Pos
 - **vrchat**
-  - [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraph-vrchat-avatar-parameter-bool) — VRChat: Avatar Parameter (Bool)
-  - [`flowgraph.vrchat.avatar_parameter_float`](#flowgraph-vrchat-avatar-parameter-float) — VRChat: Avatar Parameter (Float)
-  - [`flowgraph.vrchat.avatar_parameter_int`](#flowgraph-vrchat-avatar-parameter-int) — VRChat: Avatar Parameter (Int)
-  - [`flowgraph.vrchat.chatbox_input`](#flowgraph-vrchat-chatbox-input) — VRChat: Chatbox Input
-  - [`flowgraph.vrchat.chatbox_typing`](#flowgraph-vrchat-chatbox-typing) — VRChat: Chatbox Typing
+  - [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraphvrchatavatar_parameter_bool) — VRChat: Avatar Parameter (Bool)
+  - [`flowgraph.vrchat.avatar_parameter_float`](#flowgraphvrchatavatar_parameter_float) — VRChat: Avatar Parameter (Float)
+  - [`flowgraph.vrchat.avatar_parameter_int`](#flowgraphvrchatavatar_parameter_int) — VRChat: Avatar Parameter (Int)
+  - [`flowgraph.vrchat.chatbox_input`](#flowgraphvrchatchatbox_input) — VRChat: Chatbox Input
+  - [`flowgraph.vrchat.chatbox_typing`](#flowgraphvrchatchatbox_typing) — VRChat: Chatbox Typing
 - **web**
-  - [`flowgraph.web.rss_fetch`](#flowgraph-web-rss-fetch) — Web RSS Fetch
+  - [`flowgraph.web.rss_fetch`](#flowgraphwebrss_fetch) — Web RSS Fetch
 - **window**
-  - [`flowgraph.window.close`](#flowgraph-window-close) — Window: Close
-  - [`flowgraph.window.enum`](#flowgraph-window-enum) — Window: Enum
-  - [`flowgraph.window.foreground`](#flowgraph-window-foreground) — Window: Foreground
-  - [`flowgraph.window.maximize`](#flowgraph-window-maximize) — Window: Maximize
-  - [`flowgraph.window.minimize`](#flowgraph-window-minimize) — Window: Minimize
-  - [`flowgraph.window.move`](#flowgraph-window-move) — Window: Move
-  - [`flowgraph.window.pseudo_fullscreen`](#flowgraph-window-pseudo-fullscreen) — Window: Pseudo Fullscreen
-  - [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraph-window-pseudo-fullscreen-exit) — Window: Pseudo Fullscreen Exit
-  - [`flowgraph.window.resize`](#flowgraph-window-resize) — Window: Resize
-  - [`flowgraph.window.restore`](#flowgraph-window-restore) — Window: Restore
+  - [`flowgraph.window.close`](#flowgraphwindowclose) — Window: Close
+  - [`flowgraph.window.enum`](#flowgraphwindowenum) — Window: Enum
+  - [`flowgraph.window.foreground`](#flowgraphwindowforeground) — Window: Foreground
+  - [`flowgraph.window.maximize`](#flowgraphwindowmaximize) — Window: Maximize
+  - [`flowgraph.window.minimize`](#flowgraphwindowminimize) — Window: Minimize
+  - [`flowgraph.window.move`](#flowgraphwindowmove) — Window: Move
+  - [`flowgraph.window.pseudo_fullscreen`](#flowgraphwindowpseudo_fullscreen) — Window: Pseudo Fullscreen
+  - [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraphwindowpseudo_fullscreen_exit) — Window: Pseudo Fullscreen Exit
+  - [`flowgraph.window.resize`](#flowgraphwindowresize) — Window: Resize
+  - [`flowgraph.window.restore`](#flowgraphwindowrestore) — Window: Restore
 
 ## Metadata Index
 
 ### Effect Classes
 
-- **effectful** (105): [`flowgraph.ai.observe`](#flowgraph-ai-observe), [`flowgraph.audio.play`](#flowgraph-audio-play), [`flowgraph.avatar.intent_play_unmfz`](#flowgraph-avatar-intent-play-unmfz), [`flowgraph.avatar.pose_asset_play_unmfz`](#flowgraph-avatar-pose-asset-play-unmfz), [`flowgraph.command.set`](#flowgraph-command-set), [`flowgraph.db.sqlite.query`](#flowgraph-db-sqlite-query), [`flowgraph.file.read_bytes`](#flowgraph-file-read-bytes), [`flowgraph.file.read_json`](#flowgraph-file-read-json), [`flowgraph.file.read_ron`](#flowgraph-file-read-ron), [`flowgraph.file.read_string`](#flowgraph-file-read-string), [`flowgraph.file.read_toml`](#flowgraph-file-read-toml), [`flowgraph.file.write_bytes`](#flowgraph-file-write-bytes), [`flowgraph.file.write_json`](#flowgraph-file-write-json), [`flowgraph.file.write_ron`](#flowgraph-file-write-ron), [`flowgraph.file.write_string`](#flowgraph-file-write-string), [`flowgraph.file.write_toml`](#flowgraph-file-write-toml), [`flowgraph.flow.merge_bool`](#flowgraph-flow-merge-bool), [`flowgraph.flow.merge_bytes`](#flowgraph-flow-merge-bytes), [`flowgraph.flow.merge_datetime`](#flowgraph-flow-merge-datetime), [`flowgraph.flow.merge_float`](#flowgraph-flow-merge-float), [`flowgraph.flow.merge_int`](#flowgraph-flow-merge-int), [`flowgraph.flow.merge_json`](#flowgraph-flow-merge-json), [`flowgraph.flow.merge_motion_frame`](#flowgraph-flow-merge-motion-frame), [`flowgraph.flow.merge_quantity`](#flowgraph-flow-merge-quantity), [`flowgraph.flow.merge_string`](#flowgraph-flow-merge-string), [`flowgraph.flow.merge_table`](#flowgraph-flow-merge-table), [`flowgraph.flow.merge_unmf`](#flowgraph-flow-merge-unmf), [`flowgraph.http.request`](#flowgraph-http-request), [`flowgraph.mode.transit`](#flowgraph-mode-transit), [`flowgraph.notify.desktop`](#flowgraph-notify-desktop), [`flowgraph.obs.get_current_program_scene`](#flowgraph-obs-get-current-program-scene), [`flowgraph.obs.get_source_screenshot`](#flowgraph-obs-get-source-screenshot), [`flowgraph.obs.request`](#flowgraph-obs-request), [`flowgraph.obs.set_current_program_scene`](#flowgraph-obs-set-current-program-scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraph-obs-set-scene-item-enabled), [`flowgraph.obs.start_record`](#flowgraph-obs-start-record), [`flowgraph.obs.start_stream`](#flowgraph-obs-start-stream), [`flowgraph.obs.stop_record`](#flowgraph-obs-stop-record), [`flowgraph.obs.stop_stream`](#flowgraph-obs-stop-stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraph-obs-trigger-studio-mode-transition), [`flowgraph.ocr.recognize`](#flowgraph-ocr-recognize), [`flowgraph.osc.send`](#flowgraph-osc-send), [`flowgraph.bos.output`](#flowgraph-bos-output), [`flowgraph.process.kill`](#flowgraph-process-kill), [`flowgraph.process.running`](#flowgraph-process-running), [`flowgraph.process.spawn`](#flowgraph-process-spawn), [`flowgraph.process.wait`](#flowgraph-process-wait), [`flowgraph.screenshot.capture`](#flowgraph-screenshot-capture), [`flowgraph.system.cpu_usage`](#flowgraph-system-cpu-usage), [`flowgraph.system.load_avg`](#flowgraph-system-load-avg), [`flowgraph.system.memory`](#flowgraph-system-memory), [`flowgraph.system.process_list`](#flowgraph-system-process-list), [`flowgraph.table.load_google_sheet_auth`](#flowgraph-table-load-google-sheet-auth), [`flowgraph.table.load_google_sheet_public`](#flowgraph-table-load-google-sheet-public), [`flowgraph.table.load_tsv`](#flowgraph-table-load-tsv), [`flowgraph.table.load_xlsx`](#flowgraph-table-load-xlsx), [`flowgraph.table.write_tsv`](#flowgraph-table-write-tsv), [`flowgraph.translate.gas`](#flowgraph-translate-gas), [`flowgraph.translate.libre`](#flowgraph-translate-libre), [`flowgraph.tts.speak`](#flowgraph-tts-speak), [`flowgraph.twitch.ad_run`](#flowgraph-twitch-ad-run), [`flowgraph.twitch.ban`](#flowgraph-twitch-ban), [`flowgraph.twitch.channel_info_update`](#flowgraph-twitch-channel-info-update), [`flowgraph.twitch.chat_clear`](#flowgraph-twitch-chat-clear), [`flowgraph.twitch.chat_send`](#flowgraph-twitch-chat-send), [`flowgraph.twitch.chat_settings_update`](#flowgraph-twitch-chat-settings-update), [`flowgraph.twitch.clip_create`](#flowgraph-twitch-clip-create), [`flowgraph.twitch.get_token`](#flowgraph-twitch-get-token), [`flowgraph.twitch.goals_get`](#flowgraph-twitch-goals-get), [`flowgraph.twitch.poll_create`](#flowgraph-twitch-poll-create), [`flowgraph.twitch.poll_end`](#flowgraph-twitch-poll-end), [`flowgraph.twitch.prediction_create`](#flowgraph-twitch-prediction-create), [`flowgraph.twitch.prediction_end`](#flowgraph-twitch-prediction-end), [`flowgraph.twitch.raid_cancel`](#flowgraph-twitch-raid-cancel), [`flowgraph.twitch.raid_start`](#flowgraph-twitch-raid-start), [`flowgraph.twitch.random_clip`](#flowgraph-twitch-random-clip), [`flowgraph.twitch.shield_mode_update`](#flowgraph-twitch-shield-mode-update), [`flowgraph.twitch.stream_marker_create`](#flowgraph-twitch-stream-marker-create), [`flowgraph.twitch.timeout`](#flowgraph-twitch-timeout), [`flowgraph.twitch.user_id_by_login`](#flowgraph-twitch-user-id-by-login), [`flowgraph.twitch.validate_token`](#flowgraph-twitch-validate-token), [`flowgraph.un.app.command`](#flowgraph-un-app-command), [`flowgraph.un.app.event`](#flowgraph-un-app-event), [`flowgraph.unavatar.camera_effect`](#flowgraph-unavatar-camera-effect), [`flowgraph.unmfz.publish`](#flowgraph-unmfz-publish), [`flowgraph.unmfz.subscribe`](#flowgraph-unmfz-subscribe), [`flowgraph.util.log`](#flowgraph-util-log), [`flowgraph.vmc.send_bone_pos`](#flowgraph-vmc-send-bone-pos), [`flowgraph.vmc.send_root_pos`](#flowgraph-vmc-send-root-pos), [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraph-vrchat-avatar-parameter-bool), [`flowgraph.vrchat.avatar_parameter_float`](#flowgraph-vrchat-avatar-parameter-float), [`flowgraph.vrchat.avatar_parameter_int`](#flowgraph-vrchat-avatar-parameter-int), [`flowgraph.vrchat.chatbox_input`](#flowgraph-vrchat-chatbox-input), [`flowgraph.vrchat.chatbox_typing`](#flowgraph-vrchat-chatbox-typing), [`flowgraph.web.rss_fetch`](#flowgraph-web-rss-fetch), [`flowgraph.window.close`](#flowgraph-window-close), [`flowgraph.window.enum`](#flowgraph-window-enum), [`flowgraph.window.foreground`](#flowgraph-window-foreground), [`flowgraph.window.maximize`](#flowgraph-window-maximize), [`flowgraph.window.minimize`](#flowgraph-window-minimize), [`flowgraph.window.move`](#flowgraph-window-move), [`flowgraph.window.pseudo_fullscreen`](#flowgraph-window-pseudo-fullscreen), [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraph-window-pseudo-fullscreen-exit), [`flowgraph.window.resize`](#flowgraph-window-resize), [`flowgraph.window.restore`](#flowgraph-window-restore)
-- **stateful** (24): [`flowgraph.ai.analyze`](#flowgraph-ai-analyze), [`flowgraph.collection.deque`](#flowgraph-collection-deque), [`flowgraph.collection.priority_queue`](#flowgraph-collection-priority-queue), [`flowgraph.collection.reservoir_sample`](#flowgraph-collection-reservoir-sample), [`flowgraph.collection.ring_buffer`](#flowgraph-collection-ring-buffer), [`flowgraph.glossary.match`](#flowgraph-glossary-match), [`flowgraph.glossary.replace`](#flowgraph-glossary-replace), [`flowgraph.physics.integrator`](#flowgraph-physics-integrator), [`flowgraph.physics.spring`](#flowgraph-physics-spring), [`flowgraph.state.accumulator`](#flowgraph-state-accumulator), [`flowgraph.state.bool`](#flowgraph-state-bool), [`flowgraph.state.int_counter`](#flowgraph-state-int-counter), [`flowgraph.state.latch`](#flowgraph-state-latch), [`flowgraph.string.english_to_katakana`](#flowgraph-string-english-to-katakana), [`flowgraph.twitch.clip_command`](#flowgraph-twitch-clip-command), [`flowgraph.twitch.event_notice`](#flowgraph-twitch-event-notice), [`flowgraph.util.debounce`](#flowgraph-util-debounce), [`flowgraph.util.delay`](#flowgraph-util-delay), [`flowgraph.util.edge_detect`](#flowgraph-util-edge-detect), [`flowgraph.util.prev_value`](#flowgraph-util-prev-value), [`flowgraph.util.rate_limit`](#flowgraph-util-rate-limit), [`flowgraph.util.sample_hold`](#flowgraph-util-sample-hold), [`flowgraph.util.throttle`](#flowgraph-util-throttle), [`flowgraph.util.timer_interval`](#flowgraph-util-timer-interval)
+- **effectful** (105): [`flowgraph.ai.observe`](#flowgraphaiobserve), [`flowgraph.audio.play`](#flowgraphaudioplay), [`flowgraph.avatar.intent_play_unmfz`](#flowgraphavatarintent_play_unmfz), [`flowgraph.avatar.pose_asset_play_unmfz`](#flowgraphavatarpose_asset_play_unmfz), [`flowgraph.command.set`](#flowgraphcommandset), [`flowgraph.db.sqlite.query`](#flowgraphdbsqlitequery), [`flowgraph.file.read_bytes`](#flowgraphfileread_bytes), [`flowgraph.file.read_json`](#flowgraphfileread_json), [`flowgraph.file.read_ron`](#flowgraphfileread_ron), [`flowgraph.file.read_string`](#flowgraphfileread_string), [`flowgraph.file.read_toml`](#flowgraphfileread_toml), [`flowgraph.file.write_bytes`](#flowgraphfilewrite_bytes), [`flowgraph.file.write_json`](#flowgraphfilewrite_json), [`flowgraph.file.write_ron`](#flowgraphfilewrite_ron), [`flowgraph.file.write_string`](#flowgraphfilewrite_string), [`flowgraph.file.write_toml`](#flowgraphfilewrite_toml), [`flowgraph.flow.merge_bool`](#flowgraphflowmerge_bool), [`flowgraph.flow.merge_bytes`](#flowgraphflowmerge_bytes), [`flowgraph.flow.merge_datetime`](#flowgraphflowmerge_datetime), [`flowgraph.flow.merge_float`](#flowgraphflowmerge_float), [`flowgraph.flow.merge_int`](#flowgraphflowmerge_int), [`flowgraph.flow.merge_json`](#flowgraphflowmerge_json), [`flowgraph.flow.merge_motion_frame`](#flowgraphflowmerge_motion_frame), [`flowgraph.flow.merge_quantity`](#flowgraphflowmerge_quantity), [`flowgraph.flow.merge_string`](#flowgraphflowmerge_string), [`flowgraph.flow.merge_table`](#flowgraphflowmerge_table), [`flowgraph.flow.merge_unmf`](#flowgraphflowmerge_unmf), [`flowgraph.http.request`](#flowgraphhttprequest), [`flowgraph.mode.transit`](#flowgraphmodetransit), [`flowgraph.notify.desktop`](#flowgraphnotifydesktop), [`flowgraph.obs.get_current_program_scene`](#flowgraphobsget_current_program_scene), [`flowgraph.obs.get_source_screenshot`](#flowgraphobsget_source_screenshot), [`flowgraph.obs.request`](#flowgraphobsrequest), [`flowgraph.obs.set_current_program_scene`](#flowgraphobsset_current_program_scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraphobsset_scene_item_enabled), [`flowgraph.obs.start_record`](#flowgraphobsstart_record), [`flowgraph.obs.start_stream`](#flowgraphobsstart_stream), [`flowgraph.obs.stop_record`](#flowgraphobsstop_record), [`flowgraph.obs.stop_stream`](#flowgraphobsstop_stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraphobstrigger_studio_mode_transition), [`flowgraph.ocr.recognize`](#flowgraphocrrecognize), [`flowgraph.osc.send`](#flowgraphoscsend), [`flowgraph.bos.output`](#flowgraphbosoutput), [`flowgraph.process.kill`](#flowgraphprocesskill), [`flowgraph.process.running`](#flowgraphprocessrunning), [`flowgraph.process.spawn`](#flowgraphprocessspawn), [`flowgraph.process.wait`](#flowgraphprocesswait), [`flowgraph.screenshot.capture`](#flowgraphscreenshotcapture), [`flowgraph.system.cpu_usage`](#flowgraphsystemcpu_usage), [`flowgraph.system.load_avg`](#flowgraphsystemload_avg), [`flowgraph.system.memory`](#flowgraphsystemmemory), [`flowgraph.system.process_list`](#flowgraphsystemprocess_list), [`flowgraph.table.load_google_sheet_auth`](#flowgraphtableload_google_sheet_auth), [`flowgraph.table.load_google_sheet_public`](#flowgraphtableload_google_sheet_public), [`flowgraph.table.load_tsv`](#flowgraphtableload_tsv), [`flowgraph.table.load_xlsx`](#flowgraphtableload_xlsx), [`flowgraph.table.write_tsv`](#flowgraphtablewrite_tsv), [`flowgraph.translate.gas`](#flowgraphtranslategas), [`flowgraph.translate.libre`](#flowgraphtranslatelibre), [`flowgraph.tts.speak`](#flowgraphttsspeak), [`flowgraph.twitch.ad_run`](#flowgraphtwitchad_run), [`flowgraph.twitch.ban`](#flowgraphtwitchban), [`flowgraph.twitch.channel_info_update`](#flowgraphtwitchchannel_info_update), [`flowgraph.twitch.chat_clear`](#flowgraphtwitchchat_clear), [`flowgraph.twitch.chat_send`](#flowgraphtwitchchat_send), [`flowgraph.twitch.chat_settings_update`](#flowgraphtwitchchat_settings_update), [`flowgraph.twitch.clip_create`](#flowgraphtwitchclip_create), [`flowgraph.twitch.get_token`](#flowgraphtwitchget_token), [`flowgraph.twitch.goals_get`](#flowgraphtwitchgoals_get), [`flowgraph.twitch.poll_create`](#flowgraphtwitchpoll_create), [`flowgraph.twitch.poll_end`](#flowgraphtwitchpoll_end), [`flowgraph.twitch.prediction_create`](#flowgraphtwitchprediction_create), [`flowgraph.twitch.prediction_end`](#flowgraphtwitchprediction_end), [`flowgraph.twitch.raid_cancel`](#flowgraphtwitchraid_cancel), [`flowgraph.twitch.raid_start`](#flowgraphtwitchraid_start), [`flowgraph.twitch.random_clip`](#flowgraphtwitchrandom_clip), [`flowgraph.twitch.shield_mode_update`](#flowgraphtwitchshield_mode_update), [`flowgraph.twitch.stream_marker_create`](#flowgraphtwitchstream_marker_create), [`flowgraph.twitch.timeout`](#flowgraphtwitchtimeout), [`flowgraph.twitch.user_id_by_login`](#flowgraphtwitchuser_id_by_login), [`flowgraph.twitch.validate_token`](#flowgraphtwitchvalidate_token), [`flowgraph.un.app.command`](#flowgraphunappcommand), [`flowgraph.un.app.event`](#flowgraphunappevent), [`flowgraph.unavatar.camera_effect`](#flowgraphunavatarcamera_effect), [`flowgraph.unmfz.publish`](#flowgraphunmfzpublish), [`flowgraph.unmfz.subscribe`](#flowgraphunmfzsubscribe), [`flowgraph.util.log`](#flowgraphutillog), [`flowgraph.vmc.send_bone_pos`](#flowgraphvmcsend_bone_pos), [`flowgraph.vmc.send_root_pos`](#flowgraphvmcsend_root_pos), [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraphvrchatavatar_parameter_bool), [`flowgraph.vrchat.avatar_parameter_float`](#flowgraphvrchatavatar_parameter_float), [`flowgraph.vrchat.avatar_parameter_int`](#flowgraphvrchatavatar_parameter_int), [`flowgraph.vrchat.chatbox_input`](#flowgraphvrchatchatbox_input), [`flowgraph.vrchat.chatbox_typing`](#flowgraphvrchatchatbox_typing), [`flowgraph.web.rss_fetch`](#flowgraphwebrss_fetch), [`flowgraph.window.close`](#flowgraphwindowclose), [`flowgraph.window.enum`](#flowgraphwindowenum), [`flowgraph.window.foreground`](#flowgraphwindowforeground), [`flowgraph.window.maximize`](#flowgraphwindowmaximize), [`flowgraph.window.minimize`](#flowgraphwindowminimize), [`flowgraph.window.move`](#flowgraphwindowmove), [`flowgraph.window.pseudo_fullscreen`](#flowgraphwindowpseudo_fullscreen), [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraphwindowpseudo_fullscreen_exit), [`flowgraph.window.resize`](#flowgraphwindowresize), [`flowgraph.window.restore`](#flowgraphwindowrestore)
+- **stateful** (24): [`flowgraph.ai.analyze`](#flowgraphaianalyze), [`flowgraph.collection.deque`](#flowgraphcollectiondeque), [`flowgraph.collection.priority_queue`](#flowgraphcollectionpriority_queue), [`flowgraph.collection.reservoir_sample`](#flowgraphcollectionreservoir_sample), [`flowgraph.collection.ring_buffer`](#flowgraphcollectionring_buffer), [`flowgraph.glossary.match`](#flowgraphglossarymatch), [`flowgraph.glossary.replace`](#flowgraphglossaryreplace), [`flowgraph.physics.integrator`](#flowgraphphysicsintegrator), [`flowgraph.physics.spring`](#flowgraphphysicsspring), [`flowgraph.state.accumulator`](#flowgraphstateaccumulator), [`flowgraph.state.bool`](#flowgraphstatebool), [`flowgraph.state.int_counter`](#flowgraphstateint_counter), [`flowgraph.state.latch`](#flowgraphstatelatch), [`flowgraph.string.english_to_katakana`](#flowgraphstringenglish_to_katakana), [`flowgraph.twitch.clip_command`](#flowgraphtwitchclip_command), [`flowgraph.twitch.event_notice`](#flowgraphtwitchevent_notice), [`flowgraph.util.debounce`](#flowgraphutildebounce), [`flowgraph.util.delay`](#flowgraphutildelay), [`flowgraph.util.edge_detect`](#flowgraphutiledge_detect), [`flowgraph.util.prev_value`](#flowgraphutilprev_value), [`flowgraph.util.rate_limit`](#flowgraphutilrate_limit), [`flowgraph.util.sample_hold`](#flowgraphutilsample_hold), [`flowgraph.util.throttle`](#flowgraphutilthrottle), [`flowgraph.util.timer_interval`](#flowgraphutiltimer_interval)
 
 ### Capability Groups
 
-- **app_control** (2): [`flowgraph.un.app.command`](#flowgraph-un-app-command), [`flowgraph.un.app.event`](#flowgraph-un-app-event)
-- **audio_output** (2): [`flowgraph.audio.play`](#flowgraph-audio-play), [`flowgraph.tts.speak`](#flowgraph-tts-speak)
-- **credential_access** (3): [`flowgraph.ai.analyze`](#flowgraph-ai-analyze), [`flowgraph.table.load_google_sheet_auth`](#flowgraph-table-load-google-sheet-auth), [`flowgraph.twitch.get_token`](#flowgraph-twitch-get-token)
-- **db_read** (1): [`flowgraph.db.sqlite.query`](#flowgraph-db-sqlite-query)
-- **desktop_capture** (2): [`flowgraph.ocr.recognize`](#flowgraph-ocr-recognize), [`flowgraph.screenshot.capture`](#flowgraph-screenshot-capture)
-- **desktop_notification** (1): [`flowgraph.notify.desktop`](#flowgraph-notify-desktop)
-- **file_read** (9): [`flowgraph.audio.play`](#flowgraph-audio-play), [`flowgraph.db.sqlite.query`](#flowgraph-db-sqlite-query), [`flowgraph.file.read_bytes`](#flowgraph-file-read-bytes), [`flowgraph.file.read_json`](#flowgraph-file-read-json), [`flowgraph.file.read_ron`](#flowgraph-file-read-ron), [`flowgraph.file.read_string`](#flowgraph-file-read-string), [`flowgraph.file.read_toml`](#flowgraph-file-read-toml), [`flowgraph.table.load_tsv`](#flowgraph-table-load-tsv), [`flowgraph.table.load_xlsx`](#flowgraph-table-load-xlsx)
-- **file_watch** (1): [`flowgraph.ingress.file_watch`](#flowgraph-ingress-file-watch)
-- **file_write** (6): [`flowgraph.file.write_bytes`](#flowgraph-file-write-bytes), [`flowgraph.file.write_json`](#flowgraph-file-write-json), [`flowgraph.file.write_ron`](#flowgraph-file-write-ron), [`flowgraph.file.write_string`](#flowgraph-file-write-string), [`flowgraph.file.write_toml`](#flowgraph-file-write-toml), [`flowgraph.table.write_tsv`](#flowgraph-table-write-tsv)
-- **network** (49): [`flowgraph.ai.analyze`](#flowgraph-ai-analyze), [`flowgraph.http.request`](#flowgraph-http-request), [`flowgraph.ingress.unmfz`](#flowgraph-ingress-unmfz), [`flowgraph.obs.get_current_program_scene`](#flowgraph-obs-get-current-program-scene), [`flowgraph.obs.get_source_screenshot`](#flowgraph-obs-get-source-screenshot), [`flowgraph.obs.request`](#flowgraph-obs-request), [`flowgraph.obs.set_current_program_scene`](#flowgraph-obs-set-current-program-scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraph-obs-set-scene-item-enabled), [`flowgraph.obs.start_record`](#flowgraph-obs-start-record), [`flowgraph.obs.start_stream`](#flowgraph-obs-start-stream), [`flowgraph.obs.stop_record`](#flowgraph-obs-stop-record), [`flowgraph.obs.stop_stream`](#flowgraph-obs-stop-stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraph-obs-trigger-studio-mode-transition), [`flowgraph.osc.send`](#flowgraph-osc-send), [`flowgraph.table.load_google_sheet_auth`](#flowgraph-table-load-google-sheet-auth), [`flowgraph.table.load_google_sheet_public`](#flowgraph-table-load-google-sheet-public), [`flowgraph.translate.gas`](#flowgraph-translate-gas), [`flowgraph.translate.libre`](#flowgraph-translate-libre), [`flowgraph.twitch.ad_run`](#flowgraph-twitch-ad-run), [`flowgraph.twitch.ban`](#flowgraph-twitch-ban), [`flowgraph.twitch.channel_info_update`](#flowgraph-twitch-channel-info-update), [`flowgraph.twitch.chat_clear`](#flowgraph-twitch-chat-clear), [`flowgraph.twitch.chat_send`](#flowgraph-twitch-chat-send), [`flowgraph.twitch.chat_settings_update`](#flowgraph-twitch-chat-settings-update), [`flowgraph.twitch.clip_create`](#flowgraph-twitch-clip-create), [`flowgraph.twitch.get_token`](#flowgraph-twitch-get-token), [`flowgraph.twitch.goals_get`](#flowgraph-twitch-goals-get), [`flowgraph.twitch.poll_create`](#flowgraph-twitch-poll-create), [`flowgraph.twitch.poll_end`](#flowgraph-twitch-poll-end), [`flowgraph.twitch.prediction_create`](#flowgraph-twitch-prediction-create), [`flowgraph.twitch.prediction_end`](#flowgraph-twitch-prediction-end), [`flowgraph.twitch.raid_cancel`](#flowgraph-twitch-raid-cancel), [`flowgraph.twitch.raid_start`](#flowgraph-twitch-raid-start), [`flowgraph.twitch.random_clip`](#flowgraph-twitch-random-clip), [`flowgraph.twitch.shield_mode_update`](#flowgraph-twitch-shield-mode-update), [`flowgraph.twitch.stream_marker_create`](#flowgraph-twitch-stream-marker-create), [`flowgraph.twitch.timeout`](#flowgraph-twitch-timeout), [`flowgraph.twitch.user_id_by_login`](#flowgraph-twitch-user-id-by-login), [`flowgraph.twitch.validate_token`](#flowgraph-twitch-validate-token), [`flowgraph.un.app.command`](#flowgraph-un-app-command), [`flowgraph.un.app.event`](#flowgraph-un-app-event), [`flowgraph.vmc.send_bone_pos`](#flowgraph-vmc-send-bone-pos), [`flowgraph.vmc.send_root_pos`](#flowgraph-vmc-send-root-pos), [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraph-vrchat-avatar-parameter-bool), [`flowgraph.vrchat.avatar_parameter_float`](#flowgraph-vrchat-avatar-parameter-float), [`flowgraph.vrchat.avatar_parameter_int`](#flowgraph-vrchat-avatar-parameter-int), [`flowgraph.vrchat.chatbox_input`](#flowgraph-vrchat-chatbox-input), [`flowgraph.vrchat.chatbox_typing`](#flowgraph-vrchat-chatbox-typing), [`flowgraph.web.rss_fetch`](#flowgraph-web-rss-fetch)
-- **obs_control** (10): [`flowgraph.obs.get_current_program_scene`](#flowgraph-obs-get-current-program-scene), [`flowgraph.obs.get_source_screenshot`](#flowgraph-obs-get-source-screenshot), [`flowgraph.obs.request`](#flowgraph-obs-request), [`flowgraph.obs.set_current_program_scene`](#flowgraph-obs-set-current-program-scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraph-obs-set-scene-item-enabled), [`flowgraph.obs.start_record`](#flowgraph-obs-start-record), [`flowgraph.obs.start_stream`](#flowgraph-obs-start-stream), [`flowgraph.obs.stop_record`](#flowgraph-obs-stop-record), [`flowgraph.obs.stop_stream`](#flowgraph-obs-stop-stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraph-obs-trigger-studio-mode-transition)
-- **process_control** (4): [`flowgraph.process.kill`](#flowgraph-process-kill), [`flowgraph.process.running`](#flowgraph-process-running), [`flowgraph.process.spawn`](#flowgraph-process-spawn), [`flowgraph.process.wait`](#flowgraph-process-wait)
-- **trace_write** (1): [`flowgraph.util.log`](#flowgraph-util-log)
-- **twitch_api** (21): [`flowgraph.twitch.ad_run`](#flowgraph-twitch-ad-run), [`flowgraph.twitch.ban`](#flowgraph-twitch-ban), [`flowgraph.twitch.channel_info_update`](#flowgraph-twitch-channel-info-update), [`flowgraph.twitch.chat_clear`](#flowgraph-twitch-chat-clear), [`flowgraph.twitch.chat_send`](#flowgraph-twitch-chat-send), [`flowgraph.twitch.chat_settings_update`](#flowgraph-twitch-chat-settings-update), [`flowgraph.twitch.clip_create`](#flowgraph-twitch-clip-create), [`flowgraph.twitch.get_token`](#flowgraph-twitch-get-token), [`flowgraph.twitch.goals_get`](#flowgraph-twitch-goals-get), [`flowgraph.twitch.poll_create`](#flowgraph-twitch-poll-create), [`flowgraph.twitch.poll_end`](#flowgraph-twitch-poll-end), [`flowgraph.twitch.prediction_create`](#flowgraph-twitch-prediction-create), [`flowgraph.twitch.prediction_end`](#flowgraph-twitch-prediction-end), [`flowgraph.twitch.raid_cancel`](#flowgraph-twitch-raid-cancel), [`flowgraph.twitch.raid_start`](#flowgraph-twitch-raid-start), [`flowgraph.twitch.random_clip`](#flowgraph-twitch-random-clip), [`flowgraph.twitch.shield_mode_update`](#flowgraph-twitch-shield-mode-update), [`flowgraph.twitch.stream_marker_create`](#flowgraph-twitch-stream-marker-create), [`flowgraph.twitch.timeout`](#flowgraph-twitch-timeout), [`flowgraph.twitch.user_id_by_login`](#flowgraph-twitch-user-id-by-login), [`flowgraph.twitch.validate_token`](#flowgraph-twitch-validate-token)
-- **window_control** (10): [`flowgraph.window.close`](#flowgraph-window-close), [`flowgraph.window.enum`](#flowgraph-window-enum), [`flowgraph.window.foreground`](#flowgraph-window-foreground), [`flowgraph.window.maximize`](#flowgraph-window-maximize), [`flowgraph.window.minimize`](#flowgraph-window-minimize), [`flowgraph.window.move`](#flowgraph-window-move), [`flowgraph.window.pseudo_fullscreen`](#flowgraph-window-pseudo-fullscreen), [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraph-window-pseudo-fullscreen-exit), [`flowgraph.window.resize`](#flowgraph-window-resize), [`flowgraph.window.restore`](#flowgraph-window-restore)
+- **app_control** (2): [`flowgraph.un.app.command`](#flowgraphunappcommand), [`flowgraph.un.app.event`](#flowgraphunappevent)
+- **audio_output** (2): [`flowgraph.audio.play`](#flowgraphaudioplay), [`flowgraph.tts.speak`](#flowgraphttsspeak)
+- **credential_access** (3): [`flowgraph.ai.analyze`](#flowgraphaianalyze), [`flowgraph.table.load_google_sheet_auth`](#flowgraphtableload_google_sheet_auth), [`flowgraph.twitch.get_token`](#flowgraphtwitchget_token)
+- **db_read** (1): [`flowgraph.db.sqlite.query`](#flowgraphdbsqlitequery)
+- **desktop_capture** (2): [`flowgraph.ocr.recognize`](#flowgraphocrrecognize), [`flowgraph.screenshot.capture`](#flowgraphscreenshotcapture)
+- **desktop_notification** (1): [`flowgraph.notify.desktop`](#flowgraphnotifydesktop)
+- **file_read** (9): [`flowgraph.audio.play`](#flowgraphaudioplay), [`flowgraph.db.sqlite.query`](#flowgraphdbsqlitequery), [`flowgraph.file.read_bytes`](#flowgraphfileread_bytes), [`flowgraph.file.read_json`](#flowgraphfileread_json), [`flowgraph.file.read_ron`](#flowgraphfileread_ron), [`flowgraph.file.read_string`](#flowgraphfileread_string), [`flowgraph.file.read_toml`](#flowgraphfileread_toml), [`flowgraph.table.load_tsv`](#flowgraphtableload_tsv), [`flowgraph.table.load_xlsx`](#flowgraphtableload_xlsx)
+- **file_watch** (1): [`flowgraph.ingress.file_watch`](#flowgraphingressfile_watch)
+- **file_write** (6): [`flowgraph.file.write_bytes`](#flowgraphfilewrite_bytes), [`flowgraph.file.write_json`](#flowgraphfilewrite_json), [`flowgraph.file.write_ron`](#flowgraphfilewrite_ron), [`flowgraph.file.write_string`](#flowgraphfilewrite_string), [`flowgraph.file.write_toml`](#flowgraphfilewrite_toml), [`flowgraph.table.write_tsv`](#flowgraphtablewrite_tsv)
+- **network** (49): [`flowgraph.ai.analyze`](#flowgraphaianalyze), [`flowgraph.http.request`](#flowgraphhttprequest), [`flowgraph.ingress.unmfz`](#flowgraphingressunmfz), [`flowgraph.obs.get_current_program_scene`](#flowgraphobsget_current_program_scene), [`flowgraph.obs.get_source_screenshot`](#flowgraphobsget_source_screenshot), [`flowgraph.obs.request`](#flowgraphobsrequest), [`flowgraph.obs.set_current_program_scene`](#flowgraphobsset_current_program_scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraphobsset_scene_item_enabled), [`flowgraph.obs.start_record`](#flowgraphobsstart_record), [`flowgraph.obs.start_stream`](#flowgraphobsstart_stream), [`flowgraph.obs.stop_record`](#flowgraphobsstop_record), [`flowgraph.obs.stop_stream`](#flowgraphobsstop_stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraphobstrigger_studio_mode_transition), [`flowgraph.osc.send`](#flowgraphoscsend), [`flowgraph.table.load_google_sheet_auth`](#flowgraphtableload_google_sheet_auth), [`flowgraph.table.load_google_sheet_public`](#flowgraphtableload_google_sheet_public), [`flowgraph.translate.gas`](#flowgraphtranslategas), [`flowgraph.translate.libre`](#flowgraphtranslatelibre), [`flowgraph.twitch.ad_run`](#flowgraphtwitchad_run), [`flowgraph.twitch.ban`](#flowgraphtwitchban), [`flowgraph.twitch.channel_info_update`](#flowgraphtwitchchannel_info_update), [`flowgraph.twitch.chat_clear`](#flowgraphtwitchchat_clear), [`flowgraph.twitch.chat_send`](#flowgraphtwitchchat_send), [`flowgraph.twitch.chat_settings_update`](#flowgraphtwitchchat_settings_update), [`flowgraph.twitch.clip_create`](#flowgraphtwitchclip_create), [`flowgraph.twitch.get_token`](#flowgraphtwitchget_token), [`flowgraph.twitch.goals_get`](#flowgraphtwitchgoals_get), [`flowgraph.twitch.poll_create`](#flowgraphtwitchpoll_create), [`flowgraph.twitch.poll_end`](#flowgraphtwitchpoll_end), [`flowgraph.twitch.prediction_create`](#flowgraphtwitchprediction_create), [`flowgraph.twitch.prediction_end`](#flowgraphtwitchprediction_end), [`flowgraph.twitch.raid_cancel`](#flowgraphtwitchraid_cancel), [`flowgraph.twitch.raid_start`](#flowgraphtwitchraid_start), [`flowgraph.twitch.random_clip`](#flowgraphtwitchrandom_clip), [`flowgraph.twitch.shield_mode_update`](#flowgraphtwitchshield_mode_update), [`flowgraph.twitch.stream_marker_create`](#flowgraphtwitchstream_marker_create), [`flowgraph.twitch.timeout`](#flowgraphtwitchtimeout), [`flowgraph.twitch.user_id_by_login`](#flowgraphtwitchuser_id_by_login), [`flowgraph.twitch.validate_token`](#flowgraphtwitchvalidate_token), [`flowgraph.un.app.command`](#flowgraphunappcommand), [`flowgraph.un.app.event`](#flowgraphunappevent), [`flowgraph.vmc.send_bone_pos`](#flowgraphvmcsend_bone_pos), [`flowgraph.vmc.send_root_pos`](#flowgraphvmcsend_root_pos), [`flowgraph.vrchat.avatar_parameter_bool`](#flowgraphvrchatavatar_parameter_bool), [`flowgraph.vrchat.avatar_parameter_float`](#flowgraphvrchatavatar_parameter_float), [`flowgraph.vrchat.avatar_parameter_int`](#flowgraphvrchatavatar_parameter_int), [`flowgraph.vrchat.chatbox_input`](#flowgraphvrchatchatbox_input), [`flowgraph.vrchat.chatbox_typing`](#flowgraphvrchatchatbox_typing), [`flowgraph.web.rss_fetch`](#flowgraphwebrss_fetch)
+- **obs_control** (10): [`flowgraph.obs.get_current_program_scene`](#flowgraphobsget_current_program_scene), [`flowgraph.obs.get_source_screenshot`](#flowgraphobsget_source_screenshot), [`flowgraph.obs.request`](#flowgraphobsrequest), [`flowgraph.obs.set_current_program_scene`](#flowgraphobsset_current_program_scene), [`flowgraph.obs.set_scene_item_enabled`](#flowgraphobsset_scene_item_enabled), [`flowgraph.obs.start_record`](#flowgraphobsstart_record), [`flowgraph.obs.start_stream`](#flowgraphobsstart_stream), [`flowgraph.obs.stop_record`](#flowgraphobsstop_record), [`flowgraph.obs.stop_stream`](#flowgraphobsstop_stream), [`flowgraph.obs.trigger_studio_mode_transition`](#flowgraphobstrigger_studio_mode_transition)
+- **process_control** (4): [`flowgraph.process.kill`](#flowgraphprocesskill), [`flowgraph.process.running`](#flowgraphprocessrunning), [`flowgraph.process.spawn`](#flowgraphprocessspawn), [`flowgraph.process.wait`](#flowgraphprocesswait)
+- **trace_write** (1): [`flowgraph.util.log`](#flowgraphutillog)
+- **twitch_api** (21): [`flowgraph.twitch.ad_run`](#flowgraphtwitchad_run), [`flowgraph.twitch.ban`](#flowgraphtwitchban), [`flowgraph.twitch.channel_info_update`](#flowgraphtwitchchannel_info_update), [`flowgraph.twitch.chat_clear`](#flowgraphtwitchchat_clear), [`flowgraph.twitch.chat_send`](#flowgraphtwitchchat_send), [`flowgraph.twitch.chat_settings_update`](#flowgraphtwitchchat_settings_update), [`flowgraph.twitch.clip_create`](#flowgraphtwitchclip_create), [`flowgraph.twitch.get_token`](#flowgraphtwitchget_token), [`flowgraph.twitch.goals_get`](#flowgraphtwitchgoals_get), [`flowgraph.twitch.poll_create`](#flowgraphtwitchpoll_create), [`flowgraph.twitch.poll_end`](#flowgraphtwitchpoll_end), [`flowgraph.twitch.prediction_create`](#flowgraphtwitchprediction_create), [`flowgraph.twitch.prediction_end`](#flowgraphtwitchprediction_end), [`flowgraph.twitch.raid_cancel`](#flowgraphtwitchraid_cancel), [`flowgraph.twitch.raid_start`](#flowgraphtwitchraid_start), [`flowgraph.twitch.random_clip`](#flowgraphtwitchrandom_clip), [`flowgraph.twitch.shield_mode_update`](#flowgraphtwitchshield_mode_update), [`flowgraph.twitch.stream_marker_create`](#flowgraphtwitchstream_marker_create), [`flowgraph.twitch.timeout`](#flowgraphtwitchtimeout), [`flowgraph.twitch.user_id_by_login`](#flowgraphtwitchuser_id_by_login), [`flowgraph.twitch.validate_token`](#flowgraphtwitchvalidate_token)
+- **window_control** (10): [`flowgraph.window.close`](#flowgraphwindowclose), [`flowgraph.window.enum`](#flowgraphwindowenum), [`flowgraph.window.foreground`](#flowgraphwindowforeground), [`flowgraph.window.maximize`](#flowgraphwindowmaximize), [`flowgraph.window.minimize`](#flowgraphwindowminimize), [`flowgraph.window.move`](#flowgraphwindowmove), [`flowgraph.window.pseudo_fullscreen`](#flowgraphwindowpseudo_fullscreen), [`flowgraph.window.pseudo_fullscreen_exit`](#flowgraphwindowpseudo_fullscreen_exit), [`flowgraph.window.resize`](#flowgraphwindowresize), [`flowgraph.window.restore`](#flowgraphwindowrestore)
 
 ### Control Triggering
 
-- **control triggerable** (5): [`flowgraph.glossary.forget`](#flowgraph-glossary-forget), [`flowgraph.glossary.learn`](#flowgraph-glossary-learn), [`flowgraph.ingress.control`](#flowgraph-ingress-control), [`flowgraph.ingress.twitch_eventsub`](#flowgraph-ingress-twitch-eventsub), [`flowgraph.ingress.web_input`](#flowgraph-ingress-web-input)
+- **control triggerable** (5): [`flowgraph.glossary.forget`](#flowgraphglossaryforget), [`flowgraph.glossary.learn`](#flowgraphglossarylearn), [`flowgraph.ingress.control`](#flowgraphingresscontrol), [`flowgraph.ingress.twitch_eventsub`](#flowgraphingresstwitch_eventsub), [`flowgraph.ingress.web_input`](#flowgraphingressweb_input)
 
 ### Snapshot / Restore Support
 
-- **snapshot** (11): [`flowgraph.collection.deque`](#flowgraph-collection-deque), [`flowgraph.collection.priority_queue`](#flowgraph-collection-priority-queue), [`flowgraph.collection.reservoir_sample`](#flowgraph-collection-reservoir-sample), [`flowgraph.collection.ring_buffer`](#flowgraph-collection-ring-buffer), [`flowgraph.physics.integrator`](#flowgraph-physics-integrator), [`flowgraph.physics.spring`](#flowgraph-physics-spring), [`flowgraph.state.accumulator`](#flowgraph-state-accumulator), [`flowgraph.state.bool`](#flowgraph-state-bool), [`flowgraph.state.int_counter`](#flowgraph-state-int-counter), [`flowgraph.state.latch`](#flowgraph-state-latch), [`flowgraph.util.rate_limit`](#flowgraph-util-rate-limit)
-- **restore** (11): [`flowgraph.collection.deque`](#flowgraph-collection-deque), [`flowgraph.collection.priority_queue`](#flowgraph-collection-priority-queue), [`flowgraph.collection.reservoir_sample`](#flowgraph-collection-reservoir-sample), [`flowgraph.collection.ring_buffer`](#flowgraph-collection-ring-buffer), [`flowgraph.physics.integrator`](#flowgraph-physics-integrator), [`flowgraph.physics.spring`](#flowgraph-physics-spring), [`flowgraph.state.accumulator`](#flowgraph-state-accumulator), [`flowgraph.state.bool`](#flowgraph-state-bool), [`flowgraph.state.int_counter`](#flowgraph-state-int-counter), [`flowgraph.state.latch`](#flowgraph-state-latch), [`flowgraph.util.rate_limit`](#flowgraph-util-rate-limit)
+- **snapshot** (11): [`flowgraph.collection.deque`](#flowgraphcollectiondeque), [`flowgraph.collection.priority_queue`](#flowgraphcollectionpriority_queue), [`flowgraph.collection.reservoir_sample`](#flowgraphcollectionreservoir_sample), [`flowgraph.collection.ring_buffer`](#flowgraphcollectionring_buffer), [`flowgraph.physics.integrator`](#flowgraphphysicsintegrator), [`flowgraph.physics.spring`](#flowgraphphysicsspring), [`flowgraph.state.accumulator`](#flowgraphstateaccumulator), [`flowgraph.state.bool`](#flowgraphstatebool), [`flowgraph.state.int_counter`](#flowgraphstateint_counter), [`flowgraph.state.latch`](#flowgraphstatelatch), [`flowgraph.util.rate_limit`](#flowgraphutilrate_limit)
+- **restore** (11): [`flowgraph.collection.deque`](#flowgraphcollectiondeque), [`flowgraph.collection.priority_queue`](#flowgraphcollectionpriority_queue), [`flowgraph.collection.reservoir_sample`](#flowgraphcollectionreservoir_sample), [`flowgraph.collection.ring_buffer`](#flowgraphcollectionring_buffer), [`flowgraph.physics.integrator`](#flowgraphphysicsintegrator), [`flowgraph.physics.spring`](#flowgraphphysicsspring), [`flowgraph.state.accumulator`](#flowgraphstateaccumulator), [`flowgraph.state.bool`](#flowgraphstatebool), [`flowgraph.state.int_counter`](#flowgraphstateint_counter), [`flowgraph.state.latch`](#flowgraphstatelatch), [`flowgraph.util.rate_limit`](#flowgraphutilrate_limit)
 
 ## ai
 
@@ -725,7 +725,7 @@ cargo xtask docs bless-node-catalog
 | `intent` | `json` | — |  |
 | `base_key_expr` | `string` | `""` |  |
 | `topic_mode` | `string` | `"frame"` |  |
-| `schema_major` | `int` | `1` |  |
+| `schema_major` | `int` | `2` |  |
 | `endpoint` | `json` | `null` |  |
 | `fps` | `int` | `30` |  |
 | `release_ms` | `int` | `200` |  |
@@ -779,7 +779,7 @@ cargo xtask docs bless-node-catalog
 | `target_link_id` | `string` | `""` |  |
 | `base_key_expr` | `string` | `""` |  |
 | `topic_mode` | `string` | `"frame"` |  |
-| `schema_major` | `int` | `1` |  |
+| `schema_major` | `int` | `2` |  |
 | `endpoint` | `json` | `null` |  |
 | `attack_ms` | `int` | `250` |  |
 | `hold_ms` | `int` | `1000` |  |
@@ -2420,7 +2420,7 @@ cargo xtask docs bless-node-catalog
 |---|---|---|---|---|
 | `base_key_expr` | `string` | `"un-motion/frame"` |  | UNMF/Z の base key。末尾 `/` は取り除かれる。 |
 | `topic_mode` | `string` | `"frame"` |  | "frame" / "primary_source" / "stream_id"。 |
-| `schema_major` | `int` | `1` |  | 購読する UNMF/Z schema major。key の `/vN` に使う。 |
+| `schema_major` | `int` | `2` |  | 購読する UNMF/Z schema major。key の `/vN` に使う。 |
 | `poll_ms` | `int` | `10` |  | bridge が receiver を確認する間隔。1..1000ms に丸める。 |
 | `fixed_channel` | `string` | `""` |  | 空なら `source_kind` は `unmfz`。任意のラベルに上書き可能。 |
 
@@ -2459,7 +2459,7 @@ cargo xtask docs bless-node-catalog
 
 **Voice Ingress** — 音声認識（Vosk / Whisper）経由の入力
 
-**Metadata:** contract: inputs=6 / outputs=6 / properties=20 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: —; state: stateless
+**Metadata:** contract: inputs=6 / outputs=6 / properties=21 / exec_in=yes / exec_out=yes; effect: `pure`; capabilities: —; trigger: —; state: stateless
 
 | Input | Type | Default | Note |
 |---|---|---|---|
@@ -2484,10 +2484,11 @@ cargo xtask docs bless-node-catalog
 | `label` | `string` | `""` |  | GUIへ表示する音声入力名。空ならFlowgraphノードIDを表示する。 |
 | `engine` | `string` | `"vosk"` | ✔ | "vosk"または"whisper"。1ノードにつき1エンジンだけを起動する。 |
 | `model_path` | `string` | `"vosk-model-small-ja-0.22"` | ✔ | VoskのモデルID/ディレクトリ、またはWhisper GGMLモデルのパス。Voskの既定値は初回に取得する。 |
-| `source` | `string` | `""` |  | Whisperの入力デバイス名（部分一致 / 空＝既定デバイス）。Voskは現在、既定入力を使う。 |
+| `source` | `string` | `""` |  | 入力デバイス名（同じ名前を優先し、無ければ部分一致。空なら既定の入力）。 |
 | `sample_rate` | `int` | `16000` |  | サンプリングレート（Hz）。vosk は通常 16000、whisper は任意。 |
 | `language_code` | `string` | `"ja"` |  | 言語コード（whisper で使用）。例 "ja" / "en"。 |
 | `whisper_backend` | `string` | `"auto"` |  | Whisper workerを auto / vulkan / cpu から選択。autoはVulkan、CPUの順に試す。 |
+| `whisper_short_context` | `bool` | `false` |  | 10秒以内の発話でWhisperの計算量を減らす。聞き違いが増える場合はオフに戻す。音声の末尾は切り取らない。 |
 | `whisper_gpu_device` | `string` | `""` |  | VulkanのGPU index。空なら単一dGPUを優先して自動選択する。 |
 | `grammar_json` | `string` | `""` |  | vosk の constrained grammar を JSON 文字列で指定（省略可）。 |
 | `fixed_channel` | `string` | `""` |  | ingress が echo で出す `source_kind`。空なら `voice`。 |
@@ -5180,7 +5181,7 @@ cargo xtask docs bless-node-catalog
 | `max_queue_wait_ms` | `int` | `0` | 0はlane既定（chat=30000ms、assistant/system=無制限）、負数は無制限、正数は明示上限。 |
 | `max_pending` | `int` | `0` | 0はlane既定（chat=20件、assistant/system=無制限）、負数は無制限、正数は明示上限。 |
 | `lip_sync_base_key` | `string` | `""` |  |
-| `lip_sync_expression` | `string` | `"JawOpen"` |  |
+| `lip_sync_expression` | `string` | `"JawOpen"` | 開度を送る表情名（既定 JawOpen）。対応UNAで五母音と閉唇を自動選択するには viseme:auto。手動では vrc.v_* に viseme:vrc、Fcl_MTH_* に viseme:fcl を指定。 |
 | `lip_sync_target_link_id` | `string` | `"avatar_lipsync"` |  |
 | `lip_sync_gain` | `float` | `1.0` |  |
 
@@ -6157,7 +6158,7 @@ cargo xtask docs bless-node-catalog
 
 ### `flowgraph.unmfz.decode`
 
-**UNMF/Z: Decode** — UNMF/Z MessagePack payload bytesをUNMotionFrameへデコードする。
+**UNMF/Z: Decode** — UNMF/Z 2 Protobuf・旧版 MessagePack payload bytesをUNMotionFrameへデコードする。
 
 **Metadata:** contract: inputs=1 / outputs=1 / properties=0 / exec_in=no / exec_out=no; effect: `pure`; capabilities: —; trigger: —; state: stateless
 
@@ -6171,7 +6172,7 @@ cargo xtask docs bless-node-catalog
 
 ### `flowgraph.unmfz.encode`
 
-**UNMF/Z: Encode** — UNMotionFrameをUNMF/Z MessagePack payload bytesへエンコードする。
+**UNMF/Z: Encode** — UNMotionFrameをUNMF/Z 2 Protobuf payload bytesへエンコードする。
 
 **Metadata:** contract: inputs=1 / outputs=1 / properties=0 / exec_in=no / exec_out=no; effect: `pure`; capabilities: —; trigger: —; state: stateless
 
@@ -6185,7 +6186,7 @@ cargo xtask docs bless-node-catalog
 
 ### `flowgraph.unmfz.publish`
 
-**UNMF/Z: Publish** — UNMotionFrame を UNMF/Z MessagePack として Zenoh に publish する。
+**UNMF/Z: Publish** — UNMotionFrame を UNMF/Z 2（旧版指定時は1）として Zenoh に publish する。
 
 **Metadata:** contract: inputs=7 / outputs=6 / properties=0 / exec_in=yes / exec_out=yes; effect: `effectful`; capabilities: —; trigger: —; state: stateless
 

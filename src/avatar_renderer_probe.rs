@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
-use zenoh::Wait as _;
+use un_link_session::Wait as _;
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -157,7 +157,7 @@ pub(crate) fn probe(expected_base_keys: Vec<String>) -> AvatarRendererProbeResul
 		return result;
 	}
 
-	let session = match zenoh::open(zenoh::Config::default()).wait() {
+	let session = match un_link_session::open().wait() {
 		Ok(session) => session,
 		Err(error) => {
 			for renderer in renderers {
@@ -176,7 +176,7 @@ pub(crate) fn probe(expected_base_keys: Vec<String>) -> AvatarRendererProbeResul
 	result
 }
 
-fn probe_renderer(session: &zenoh::Session, renderer: RunningRenderer, expected_base_keys: &[String]) -> AvatarRendererProbe {
+fn probe_renderer(session: &un_link_session::Session, renderer: RunningRenderer, expected_base_keys: &[String]) -> AvatarRendererProbe {
 	let Some(runtime_bus_key) = renderer.runtime_bus_key.as_deref() else {
 		return failed_probe(renderer, "Renderer command lineに--runtime-bus-keyがない。".into());
 	};

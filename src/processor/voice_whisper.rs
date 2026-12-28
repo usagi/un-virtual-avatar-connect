@@ -7,7 +7,7 @@ use crate::processor::voice::{
 	VoiceIngress, VoiceSink,
 };
 use crate::processor::voice_partial_preview::VoicePartialPreview;
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{Device, SampleFormat, Stream, StreamConfig};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,6 +56,7 @@ pub(crate) fn spawn_from_flowgraph(
 		source: ingress.source.clone(),
 		language: whisper_lang_primary(&ingress.language_code),
 		backend: ingress.whisper_backend.clone(),
+		short_context: ingress.whisper_short_context,
 		gpu_device: ingress.whisper_gpu_device.clone(),
 		partial_interval_ms: ingress.partial_interval_ms,
 		partial_min_audio_ms: ingress.partial_min_audio_ms,
@@ -102,6 +103,7 @@ struct WhisperConfig {
 	source: String,
 	language: String,
 	backend: String,
+	short_context: bool,
 	gpu_device: String,
 	partial_interval_ms: u64,
 	partial_min_audio_ms: u64,
@@ -215,11 +217,11 @@ fn run_whisper_loop(
 	let model_path = super::voice_whisper_model::resolve_whisper_model(&config.model_spec)
 		.map_err(|error| -> Box<dyn std::error::Error + Send + Sync> { error.into() })?;
 	let mut whisper =
-		super::whisper_worker::WhisperWorkerClient::start(&model_path, &config.language, &config.backend, &config.gpu_device)?;
+		super::whisper_worker::WhisperWorkerClient::start(&model_path, &config.language, &config.backend, &config.gpu_device, config.short_context)?;
 	set_voice_worker_backend(&status, whisper.backend());
 
 	let host = cpal::default_host();
-	let device = select_input_device(&host, &config.source)?;
+	let device = super::voice::select_input_device(&host, &config.source)?;
 	let device_name = device
 		.description()
 		.map(|description| description.name().to_string())
@@ -345,26 +347,6 @@ fn save_diagnostic(dir: &std::path::Path, audio: &[f32], info: &serde_json::Valu
 	let name = format!("{}-{}", info["utterance_id"], temp.path().file_name().unwrap().to_string_lossy());
 	std::fs::rename(temp.path(), dir.join(name))?;
 	Ok(())
-}
-
-fn select_input_device(host: &cpal::Host, source: &str) -> Result<Device, Box<dyn std::error::Error + Send + Sync>> {
-	let source = source.trim();
-	if source.is_empty() {
-		return host
-			.default_input_device()
-			.ok_or_else(|| "既定の入力オーディオデバイスがありません".into());
-	}
-	let source_lower = source.to_lowercase();
-	for device in host.input_devices()? {
-		let name = device
-			.description()
-			.map(|description| description.name().to_string())
-			.unwrap_or_default();
-		if name.to_lowercase().contains(&source_lower) {
-			return Ok(device);
-		}
-	}
-	Err(format!("入力オーディオデバイス {source:?} が見つかりません").into())
 }
 
 fn build_input_stream(

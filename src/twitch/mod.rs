@@ -10,5 +10,6 @@
 //!
 //! なお Twitch IRC ingress は ζ-1 で `src/bridges/twitch.rs` + `flowgraph.ingress.twitch` に
 //! 完全移行したため、旧 `chat` モジュールは削除した。
+pub(crate) mod channel;
 pub mod eventsub;
 pub mod oauth;

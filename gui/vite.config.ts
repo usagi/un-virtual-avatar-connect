@@ -61,6 +61,10 @@ export default defineConfig({
 				changeOrigin: false,
 				ws: true,
 			},
+			"/obs-template/": {
+				target: VAC_BACKEND,
+				changeOrigin: false,
+			},
 			"/browser-output": {
 				target: VAC_BACKEND,
 				changeOrigin: false,

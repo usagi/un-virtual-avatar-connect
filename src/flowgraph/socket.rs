@@ -57,7 +57,7 @@ pub enum SocketType {
 	/// VMC / OSC ワイヤを解釈したフレーム（Phase M4）。`json` とは
 	/// [`MotionFrame`] の JSON オブジェクト形状で双方向に coerce 可能。
 	MotionFrame,
-	/// UNMotionFrame（Phase M7）。`json` とは UNMF v1.x の JSON オブジェクト形状で双方向に coerce 可能。
+	/// UNMotionFrame（Phase M7）。`json` とは UNMF の JSON オブジェクト形状で双方向に coerce 可能。
 	Unmf,
 }
 

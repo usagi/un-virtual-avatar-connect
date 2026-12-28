@@ -1,0 +1,17 @@
+.vac-theme-swatch[data-theme-swatch="system"] {
+	background: linear-gradient(110deg, #0b1020 50%, #fff5e4 50%);
+}
+.vac-theme-swatch[data-theme-swatch="annular-eclipse"] { background: #0b1020; }
+.vac-theme-swatch[data-theme-swatch="midnight-sun"] { background: #fff5e4; }
+
+/* The navigation already has a full-height rail. Keep one mark per level. */
+#app .feature-outline .section-link.un-list-item { padding-inline-start: 1.25rem; }
+#app .feature-outline .section-link[aria-current="page"] { box-shadow: none; }
+#app[data-un-theme="midnight-sun"] .vac-app-header .text-warning-700-300 { color: #804103; }
+#app[data-un-theme="midnight-sun"] .vac-theme-active-badge { color: #174f63; }
+#app[data-un-theme] .vac-theme-choice:focus-visible {
+	outline: 2px solid var(--un-focus);
+	outline-offset: -4px;
+}
+#app[data-un-theme="midnight-sun"] .vac-app-header .text-error-500 { color: #a32437; }
+#app[data-un-theme="annular-eclipse"] .vac-app-header .text-error-500 { color: #ff8d96; }

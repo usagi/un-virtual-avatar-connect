@@ -1,8 +1,10 @@
 # Tutorial: motion-unmfz
 
+> 旧版の通信仕様を含む資料です。現行版は UNLink を使います。接続手順は[現行の取扱説明書](../../manual.ja.md)をご覧ください。旧フローの識別子は変更不要です。
+
 UNVAC v2 の motion 標準形である **VMC -> UNMF -> UNMF/Z** と、UNMF/Z の常時 ingress を確認する。
 
-> ソース: [`flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml) + [`flowgraph.example/unmfz-ingress/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/unmfz-ingress/main.flowgraph.toml)
+> ソース: [`flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml) + [`flowgraph.example/unmfz-ingress/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/unmfz-ingress/main.flowgraph.toml)
 
 ## ねらい
 
@@ -31,8 +33,8 @@ ingress.unmfz -> unmf.extract_blendshape -> log
 `unmf-vmc-adapter` は fixture 用の sample VMC payload を含むため、外部 VMC sender なしで smoke できます。
 
 1. `flowgraph.example/unmf-vmc-adapter/` を `flowgraph/` にコピー
-2. VAC 再起動 or Reload
-3. <http://127.0.0.1:57000/input/unmf-vmc-adapter> に任意文字列を投稿
+2. U.N. Connect を始め直す
+3. <http://127.0.0.1:46000/input/unmf-vmc-adapter> に任意文字列を投稿
 4. `unmfz.publish dry-run` の key と、VMC へ戻した `Joy` の値が log に出ることを確認
 
 実運用で VMC UDP を使う場合は `vmc_in` の `properties.bind` を空いているポートへ合わせ、VMC sender からその UDP port へ送ります。
@@ -41,7 +43,7 @@ ingress.unmfz -> unmf.extract_blendshape -> log
 
 1. `flowgraph.example/unmfz-ingress/` を `flowgraph/` にコピー
 2. `properties.base_key_expr` / `topic_mode` / `schema_major` を接続先の UNMF/Z endpoint に合わせる
-3. VAC 再起動 or Reload
+3. U.N. Connect を始め直す
 4. Zenoh 上の UNMF/Z frame を受信すると `Joy` expression value が log に出る
 
 Flowgraph Studio の UNMF/Z endpoint candidate 生成を使う場合、UNAA/Z discovery metadata から base key / topic mode / schema major が入った `flowgraph.ingress.unmfz` subgraph を生成できます。
@@ -77,4 +79,4 @@ port = 47448
 
 ## 関連ノード
 
-[`flowgraph.motion.vmc_parse`](../node-catalog.md#flowgraph-motion-vmc-parse) / [`flowgraph.unmf.from_vmc`](../node-catalog.md#flowgraph-unmf-from-vmc) / [`flowgraph.unmfz.publish`](../node-catalog.md#flowgraph-unmfz-publish) / [`flowgraph.ingress.unmfz`](../node-catalog.md#flowgraph-ingress-unmfz)
+[`flowgraph.motion.vmc_parse`](../node-catalog.md#flowgraphmotionvmc_parse) / [`flowgraph.unmf.from_vmc`](../node-catalog.md#flowgraphunmffrom_vmc) / [`flowgraph.unmfz.publish`](../node-catalog.md#flowgraphunmfzpublish) / [`flowgraph.ingress.unmfz`](../node-catalog.md#flowgraphingressunmfz)

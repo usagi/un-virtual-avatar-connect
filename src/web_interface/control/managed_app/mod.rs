@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::managed_app::{self, ManagedAppSpec, ManagedAppStatus};
 use crate::SharedState;
 
-use lookup::{lookup_entry, lookup_spec_status};
+pub(super) use lookup::{lookup_entry, lookup_spec_status};
 
 /// GET のレスポンス 1 件ぶん。spec と現在 status を 1 つにマージした GUI 都合の形。
 #[derive(Debug, Serialize, Clone)]
@@ -386,6 +386,41 @@ pub async fn post_restart(state: Data<SharedState>, id: Path<String>, body: Opti
 	})
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CloseRequest {
+	/// 閉じた後に、もう一度開く。
+	#[serde(default)]
+	reopen: bool,
+}
+
+/// 窓を閉じるよう頼む。`stop` と違い、応えなくても強制終了しない。
+#[post("/managed_apps/{id}/close")]
+pub async fn post_close(state: Data<SharedState>, id: Path<String>, body: Json<CloseRequest>) -> impl Responder {
+	let (spec, status) = match lookup_spec_status(&state, &id).await {
+		Ok(x) => x,
+		Err(r) => return r,
+	};
+	let refused = |reason: String| HttpResponse::Conflict().json(serde_json::json!({"error": "close_failed", "id": spec.id, "reason": reason}));
+	if !spec.supports_status {
+		return refused("動いているかを調べられないアプリなので、ここからは閉じられません。".into());
+	}
+	if status.running
+		&& let Err(reason) = managed_app::close_politely(&status.pids, spec.shutdown.clone()).await
+	{
+		return refused(reason);
+	}
+	if body.reopen {
+		let (entry, _) = match lookup_entry(&state, &id).await {
+			Ok(x) => x,
+			Err(r) => return r,
+		};
+		if let Err(e) = managed_app::start_entry(&entry) {
+			return refused(e.to_string());
+		}
+	}
+	HttpResponse::Ok().json(serde_json::json!({"id": spec.id}))
+}
+
 #[post("/managed_apps/{id}/minimize")]
 pub async fn post_minimize(state: Data<SharedState>, id: Path<String>) -> impl Responder {
 	let id = id.into_inner();
@@ -436,5 +471,6 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 		.service(post_start)
 		.service(post_stop)
 		.service(post_restart)
+		.service(post_close)
 		.service(post_minimize);
 }

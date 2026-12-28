@@ -1,0 +1,9 @@
+[package]
+name = "un-motion-lipsync"
+version = "0.1.0"
+rust-version = "1.100"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/usagi/un-motion"
+description = "Streaming Japanese vowel and lip closure estimates from mono speech"
+

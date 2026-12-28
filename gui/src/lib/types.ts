@@ -759,6 +759,8 @@ type AiKeySettings = {
 	api_key_source?: "environment" | "file" | "inline" | null;
 	api_key_env?: string | null;
 };
+export type ResponsePolicy = "watch" | "conversation" | "active";
+
 export type DesktopAiSetupStatus = AiKeySettings & {
 	has_inline_key?: boolean;
 	revision?: string;
@@ -769,6 +771,10 @@ export type DesktopAiSetupStatus = AiKeySettings & {
 	model: string | null;
 	custom_instructions: string | null;
 	observe_triggers: string[];
+	concise_turns?: boolean | null;
+	expressive_gestures?: boolean | null;
+	memory_capacity?: number | null;
+	response_policy?: ResponsePolicy | null;
 	avatar_actions: boolean;
 	avatar_link_id: string | null;
 	avatar_base_key: string | null;
@@ -788,6 +794,10 @@ export type ConfigureDesktopAiRequest = {
 	confirm_inline?: boolean;
 	custom_instructions: string;
 	observe_triggers: string[];
+	concise_turns?: boolean | null;
+	expressive_gestures?: boolean | null;
+	memory_capacity?: number | null;
+	response_policy?: ResponsePolicy;
 	avatar_actions: boolean;
 	avatar_link_id?: string;
 	avatar_base_key?: string;
@@ -1210,7 +1220,7 @@ export type VoiceRecognitionPhase = "partial" | "final" | "discarded";
 /** `ProcessorInvoked.outcome` の種別。pulse の色分けに使う。 */
 export type ProcessorInvocationOutcome = "continued" | "break" | "error";
 export type TtsLifecyclePhase = "started" | "queued" | "synthesized" | "playback_started" | "completed" | "dropped" | "failed";
-export type AiActivationOutcome = "accepted" | "activated" | "skipped_by_score" | "skipped_by_min_interval" | "discarded_superseded" | "discarded_undelivered";
+export type AiActivationOutcome = "accepted" | "activated" | "skipped_by_score" | "skipped_by_min_interval" | "discarded_superseded" | "discarded_undelivered" | "addressed" | "question" | "resumed_question" | "withdrawn" | "backchannel" | "waiting_for_reply";
 export type AiInitiativeOutcome =
 	| "suppressed_stream_unavailable"
 	| "suppressed_startup_grace"
@@ -1271,6 +1281,8 @@ export type ControlEvent =
 			user_input_chars: number;
 			observed_at: string;
 	  }
+	| { kind: "flowgraph_triggered"; cause_id: number; node_id: string; feature: string }
+	| { kind: "flowgraph_effect"; cause_id: number; node_id: string; feature: string; ok: boolean }
 	| {
 			kind: "avatar_camera_effect";
 			node_id: string;

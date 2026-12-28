@@ -577,6 +577,31 @@ fn platform_apply_action(target: &WindowTarget, action: WindowAction, inputs: &I
 	windows_impl::apply_action(target, action, inputs)
 }
 
+#[cfg(windows)]
+pub(crate) fn game_windows() -> Result<Vec<serde_json::Value>, String> {
+    use windows::Win32::{Foundation::{CloseHandle,HWND},System::Threading::{OpenProcess,PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,PROCESS_NAME_WIN32},UI::WindowsAndMessaging::GetClassNameW};
+    use windows::core::PWSTR;
+    let windows=platform_enum_windows(&WindowQuery{pid:0,title_filter:String::new(),exact:false,visible_only:true})?;
+    Ok(windows.into_iter().filter_map(|w| {
+        if w.title.is_empty() || w.pid==std::process::id() {return None;}
+        let mut path=[0u16;1024];
+        let mut size=path.len() as u32;
+        let mut class=[0u16;256];
+        // SAFETY: handles are only queried, and the owned process handle is closed even if the query fails.
+        let n=unsafe{
+            let process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,false,w.pid).ok()?;
+            let result=QueryFullProcessImageNameW(process,PROCESS_NAME_WIN32,PWSTR(path.as_mut_ptr()),&mut size);
+            let _=CloseHandle(process);
+            result.ok()?;
+            GetClassNameW(HWND(w.hwnd as *mut _),&mut class)
+        };
+        if n<=0{return None;}
+        let path=String::from_utf16_lossy(&path[..size as usize]);
+        let exe=std::path::Path::new(&path).file_name()?.to_str()?;
+        Some(serde_json::json!({"title":w.title,"exe":exe,"path":&path,"className":String::from_utf16_lossy(&class[..n as usize]),"minimized":w.minimized}))
+    }).collect())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

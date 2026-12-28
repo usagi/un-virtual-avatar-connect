@@ -407,7 +407,9 @@ fn spawn_one(
 						);
 						continue;
 					}
+					let cause_id = Some(vac_core::cause::next());
 					let _ = control_event_tx.send(crate::control_events::ControlEvent::TwitchChatReceived {
+						cause_id,
 						node_id: node_id_for_task.clone(),
 						channel_login: msg.channel_login.clone(),
 						sender_login: msg.sender.login.clone(),
@@ -428,6 +430,7 @@ fn spawn_one(
 					meta["sender_id"] = serde_json::json!(msg.sender.id);
 					meta["is_moderator"] = serde_json::json!(msg.badges.iter().any(|b| b.name == "moderator"));
 					let mut ev = TriggerEvent::new(&node_id_for_task)
+						.with_cause(cause_id)
 						.with_exec("__trigger__")
 						.with_override("__content__", SocketValue::String(text))
 						.with_override("__source_actor__", SocketValue::String(actor));

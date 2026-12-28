@@ -232,8 +232,9 @@ fn start(args: &CliArgs<'_>) -> Result<()> {
 	command
 		.current_dir(root)
 		.arg("run")
+		.args(["-p", "virtual-avatar-connect"])
 		.arg("--bin")
-		.arg("virtual-avatar-connect-cli")
+		.arg("un-connect-cli")
 		.arg("--")
 		.arg(&paths.conf);
 	run_command(&mut command)
@@ -244,8 +245,9 @@ fn load_check(root: &Path, flowgraph_dir: &Path, quiet: bool) -> Result<()> {
 	command
 		.current_dir(root)
 		.arg("run")
+		.args(["-p", "virtual-avatar-connect"])
 		.arg("--bin")
-		.arg("virtual-avatar-connect-cli")
+		.arg("un-connect-cli")
 		.arg("--")
 		.arg("--flowgraph-load-dir")
 		.arg(flowgraph_dir)
@@ -271,8 +273,9 @@ fn run_fixture(root: &Path, fixture: &str, quiet: bool) -> Result<()> {
 	command
 		.current_dir(root)
 		.arg("run")
+		.args(["-p", "virtual-avatar-connect"])
 		.arg("--bin")
-		.arg("virtual-avatar-connect-cli")
+		.arg("un-connect-cli")
 		.arg("--")
 		.arg("--flowgraph-test-dir")
 		.arg(fixture);
@@ -343,20 +346,21 @@ fn preview_frame(args: &CliArgs<'_>) -> Result<()> {
 }
 
 fn replay_frame(args: &CliArgs<'_>) -> Result<()> {
-	use zenoh::Wait as _;
+	use un_link_session::Wait as _;
 
+	let major = u16::try_from(args.parse_u64("--schema-major", 2)?)?;
 	let input = args.value("--input").ok_or("missing --input UNMotionFrame JSON path")?;
 	let path = resolve_path(&repo_root()?, input);
-	let payload = read_unmfz_payload(&path)?;
+	let payload = read_unmfz_payload(&path, major)?;
 	let release = args
 		.value("--release-input")
 		.map(|input| {
 			let path = resolve_path(&repo_root()?, input);
-			let payload = read_unmfz_payload(&path)?;
+			let payload = read_unmfz_payload(&path, major)?;
 			Ok::<_, Box<dyn std::error::Error>>((path, payload))
 		})
 		.transpose()?;
-	let key = unmf_publish_key(args.value_or("--base-key", DEFAULT_BASE_KEY), args.parse_u64("--schema-major", 1)?);
+	let key = unmf_publish_key(args.value_or("--base-key", DEFAULT_BASE_KEY), u64::from(major));
 	let count = args.parse_u64("--count", 30)?.clamp(1, 3_000);
 	let release_count = args.parse_u64("--release-count", 30)?.clamp(1, 3_000);
 	let interval = Duration::from_millis(args.parse_u64("--interval-ms", 33)?.max(1));
@@ -376,9 +380,13 @@ fn replay_frame(args: &CliArgs<'_>) -> Result<()> {
 		return Ok(());
 	}
 
-	let session = zenoh::open(zenoh::Config::default())
-		.wait()
+	use un_motion_frame_zenoh::local::{Place, Role, open_in};
+	let opened = open_in(&Place::shared(), &[], Role::Sender, None)
 		.map_err(|error| format!("open Zenoh for UNMF/Z replay: {error}"))?;
+	if opened.seat.is_none() {
+		return Err("UNMF/Z replay: no free local sender seat".into());
+	}
+	let session = opened.session;
 	let publisher = session
 		.declare_publisher(&key)
 		.wait()
@@ -412,10 +420,10 @@ fn replay_frame(args: &CliArgs<'_>) -> Result<()> {
 	Ok(())
 }
 
-fn read_unmfz_payload(path: &Path) -> Result<Vec<u8>> {
+fn read_unmfz_payload(path: &Path, major: u16) -> Result<Vec<u8>> {
 	let value: Value = serde_json::from_slice(&fs::read(path)?)?;
 	let frame = vac_motion::unmf::unmf_from_json_value(&value).map_err(|error| format!("read {}: {error}", path.display()))?;
-	Ok(vac_motion::unmf::encode_unmfz_payload(&frame)?)
+	Ok(vac_motion::unmf::encode_version(&frame, major)?)
 }
 
 fn unmf_publish_key(base_key: &str, schema_major: u64) -> String {
@@ -830,7 +838,7 @@ fn detect_command(args: &CliArgs<'_>) -> Result<()> {
 }
 
 fn renderer_status(args: &CliArgs<'_>) -> Result<()> {
-	use zenoh::Wait as _;
+	use un_link_session::Wait as _;
 
 	let requested_pid = args
 		.value("--pid")
@@ -855,7 +863,7 @@ fn renderer_status(args: &CliArgs<'_>) -> Result<()> {
 		.ok_or("Renderer command line does not contain --runtime-bus-key")?;
 	let status_key = format!("{runtime_bus_key}/status");
 	let timeout = Duration::from_millis(args.parse_u64("--timeout-ms", 3000)?.max(1));
-	let session = zenoh::open(zenoh::Config::default())
+	let session = un_link_session::open()
 		.wait()
 		.map_err(|error| format!("open Zenoh runtime bus: {error}"))?;
 	let subscriber = session
@@ -889,7 +897,7 @@ fn renderer_status(args: &CliArgs<'_>) -> Result<()> {
 }
 
 fn renderer_screenshot(args: &CliArgs<'_>) -> Result<()> {
-	use zenoh::Wait as _;
+	use un_link_session::Wait as _;
 
 	let requested_pid = args
 		.value("--pid")
@@ -932,7 +940,7 @@ fn renderer_screenshot(args: &CliArgs<'_>) -> Result<()> {
 	}
 
 	let control_key = format!("{runtime_bus_key}/control");
-	let session = zenoh::open(zenoh::Config::default())
+	let session = un_link_session::open()
 		.wait()
 		.map_err(|error| format!("open Zenoh runtime bus: {error}"))?;
 	let publisher = session

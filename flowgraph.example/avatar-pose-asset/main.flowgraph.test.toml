@@ -14,8 +14,8 @@ node_count = 17
 trigger_count = 1
 trace_count = 3
 trace = [
-  "avatar pose asset playback: un-motion/frame/kaltsit-ai/v1 samples=49 attack_ms=250 hold_ms=1000 release_ms=200 owned_bones=7 dry_run=true",
-  "log: un-motion/frame/kaltsit-ai/v1",
+  "avatar pose asset playback: un-motion/frame/kaltsit-ai/v2 samples=49 attack_ms=250 hold_ms=1000 release_ms=200 owned_bones=7 dry_run=true",
+  "log: un-motion/frame/kaltsit-ai/v2",
   "log: 49",
 ]
 
@@ -45,4 +45,4 @@ value = 49
 node = "main::play_pose"
 port = "key_expr"
 ty = "string"
-value = "un-motion/frame/kaltsit-ai/v1"
+value = "un-motion/frame/kaltsit-ai/v2"

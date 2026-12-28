@@ -1,6 +1,6 @@
-# VAC Architecture
+# U.N. Connect Architecture
 
-Virtual Avatar Connect のレイヤ構成と依存方向、および開発時の Commit Granularity Rule。
+U.N. Connect（旧称 U.N. Virtual Avatar Connect、VAC、UNVAC）のレイヤ構成と依存方向、および開発時の Commit Granularity Rule。
 詳細な Flowgraph 仕様は [`roadmap/phase-delta-spec.md`](roadmap/phase-delta-spec.md)、フェーズ進行は [`roadmap.md`](roadmap.md) を参照。Enum / ライブラリ再利用の設計正本は [`roadmap/phase-lambda-flowgraph-enum-and-library.md`](roadmap/phase-lambda-flowgraph-enum-and-library.md)（Phase λ）。
 U.N. シリーズアプリ連携の control plane は **UN App API over Zenoh (UNAA/Z)** と呼び、プロトコル正本は [`manual/un-app-api-over-zenoh.md`](manual/un-app-api-over-zenoh.md)、計画と実装履歴は [`roadmap/un-app-api-zenoh-roadmap.md`](roadmap/un-app-api-zenoh-roadmap.md)。motion / expression data plane の **UNMF/Z** とは別層として扱う。
 UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI が UNMF/Z motion source になる最小安定版を先に切る。AvatarLink / AI intent / profile discovery の段階設計は [`roadmap/unvac-2-avatar-ai-control.md`](roadmap/unvac-2-avatar-ai-control.md) を正本とする。
@@ -9,10 +9,11 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 
 ## Scope
 
-- **Windows / Linux / macOS 単独アプリ**（現状は `cargo run -- <conf>.toml` の **単一バイナリ**）。**Cargo ワークスペース**（`crates/vac-gui-assets` / `crates/vac-motion` / `crates/vac-flowgraph` / `crates/vac-core` メンバ、`default-members` はルート crate のみ）
+- **Windows / Linux / macOS 単独アプリ**。配布は Windows x64。窓 `un-connect.exe`（`apps/un-connect`）と本体 `un-connect-cli.exe`（ルート crate）の **2 プロセス構成**。**Cargo ワークスペース**の `default-members` は `apps/un-connect`
 - **Flowgraph-only アーキテクチャ**（v0.10.0〜）: ingress〜変換〜出口は `flowgraph_dir` 配下の `.flowgraph.toml` と Flowgraph Runtime で表現
-- **内蔵 HTTP サーバ**: `actix-web` で GUI 配信 + Control API + WebSocket
-- **GUI**: Svelte 5 + Vite、`gui/` 配下の独立プロジェクト（build 成果物は `gui/dist/`）。**リリース**では `gui/dist` をビルド時にバイナリへ取り込み、`npm run dev` なしで設定 GUI を扱う。Cargo feature **`embed-gui`** で有効化（`cargo build --release --features embed-gui` の前に `cd gui && npm ci && npm run build`）。
+- **内蔵 HTTP サーバ**: `actix-web` で Control API + WebSocket + OBS 向けページ
+- **窓**: `apps/un-connect`。UN-UIT によるネイティブ描画。本体のライブラリには依存せず、Control API（HTTP / WebSocket）だけで操作する
+- **以前の窓**: `gui/`（Svelte 5 + Vite）と `virtual-avatar-connect-desktop`（Tauri）。ソースは残すが配布物には入れない。作る手順は [`manual/xtask.md`](manual/xtask.md)
 
 ---
 
@@ -20,7 +21,7 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 
 ```text
                         ┌──────────────────────┐
-                        │  gui/  (Svelte + TS) │
+                        │ apps/un-connect (窓) │
                         └──────────┬───────────┘
                                    │ HTTP/WS (Control API)
  ingress → flowgraph → egress      ▼
@@ -44,7 +45,7 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 
 ### `src/lib.rs` / `src/bootstrap.rs` / `src/runtime.rs`
 
-- プロセスエントリ: `virtual-avatar-connect-cli` / `virtual-avatar-connect-desktop` → `lib::run_cli()` / `lib::run_desktop()`。`lib.rs` は公開 entry と再エクスポートを持ち、`bootstrap.rs` はロガー・CLI 特殊モード・conf ロード・`run_with` までの標準起動手順を担当する。常駐本体は `src/app_core/` の `AppCore`（`ShutdownBroker` 以降〜 actix serve 〜 cleanup）。
+- プロセスエントリ: `un-connect-cli` → `lib::run_cli()`（以前の窓は `virtual-avatar-connect-desktop` → `lib::run_desktop()`）。`lib.rs` は公開 entry と再エクスポートを持ち、`bootstrap.rs` はロガー・CLI 特殊モード・conf ロード・`run_with` までの標準起動手順を担当する。常駐本体は `src/app_core/` の `AppCore`（`ShutdownBroker` 以降〜 actix serve 〜 cleanup）。
 
 ### `src/app_core/`
 
@@ -78,7 +79,7 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 
 - `actix-web` サーバ
 - `control/` 配下に Control API（`/api/v1/control/*`）: file CRUD / flowgraph CRUD / table CRUD / flowgraph trigger / shutdown / pause / resume / Voice Ingressソフトミュート
-- WebSocket（`/ws/control`）
+- WebSocket（`/api/v1/control/events`）
 
 ### `src/bridges/`
 
@@ -122,7 +123,12 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 
 - `virtual-avatar-connect-migrate-dict` CLI（V1 辞書 → η 11 カラム TSV）
 
-### `gui/`
+### `apps/un-connect/`
+
+- 窓 `un-connect.exe`。`un-connect-cli.exe --active-profile` を子プロセスとして始め、止まれば知らせる
+- `state.rs` 画面の状態、`backend.rs` 本体との通信、`setup.rs` つなぐ相手、`prep.rs` 支度、`stage.rs` OBS の見た目、`recap.rs` 振り返り、`ui/` 描画
+
+### `gui/`（以前の窓）
 
 - Svelte 5 + Vite + TypeScript
 - `src/lib/flowgraph/` Flowgraph エディタ、`src/lib/control/` Control API クライアント、`src/lib/tabs/` タブ UI
@@ -138,7 +144,7 @@ UNVAC 2.0 では UNAvatar / UNMotion 側の必須改修を前提にせず、AI �
 - `motion` は `conf` / `shutdown` のみに依存（Flowgraph 非依存）。**Phase M1 済み**: UDP 受信は `bridges::vmc_ingress`、パススルーは `motion`（`[motion]`）で分離
 - `ai` は `state` / `conf` / `shutdown` に依存、`flowgraph` とは独立（Flowgraph ノードとしての embedding は将来拡張）
 - `web_interface` は全モジュールに依存（Control API が runtime 状態を触るため）
-- `gui` は HTTP/WS 経由でのみ `web_interface` に依存、Rust コードへの直接依存なし
+- `apps/un-connect` と `gui` は HTTP/WS 経由でのみ `web_interface` に依存、Rust コードへの直接依存なし
 
 **Phase χ 以降の内部細分**:
 
@@ -174,19 +180,15 @@ UNVET (`usagi/un-virtual-eye-tracker`) の convention を踏襲し、Phase χ �
 
 ---
 
-## 実行入口（計画・工程順）
+## 実行入口
 
-現状のエントリは `virtual-avatar-connect-cli` → `run_cli()`、`virtual-avatar-connect-desktop` → `run_desktop()` の **2 runner 構成**を持つ。いずれも同一コア（`AppCore`）から起動する薄い runner。CLI はターミナル実行・ログ確認・本体機能開発向けで、従来通り Control API と GUI 配信を起動する。GUI 開発は `gui` 側の `npm run dev` と組み合わせる。desktop は一般配布向けで、起動時に Tauri WebView GUI を表示し、window close 後は tray へ常駐する。tray の `GUI を開く` または左ダブルクリックから再表示できる。root package 名と同名の `virtual-avatar-connect.exe` alias は配布物を紛らわしくするため作らない。詳細・名称の正本は [`roadmap/v2-vmc-and-restructure.md`](roadmap/v2-vmc-and-restructure.md) §1.1 / §1.2。再構造化の **Step 4〜9 チェックリスト**は [`roadmap.md`](roadmap.md)「v2 crate / runner / GUI 同梱」。実装順と担当境界は [`roadmap/crate-runner-desktop-restructure.md`](roadmap/crate-runner-desktop-restructure.md)。
+| 実行ファイル | 役目 |
+|---|---|
+| `un-connect.exe` | 窓。本体を始め、Control API で操作する。閉じてもトレイに残せる |
+| `un-connect-cli.exe` | 本体。`run_cli()` から `AppCore` を起動する。窓からは `--active-profile` 付き、開発・診断では `conf.toml` を渡して単独で使う |
+| `virtual-avatar-connect-desktop` | 2.1 までの Tauri の窓。配布しない |
 
-**推奨する実装順**
-
-1. **crate 再構造化**（`vac-core` 等、`v2` 計画書 §3）— 境界が固まってから runner を増やす。
-2. **CLI runner と desktop runner** の詳細設計・実装 — どちらも単体起動可能（CLI はコンソール付き玄人向け、desktop はコンソール非表示・一般ユーザー向け入口）。
-3. **Tauri（Phase ε-2）** を **desktop 版へ組み込む** — desktop 版は起動時に GUI を表示し、window close 後は tray へ常駐する。CLI は API / ログ / 開発用 runner として残す。
-
-**GUI 静的ファイル**: Svelte の **ビルド済み** `gui/dist` を専用 crate またはモジュールに同梱し、CLI／desktop の両方から **内蔵配信**できるようにする（詳細は v2 計画書 §1.2）。**GitHub Actions 等の CI は** v2 計画書 **§1.3**（部分 CI を今は入れない）に従い、ワークスペース確定後にまとめて設計する。
-
-HTTP/WS をそのまま使う Tauri shell 方針は [`roadmap/phase-epsilon-shutdown-and-tauri.md`](roadmap/phase-epsilon-shutdown-and-tauri.md) §3 を参照。
+窓と本体を分けているので、本体が止まっても窓は残り、理由を見せて始め直せる。設計の経緯は [`roadmap/crate-runner-desktop-restructure.md`](roadmap/crate-runner-desktop-restructure.md) と [`roadmap/phase-epsilon-shutdown-and-tauri.md`](roadmap/phase-epsilon-shutdown-and-tauri.md)、いまの窓の設計は [`roadmap/un-connect-3-desktop-experience.md`](roadmap/un-connect-3-desktop-experience.md)。
 
 ---
 

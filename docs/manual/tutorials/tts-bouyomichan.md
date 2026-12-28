@@ -2,7 +2,7 @@
 
 棒読みちゃん（Bouyomichan）で読み上げる。
 
-> ソース: [`flowgraph.example/tts-bouyomichan/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/tts-bouyomichan/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-bouyomichan/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-bouyomichan/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 
@@ -29,8 +29,8 @@ ingress.web_input ─→ tts.speak (engine="bouyomichan",
 
 1. `flowgraph.example/tts-bouyomichan/` を `flowgraph/` にコピー
 2. `voice` / `endpoint` を必要に応じて書き換え（標準構成ならデフォルトで動く）
-3. VAC 再起動 or Reload
-4. <http://127.0.0.1:57000/input> に文字列 → 棒読みちゃんが読み上げ
+3. U.N. Connect を始め直す
+4. <http://127.0.0.1:46000/input> に文字列 → 棒読みちゃんが読み上げ
 
 ## 注意
 
@@ -39,4 +39,4 @@ ingress.web_input ─→ tts.speak (engine="bouyomichan",
 
 ## 関連ノード
 
-[`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

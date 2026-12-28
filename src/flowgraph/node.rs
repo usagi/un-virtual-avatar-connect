@@ -641,6 +641,18 @@ impl ExecCtx {
 		Ok(resolved)
 	}
 
+	/// 出来事が起こした副作用の成否を Control Event へ1件出す。番号のない実行では何もしない。
+	pub(crate) async fn record_effect_event(&self, feature: &str, ok: bool) {
+		let Some(cause_id) = vac_core::cause::current() else { return };
+		let Some(state) = self.state_handle.as_ref().and_then(std::sync::Weak::upgrade) else { return };
+		let _ = state.read().await.control_event_tx.send(crate::control_events::ControlEvent::FlowgraphEffect {
+			cause_id,
+			node_id: self.node_id.clone(),
+			feature: feature.to_string(),
+			ok,
+		});
+	}
+
 	/// Ordinary paths retain their existing process-relative/absolute semantics.
 	/// graph-file: paths follow the source graph, including instantiated modules.
 	pub fn resolve_read_path(&self, path: &str) -> Result<std::path::PathBuf, String> {
@@ -951,6 +963,8 @@ pub struct StatefulCtx<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct TriggerEvent {
 	pub receipt: Option<Arc<super::trigger_receipt::TriggerReceipt>>,
+	/// 元になった出来事の番号。未指定なら送信に使った `TriggerHandle` の番号を引き継ぐ。
+	pub cause_id: Option<u64>,
 	pub node_id: String,
 	pub fired_exec: Vec<String>,
 	pub data_overrides: InputMap,
@@ -960,10 +974,15 @@ impl TriggerEvent {
 	pub fn new(node_id: impl Into<String>) -> Self {
 		Self {
 			receipt: None,
+			cause_id: None,
 			node_id: node_id.into(),
 			fired_exec: Vec::new(),
 			data_overrides: InputMap::new(),
 		}
+	}
+	pub fn with_cause(mut self, cause_id: Option<u64>) -> Self {
+		self.cause_id = cause_id;
+		self
 	}
 	pub fn with_exec(mut self, port: impl Into<String>) -> Self {
 		self.fired_exec.push(port.into());
@@ -980,6 +999,7 @@ impl TriggerEvent {
 #[derive(Debug, Clone)]
 pub struct TriggerHandle {
 	sender: UnboundedSender<TriggerEvent>,
+	cause_id: Option<u64>,
 }
 
 impl TriggerHandle {
@@ -990,9 +1010,17 @@ impl TriggerHandle {
 		self.sender.is_closed()
 	}
 	pub fn new(sender: UnboundedSender<TriggerEvent>) -> Self {
-		Self { sender }
+		Self { sender, cause_id: None }
 	}
-	pub fn send(&self, event: TriggerEvent) -> Result<(), TriggerSendError> {
+	/// ノードへ渡す複製。遅延・非同期完了で戻る trigger にも同じ番号が付く。
+	pub(crate) fn for_cause(&self, cause_id: Option<u64>) -> Self {
+		Self {
+			sender: self.sender.clone(),
+			cause_id,
+		}
+	}
+	pub fn send(&self, mut event: TriggerEvent) -> Result<(), TriggerSendError> {
+		event.cause_id = event.cause_id.or(self.cause_id);
 		self.sender.send(event).map_err(|_| TriggerSendError::ChannelClosed)
 	}
 	/// 即時発火（exec 指定のみ、data override なし）のショートカット。

@@ -1,0 +1,44 @@
+# チャネルポイントが使われたら、アバターが身ぶりをする。
+# 報酬の ID を空にすると、すべての報酬に反応する。
+
+[meta]
+title = "報酬でアバターを動かす"
+description = "チャネルポイントが使われたら、U.N. Avatar が選んだ身ぶりをして元に戻る。"
+tags = ["twitch", "channel_point", "avatar"]
+
+[[nodes]]
+id = "reward"
+feature = "flowgraph.ingress.twitch_eventsub"
+position = [80, 160]
+properties.token_key = "broadcaster"
+properties.event_types = ["channel.channel_points_custom_reward_redemption.add"]
+properties.channel_points_reward_id = ""
+
+[[nodes]]
+id = "gesture"
+feature = "flowgraph.literal.json"
+position = [80, 420]
+properties.value = { intents = [{ kind = "head_nod", count = 2, intensity = 0.6, duration_ms = 900 }] }
+
+[[nodes]]
+id = "avatar_key"
+feature = "flowgraph.literal.string"
+position = [80, 540]
+properties.value = "un-motion/frame/ai-avatar"
+
+[[nodes]]
+id = "play"
+feature = "flowgraph.avatar.intent_play_unmfz"
+position = [460, 160]
+
+[[edges]]
+from = "reward:exec_out"
+to = "play:exec_in"
+
+[[edges]]
+from = "gesture:value"
+to = "play:intent"
+
+[[edges]]
+from = "avatar_key:value"
+to = "play:base_key_expr"

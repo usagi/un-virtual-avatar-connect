@@ -240,9 +240,26 @@ pub struct OpenAiToolPolicyConf {
 	pub by_request_class: HashMap<String, Vec<String>>,
 }
 
+#[derive(Debug, Default, Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResponsePolicy {
+	#[default]
+	Watch,
+	Conversation,
+	Active,
+}
+
 /// 一度の Responses API 呼び出しで、発話要否と発話本文を同時に決める。
 #[derive(Debug, Deserialize, Serialize, Clone, Default)]
 pub struct AiTurnManagementConf {
+	#[serde(default)]
+	pub response_policy: ResponsePolicy,
+	/// Opt in to shorter streaming turns. Existing profiles retain their pacing.
+	#[serde(default)]
+	pub concise_turns: bool,
+	/// Invite small gestures on spoken conversational turns, independent of reply frequency.
+	#[serde(default)]
+	pub expressive_gestures: bool,
 	/// false またはブロック省略時は従来どおり常に自由文を発話する。
 	#[serde(default)]
 	pub enabled: bool,
@@ -335,7 +352,29 @@ impl ObservationBufferConf {
 
 #[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all="snake_case")]
-pub enum KeySource { Environment, File, Inline }
+pub enum KeySource {
+	Environment, File, Inline,
+	/// 鍵を使わない。自分のサーバーだけで選べる。
+	#[serde(rename = "none")]
+	NoKey,
+	/// ChatGPT のプランを使う。鍵の代わりに、ブラウザーでのログインを使う。
+	#[serde(rename = "chatgpt")]
+	ChatGpt,
+}
+
+impl AiPersonaConf {
+	/// 自分のサーバーでは `model` だけを使う。ほかのサービス向けの指定は、モデル名や推論の強さが通じない。
+	pub(crate) fn fit_own_server(&mut self) {
+		if self.server_url.is_none() {
+			return;
+		}
+		let (policy, summary) = (self.openai_model_policy.take(), self.memory_overflow_summary_model.take());
+		if policy.is_some() || summary.is_some() {
+			log::info!("AI ペルソナ id={:?} は自分のサーバーを使うため、openai_model_policy と memory_overflow_summary_model を使いません。", self.id);
+		}
+		self.openai_reasoning_effort = None;
+	}
+}
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct AiPersonaConf {
@@ -379,6 +418,9 @@ pub struct AiPersonaConf {
 	/// desktop managed profileでは `credentials/openai-api-key.txt` を使用する。
 	pub api_key_file: Option<PathBuf>,
 	pub model: Option<String>,
+	/// 自分のサーバー(OpenAI 互換、`/v1/responses`)のアドレス。書けば、モデル名に関わらずここへ送る。
+	#[serde(skip_serializing_if="Option::is_none")]
+	pub server_url: Option<String>,
 	/// routine model から明示条件で escalation model へ昇格する任意ポリシー。
 	pub openai_model_policy: Option<OpenAiModelPolicyConf>,
 	pub custom_instructions: Option<String>,

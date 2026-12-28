@@ -7,12 +7,11 @@ UNVAC 2.0 のチャンネルポイント連携は、次の責務を分離する�
 3. **EventSub Ingress**: 実行時に交換イベントと入力文を受信する。
 4. **Flowgraph**: 報酬 ID ごとに会話、アバター、OBS、外部アプリなどの動作を割り当てる。
 
-連携画面の「チャンネルポイント報酬」は明示的に「報酬を取得」を押したときだけ Helix へ問い合わせる。
-OAuth 状態の初期表示を遅くしないため、自動取得は行わない。
+報酬の作成・変更は、窓の「支度 → 報酬を作る・変える」で行う。
 
 ## Flowgraph
 
-[twitch-channel-points-observe](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/twitch-channel-points-observe/main.flowgraph.toml) は全カスタム報酬を購読し、交換者を source_actor、報酬名を本文として channel-points へ出力する最小例。
+[twitch-channel-points-observe](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-channel-points-observe/main.flowgraph.toml) は全カスタム報酬を購読し、交換者を source_actor、報酬名を本文として channel-points へ出力する最小例。
 
 個別動作は payload.reward.id を flowgraph.json.get で取得し、報酬 UUID と比較して分岐する。タイトルはユーザーが変更できるため、実行時の識別子には使わない。
 
@@ -70,7 +69,7 @@ EventSub workerの起動と、実際の交換イベント受信は別の状態�
 
 - **接続済み・実イベント未確認**: 購読は開始できたが、現在のVAC起動セッションでは通知をまだ受信していない。
 - **実イベント受信済み**: EventSub通知をFlowgraph triggerへ渡した。Control Eventには`twitch_event_sub_received`が残る。
-- **要対応**: token、scope、購読、WebSocketなどのruntime errorがある。連携画面からOAuthと購読状態を確認する。
+- **要対応**: token、scope、購読、WebSocketなどのruntime errorがある。「つなぐ相手 → Twitch」でログインと状態を確認する。
 
 `twitch_event_sub_received`にはevent type、報酬ID、報酬名、交換者login、入力文字数だけを記録する。視聴者の入力本文とEventSub生payloadは複製しない。
 

@@ -20,7 +20,7 @@ profile_hint = "Kaltsit"
 [un_avatar.links.kaltsit_ai.unmfz]
 base_key_expr = "un-motion/frame/kaltsit-ai"
 topic_mode = "frame"
-schema_major = 1
+schema_major = 2
 
 # ユーザー本人のアバターなど、UNVAC が参照だけしたい Renderer は reference に留める。
 [un_avatar.links.dr_usagi_reference]

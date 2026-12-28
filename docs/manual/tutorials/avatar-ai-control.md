@@ -2,7 +2,7 @@
 
 UNVAC 2.0 で AI persona に身体表現を持たせるための最小構成。
 
-> ソース: [`flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml) + [`flowgraph.example/avatar-pose-asset/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/avatar-pose-asset/main.flowgraph.toml) + [`flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml) + [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-avatar-ai-control.toml) + [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-streaming-ai-avatar.toml) + [`conf.example-openai-tools.json`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-openai-tools.json)
+> ソース: [`flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml) + [`flowgraph.example/avatar-pose-asset/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/avatar-pose-asset/main.flowgraph.toml) + [`flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml) + [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-avatar-ai-control.toml) + [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-streaming-ai-avatar.toml) + [`conf.example-openai-tools.json`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-tools.json)
 
 ## ねらい
 
@@ -37,15 +37,15 @@ cargo xtask avatar-control smoke
 AI AvatarIntent 経路だけを確認する場合:
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/ai-avatar-unmfz
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/ai-avatar-unmfz
 ```
 
-成功時は `avatar intent playback: un-motion/frame/kaltsit-ai/v1` と送信フレーム数を含む trace が出る。ここで失敗する場合、UNAvatar 側を見る前に UNVAC の Flowgraph / tool 設定を直す。
+成功時は `avatar intent playback: un-motion/frame/kaltsit-ai/v2` と送信フレーム数を含む trace が出る。ここで失敗する場合、UNAvatar 側を見る前に UNVAC の Flowgraph / tool 設定を直す。
 
 malformed intent の fallback も確認する。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/ai-avatar-unmfz-invalid
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/ai-avatar-unmfz-invalid
 ```
 
 成功時は `unknown avatar expression` を記録しつつ、neutral fallback の UNMF/Z dry-run publish に落ちる。
@@ -63,7 +63,7 @@ cargo xtask avatar-control prepare --base-key "un-motion/frame/kaltsit-ai" --lin
 生成した Flowgraph は fixture ではないため、`--flowgraph-load-dir` でロードだけ確認する。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-load-dir flowgraph.avatar-ai-control.local
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-load-dir flowgraph.avatar-ai-control.local
 ```
 
 ```console
@@ -81,7 +81,7 @@ cargo xtask avatar-control prepare --base-key "un-motion/frame/kaltsit-ai" --lin
 
 配信中の AI 共演者としてまとめて設定する場合は、`conf.example-streaming-ai-avatar.toml` をベースにする。この example は Twitch / runtime event を観測する persona、`vac_emit_avatar_intent` tool、`kaltsit_ai` AvatarLink、UNMF/Z base key を 1 つの conf にまとめている。
 
-実配信用の反応 preset は [`avatar-reaction-presets.example.json`](https://github.com/usagi/virtual-avatar-connect/blob/v2/avatar-reaction-presets.example.json) をベースにする。これは runtime conf ではなく、チャネポ、slash command、voice observe などへ割り当てる AvatarIntent の調整表。AI tool と同じ `AvatarIntent` 形式なので、手動 smoke と後続の Flowgraph 分岐の両方に使える。
+実配信用の反応 preset は [`avatar-reaction-presets.example.json`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/avatar-reaction-presets.example.json) をベースにする。これは runtime conf ではなく、チャネポ、slash command、voice observe などへ割り当てる AvatarIntent の調整表。AI tool と同じ `AvatarIntent` 形式なので、手動 smoke と後続の Flowgraph 分岐の両方に使える。
 
 ```console
 cargo xtask avatar-control reaction --list
@@ -170,7 +170,7 @@ profile_hint = "Kaltsit"
 [un_avatar.links.kaltsit_ai.unmfz]
 base_key_expr = "un-motion/frame/kaltsit-ai"
 topic_mode = "frame"
-schema_major = 1
+schema_major = 2
 ```
 
 Flowgraph 側:
@@ -236,7 +236,7 @@ catalogは`schema = unvac.avatar_pose_catalog.v1`を要求する。preset IDは�
 最小例は次で確認する。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/avatar-pose-asset
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/avatar-pose-asset
 ```
 
 Turn Managerの追加system instructionには、AvatarLink IDと使用可能なpreset名を列挙する。許可名がないprofileでは`avatar_pose`を常に`null`にする。
@@ -248,7 +248,7 @@ Live画面の配信前セルフテストにある「AIアバター > 動作を�
 AI 判断を挟まず、Twitch chat の slash command から固定リアクションを出したい場合は `twitch-command-to-avatar-expression` を使う。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/twitch-command-to-avatar-expression
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/twitch-command-to-avatar-expression
 ```
 
 この例は `/avatar` のような slash command を受けると、固定の `smile + head_nod` intent を UNMF/Z dry-run publish へ流す。v2.0 では「チャネポごとの複雑な animation editor」は作らず、このような preset intent を Flowgraph 側で増やす。
@@ -256,7 +256,7 @@ cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.exa
 channel point redemption から固定リアクションを出す場合は `channel-point-to-avatar-reaction` を使う。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/channel-point-to-avatar-reaction
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/channel-point-to-avatar-reaction
 ```
 
 この例は `channel.channel_points_custom_reward_redemption.add` を受けると、固定の `surprised + head_nod` intent を UNMF/Z dry-run publish へ流す。実配信では `properties.channel_points_reward_id` で特定 reward に絞るか、payload の `reward.title` を使って preset を分岐する。
@@ -264,7 +264,7 @@ cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.exa
 配信者の voice observe から軽い頷きを出す場合は `voice-observe-to-avatar-nod` を使う。
 
 ```console
-cargo run --bin virtual-avatar-connect-cli -- --flowgraph-test-dir flowgraph.example/voice-observe-to-avatar-nod
+cargo run -p virtual-avatar-connect --bin un-connect-cli -- --flowgraph-test-dir flowgraph.example/voice-observe-to-avatar-nod
 ```
 
 この例は音声認識済みテキストを受けると、固定の `head_nod` intent を UNMF/Z dry-run publish へ流す。AI persona の意味判断とは別に、「聞いている」小さな身体反応だけを Flowgraph で出したい場合の最小形。
@@ -286,7 +286,7 @@ AI には「配信者の発話やチャットに対する身体反応」とし�
 
 ## 実配信前チェック
 
-検証結果は [`UNVAC 2.0 AI アバター制御 smoke 記録`](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/unvac-2-avatar-ai-control-smoke.md) に残す。
+検証結果は [`UNVAC 2.0 AI アバター制御 smoke 記録`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-smoke.md) に残す。
 
 - dry-run fixture が通る
 - `conf.toml` の `un_avatar.links.<id>.capabilities` が `["reference", "ai_control"]`
@@ -402,4 +402,4 @@ blink_suppressed_expressions = ["eye_smile1"]
 
 ## 関連ノード
 
-[`flowgraph.avatar.intent_play_unmfz`](../node-catalog.md#flowgraph-avatar-intent-play-unmfz) / [`flowgraph.avatar.intent_to_unmf`](../node-catalog.md#flowgraph-avatar-intent-to-unmf) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak) / [`flowgraph.ingress.ai_avatar_intent`](../node-catalog.md#flowgraph-ingress-ai-avatar-intent)
+[`flowgraph.avatar.intent_play_unmfz`](../node-catalog.md#flowgraphavatarintent_play_unmfz) / [`flowgraph.avatar.intent_to_unmf`](../node-catalog.md#flowgraphavatarintent_to_unmf) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak) / [`flowgraph.ingress.ai_avatar_intent`](../node-catalog.md#flowgraphingressai_avatar_intent)

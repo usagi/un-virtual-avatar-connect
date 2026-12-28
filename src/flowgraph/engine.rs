@@ -488,7 +488,11 @@ impl FlowgraphProgram {
 	/// 1 つの `TriggerEvent` を処理する。新しい generation を振り、対象ノードを発火。
 	async fn handle_trigger(&mut self, event: TriggerEvent, ctx: &mut ExecCtx, run: &mut ProgramRun) -> Result<(), NodeExecError> {
 		let receipt=event.receipt.clone();
-		let outcome=self.handle_trigger_observed(event, ctx, run).await;
+		let cause_id = event.cause_id;
+		let handle = ctx.trigger.take();
+		ctx.trigger = handle.as_ref().map(|handle| handle.for_cause(cause_id));
+		let outcome = vac_core::cause::scope(cause_id, self.handle_trigger_observed(event, ctx, run)).await;
+		ctx.trigger = handle;
 		if let Some(receipt)=receipt { receipt.finish(outcome.is_err()); }
 		outcome
 	}
@@ -617,7 +621,14 @@ impl FlowgraphProgram {
 				run.state_versions.insert(node_id.clone(), node.state_version);
 				out
 			}
-			NodeImpl::Effectful(en) => en.execute(ctx, &props, &inputs, &fired_exec).await?,
+			NodeImpl::Effectful(en) => {
+				let result = en.execute(ctx, &props, &inputs, &fired_exec).await;
+				if fired_exec.contains("exec_in") && spec.feature != "flowgraph.util.log" {
+					ctx.record_effect_event(&spec.feature, result.as_ref().is_ok_and(|output| !output.fired_exec.contains("on_error")))
+						.await;
+				}
+				result?
+			}
 		};
 		ctx.node_id = prev_node_id;
 		if let Some(receipt)=&event.receipt {
@@ -1349,6 +1360,62 @@ mod tests {
 				);
 			}
 		}
+	}
+
+	/// 遅延ノードを挟んで再び起動した先でも、元の出来事の番号が残る。番号のない実行には付かない。
+	#[tokio::test]
+	async fn cause_survives_a_delayed_retrigger() {
+		use crate::flowgraph::nodes::delay::DelayNode;
+		struct Probe(Arc<std::sync::Mutex<Vec<Option<u64>>>>);
+		impl crate::flowgraph::node::NodeDescriptor for Probe {
+			fn describe(&self) -> crate::flowgraph::node::NodeSpec {
+				let mut spec = LogNode.describe();
+				spec.inputs.retain(|port| port.is_exec);
+				spec
+			}
+		}
+		#[async_trait::async_trait]
+		impl crate::flowgraph::node::EffectfulNode for Probe {
+			async fn execute(
+				&self,
+				_: &mut ExecCtx,
+				_: &InputMap,
+				_: &InputMap,
+				_: &ExecFireSet,
+			) -> Result<crate::flowgraph::node::NodeOutput, NodeExecError> {
+				self.0.lock().unwrap().push(vac_core::cause::current());
+				Ok(crate::flowgraph::node::NodeOutput::new())
+			}
+		}
+		let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let mut builder = FlowgraphBuilder::new();
+		builder.add_node("delay", NodeImpl::stateful(Arc::new(DelayNode)), InputMap::new());
+		builder.add_node("probe", NodeImpl::effectful(Arc::new(Probe(seen.clone()))), InputMap::new());
+		builder.connect_exec(PortRef::new("delay", "exec_out"), PortRef::new("probe", "exec_in"));
+		let mut program = builder.build().unwrap();
+		let (handle, rx) = create_trigger_bus();
+		for cause in [Some(41), None, Some(42)] {
+			let event = TriggerEvent::new("delay")
+				.with_exec("exec_in")
+				.with_cause(cause)
+				.with_override("value", SocketValue::Json(serde_json::json!("x")))
+				.with_override("delay_ms", SocketValue::Int(1));
+			handle.send(event).unwrap();
+		}
+		program
+			.run_forever_with_bus(
+				&mut ExecCtx::default(),
+				handle,
+				rx,
+				tokio::time::sleep(std::time::Duration::from_millis(300)),
+				None,
+			)
+			.await
+			.unwrap();
+		let mut seen = seen.lock().unwrap().clone();
+		seen.sort();
+		// 起動時の初期実行(None)は、上流のないノードにだけ走るため probe には来ない。
+		assert_eq!(seen, [None, Some(41), Some(42)]);
 	}
 
 	#[tokio::test]

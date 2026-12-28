@@ -4,7 +4,7 @@ Windows のウィンドウをキャプチャして OCR にかけるサンプル�
 
 OCRノードの責務は画像から文字列を得るところまで。AI、読み上げ、字幕などの後段は必要な場合だけ利用者がFlowgraphで明示的に接続する。
 
-> ソース: [`flowgraph.example/ocr-screencap/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/ocr-screencap/main.flowgraph.toml)
+> ソース: [`flowgraph.example/ocr-screencap/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/ocr-screencap/main.flowgraph.toml)
 
 ## ねらい
 
@@ -29,7 +29,7 @@ ingress.web_input (trigger) → screenshot.capture (title="メモ帳") → ocr.r
 ## 実行手順
 
 1. Windows でメモ帳（notepad）を起動、何か日本語を入力
-2. <http://127.0.0.1:57000/input> に任意の文字列を投げる（トリガーとしてのみ使用）
+2. <http://127.0.0.1:46000/input> に任意の文字列を投げる（トリガーとしてのみ使用）
 3. VAC ログに OCR 認識結果が出る
 
 ## 応用
@@ -42,4 +42,4 @@ ingress.web_input (trigger) → screenshot.capture (title="メモ帳") → ocr.r
 
 ## 関連ノード
 
-[`flowgraph.screenshot.capture`](../node-catalog.md#flowgraph-screenshot-capture) / [`flowgraph.ocr.recognize`](../node-catalog.md#flowgraph-ocr-recognize)
+[`flowgraph.screenshot.capture`](../node-catalog.md#flowgraphscreenshotcapture) / [`flowgraph.ocr.recognize`](../node-catalog.md#flowgraphocrrecognize)

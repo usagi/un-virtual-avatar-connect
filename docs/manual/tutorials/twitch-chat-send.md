@@ -2,7 +2,7 @@
 
 Twitch のコメントを受けて、`echo> <内容>` というプレフィックスを付けて返信するエコーボット。
 
-> ソース: [`flowgraph.example/twitch-chat-send/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/twitch-chat-send/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-chat-send/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-chat-send/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 
@@ -48,4 +48,4 @@ ingress.twitch → util.rate_limit（max_count=20, window_ms=30000）
 
 ## 関連ノード
 
-[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraph-ingress-twitch) / [`flowgraph.string.concat`](../node-catalog.md#flowgraph-string-concat) / [`flowgraph.util.rate_limit`](../node-catalog.md#flowgraph-util-rate-limit) / [`flowgraph.twitch.chat_send`](../node-catalog.md#flowgraph-twitch-chat-send)
+[`flowgraph.ingress.twitch`](../node-catalog.md#flowgraphingresstwitch) / [`flowgraph.string.concat`](../node-catalog.md#flowgraphstringconcat) / [`flowgraph.util.rate_limit`](../node-catalog.md#flowgraphutilrate_limit) / [`flowgraph.twitch.chat_send`](../node-catalog.md#flowgraphtwitchchat_send)

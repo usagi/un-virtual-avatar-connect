@@ -143,7 +143,21 @@ pub fn encode_unmfz_payload(frame: &UNMotionFrame) -> Result<Vec<u8>, String> {
 }
 
 pub fn decode_unmfz_payload(payload: &[u8]) -> Result<UNMotionFrame, String> {
+	// Standalone byte nodes have no topic. A v1 frame is a MessagePack array.
+	if matches!(payload.first(), Some(0x90..=0x9f | 0xdc | 0xdd)) {
+		return un_motion_frame_zenoh::decode_frame_v1(payload).map_err(|e| format!("UNMF/Z v1 decode: {e}"));
+	}
 	un_motion_frame_zenoh::decode_frame(payload).map_err(|e| format!("UNMF/Z decode: {e}"))
+}
+
+pub fn encode_version(frame: &UNMotionFrame, major: u16) -> Result<Vec<u8>, String> {
+	match major {
+		1 => un_motion_frame_zenoh::encode_frame_v1(frame)
+			.map_err(|e| e.to_string())?
+			.ok_or_else(|| "UNMF 1 cannot represent a companion or guest".into()),
+		2 => encode_unmfz_payload(frame),
+		_ => Err(format!("unsupported UNMF/Z version: {major}")),
+	}
 }
 
 pub fn filter_unmf(frame: &UNMotionFrame, bone_names_csv: &str, expression_name_contains: &str) -> UNMotionFrame {
@@ -288,6 +302,7 @@ pub fn unmf_bone_to_vmc_name(bone: HumanoidBone) -> Option<&'static str> {
 		HumanoidBone::LeftEye => Some("LeftEye"),
 		HumanoidBone::RightEye => Some("RightEye"),
 		HumanoidBone::Jaw => Some("Jaw"),
+		HumanoidBone::Unknown => None,
 	}
 }
 
@@ -408,6 +423,22 @@ mod tests {
 		let expr = extract_expression(&unmf, "Joy").expect("joy");
 		assert_eq!(expr.name, "Joy");
 		assert_eq!(expr.value, 0.75);
+	}
+
+	#[test]
+	fn legacy_wire_is_explicit_and_does_not_turn_guests_into_owners() {
+		let mut frame = UNMotionFrame::new(17);
+		let old = encode_version(&frame, 1).unwrap();
+		let current = encode_version(&frame, 2).unwrap();
+		assert_ne!(old, current);
+		for bytes in [&old, &current] {
+			let decoded = decode_unmfz_payload(bytes).unwrap();
+			assert_eq!(decoded.header.sequence, 17);
+			assert_eq!(decoded.header.version_major, 2);
+		}
+		assert!(encode_version(&frame, 3).is_err());
+		frame.subject.kind = un_motion_frame::SubjectKind::Companion;
+		assert!(encode_version(&frame, 1).is_err());
 	}
 
 	#[test]

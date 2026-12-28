@@ -297,7 +297,7 @@ mod tests {
 		let app_id = format!("unvac-history-test-{}-{unique}", std::process::id());
 		let dispatch =
 			crate::un_app_api::build_command_dispatch(app_id, "main".into(), "open_gui".into(), serde_json::json!({}), Some(800)).unwrap();
-		let responder_session = match zenoh::open(zenoh::Config::default()).await {
+		let responder_session = match un_link_session::open().await {
 			Ok(session) => session,
 			Err(e) => {
 				eprintln!("skipping UNAA/Z history smoke: zenoh open failed: {e}");

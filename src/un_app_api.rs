@@ -22,7 +22,7 @@ const DEFAULT_DISCOVERY_STALE_MS: i128 = 10_000;
 const SAFE_COMMANDS: &[&str] = &["focus", "open_gui", "reload.preview", "profile.switch.preview", "camera.effect"];
 
 static COMMAND_SEQ: AtomicU64 = AtomicU64::new(1);
-static DISCOVERY_SESSION: OnceCell<zenoh::Session> = OnceCell::const_new();
+static DISCOVERY_SESSION: OnceCell<un_link_session::Session> = OnceCell::const_new();
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct UnAppApiDiscoverySnapshot {
@@ -326,7 +326,7 @@ pub fn command_contract() -> UnAppApiCommandContract {
 				"endpoint_id": "motion-in",
 				"direction": "input",
 				"base_key_expr": "un/avatar/main/unmfz/motion-in",
-				"schema_major": 1
+				"schema_major": 2
 			}]
 		}),
 		sample_command_response: serde_json::json!({
@@ -749,7 +749,7 @@ async fn wait_for_command_observation_inner(
 	request_id: String,
 	wait_response_ms: u64,
 ) -> Result<Option<UnAppApiCommandObservation>, String> {
-	let session = zenoh::open(zenoh::Config::default())
+	let session = un_link_session::open()
 		.await
 		.map_err(|e| format!("zenoh open failed: {e}"))?;
 	let response_subscriber = session
@@ -783,7 +783,7 @@ async fn wait_for_command_observation_inner(
 	.unwrap_or(Ok(None))
 }
 
-async fn publish_command_with_session(session: &zenoh::Session, dispatch: &UnAppApiCommandDispatch) -> Result<(), String> {
+async fn publish_command_with_session(session: &un_link_session::Session, dispatch: &UnAppApiCommandDispatch) -> Result<(), String> {
 	let payload = serde_json::to_string(&dispatch.payload).map_err(|e| format!("UNAA/Z command payload encode failed: {e}"))?;
 	if dispatch.command == "camera.effect" {
 		// Discovery announcements do not establish that this session knows the
@@ -809,7 +809,7 @@ async fn publish_command_with_session(session: &zenoh::Session, dispatch: &UnApp
 fn observation_from_sample(
 	key_expr: &str,
 	source: &str,
-	payload: &zenoh::bytes::ZBytes,
+	payload: &un_link_session::Payload,
 	request_id: &str,
 	exact_response_key: bool,
 ) -> Result<Option<UnAppApiCommandObservation>, String> {
@@ -971,13 +971,13 @@ async fn read_zenoh_payloads_with_window(announcement_keys: &[String], query_key
 // prevent observing the renderer's periodic announcement. JoinSet aborts the
 // readers when the caller's bounded collection window ends.
 async fn read_zenoh_payloads_concurrently(
-	session: &zenoh::Session,
+	session: &un_link_session::Session,
 	announcement_keys: &[String],
 	query_keys: &[String],
 	payloads: &mut Vec<DiscoveryPayload>,
 	window_ms: u64,
 ) -> Result<(), String> {
-	let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, &'static str, zenoh::bytes::ZBytes)>(64);
+	let (tx, mut rx) = tokio::sync::mpsc::channel::<(String, &'static str, un_link_session::Payload)>(64);
 	let mut readers = tokio::task::JoinSet::<Result<(), String>>::new();
 	for key in announcement_keys {
 		let subscriber = session.declare_subscriber(key.as_str()).await.map_err(|e| format!("zenoh subscribe {key:?} failed: {e}"))?;
@@ -996,9 +996,7 @@ async fn read_zenoh_payloads_concurrently(
 		let tx = tx.clone();
 		readers.spawn(async move {
 			loop {
-				let replies = session.get(key.as_str())
-					.consolidation(zenoh::query::ConsolidationMode::None)
-					.timeout(Duration::from_millis(window_ms)).await
+				let replies = session.query(key.as_str(), Duration::from_millis(window_ms))
 					.map_err(|e| format!("zenoh get {key:?} failed: {e}"))?;
 				while let Ok(reply) = replies.recv_async().await {
 					if let Ok(sample) = reply.result() {
@@ -1026,7 +1024,7 @@ async fn read_zenoh_payloads_concurrently(
 	}
 }
 
-async fn persistent_zenoh_session() -> Result<&'static zenoh::Session, String> {
+async fn persistent_zenoh_session() -> Result<&'static un_link_session::Session, String> {
 	if let Some(session) = DISCOVERY_SESSION.get() {
 		return Ok(session);
 	}
@@ -1036,7 +1034,7 @@ async fn persistent_zenoh_session() -> Result<&'static zenoh::Session, String> {
 	tokio::spawn(async {
 		DISCOVERY_SESSION
 		.get_or_try_init(|| async {
-			zenoh::open(zenoh::Config::default())
+			un_link_session::open()
 				.await
 				.map_err(|e| format!("zenoh open failed: {e}"))
 		})
@@ -1046,15 +1044,9 @@ async fn persistent_zenoh_session() -> Result<&'static zenoh::Session, String> {
 	.map_err(|e| format!("zenoh session initialization task failed: {e}"))?
 }
 
-async fn read_zenoh_query_payloads(session: &zenoh::Session, keys: &[String], payloads: &mut Vec<DiscoveryPayload>, reply_wait_ms: u64) -> Result<(), String> {
+async fn read_zenoh_query_payloads(session: &un_link_session::Session, keys: &[String], payloads: &mut Vec<DiscoveryPayload>, reply_wait_ms: u64) -> Result<(), String> {
 	for key in keys {
-		let replies = session
-			.get(key.as_str())
-			// Discovery needs each current reply as it arrives; AUTO/LATEST can
-			// hold all replies until every queried peer finishes.
-			.consolidation(zenoh::query::ConsolidationMode::None)
-			.timeout(Duration::from_millis(reply_wait_ms))
-			.await
+		let replies = session.query(key.as_str(), Duration::from_millis(reply_wait_ms))
 			.map_err(|e| format!("zenoh get {key:?} failed: {e}"))?;
 		while let Ok(result) = tokio::time::timeout(Duration::from_millis(reply_wait_ms), replies.recv_async()).await {
 			match result {
@@ -1073,7 +1065,7 @@ async fn read_zenoh_query_payloads(session: &zenoh::Session, keys: &[String], pa
 }
 
 async fn read_zenoh_announcement_payloads(
-	session: &zenoh::Session,
+	session: &un_link_session::Session,
 	keys: &[String],
 	payloads: &mut Vec<DiscoveryPayload>,
 ) -> Result<(), String> {
@@ -1097,7 +1089,7 @@ async fn read_zenoh_announcement_payloads(
 fn parse_zenoh_json_payload(
 	key: &str,
 	kind: &str,
-	payload: &zenoh::bytes::ZBytes,
+	payload: &un_link_session::Payload,
 	payloads: &mut Vec<DiscoveryPayload>,
 ) -> Result<(), String> {
 	let text = payload
@@ -1491,10 +1483,7 @@ mod tests {
 
 	#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 	async fn camera_publish_waits_for_delayed_subscriber_and_refuses_missing_receiver() {
-		let mut config = zenoh::Config::default();
-		config.insert_json5("scouting/multicast/enabled", "false").unwrap();
-		config.insert_json5("listen/endpoints", "[]").unwrap();
-		let session = zenoh::open(config).await.unwrap();
+		let session = un_link_session::isolated().unwrap();
 		let dispatch = build_command_dispatch("un-avatar".into(), "isolated-test".into(), "camera.effect".into(),
 			serde_json::json!({"target_session_id":"test-session", "pose":{"kind":"orbit","radius":1.0}, "hold_ms":100}), Some(500)).unwrap();
 		let receiver_session = session.clone();
@@ -1517,11 +1506,7 @@ mod tests {
 
 	#[tokio::test(flavor = "multi_thread")]
 	async fn concurrent_discovery_receives_announcement_while_query_is_pending() {
-		let mut config = zenoh::Config::default();
-		config.insert_json5("listen/endpoints", "[]").unwrap();
-		config.insert_json5("scouting/multicast/enabled", "false").unwrap();
-		config.insert_json5("scouting/delay", "0").unwrap();
-		let session = zenoh::open(config).await.unwrap();
+		let session = un_link_session::isolated().unwrap();
 		let query_key = "unvac/test/concurrent/snapshot".to_string();
 		let announce_key = "unvac/test/concurrent/announce".to_string();
 		let queryable = session.declare_queryable(query_key.as_str()).await.unwrap();
@@ -1879,7 +1864,7 @@ mod tests {
 			.unwrap_or_default()
 			.as_nanos();
 		let key = format!("un/app/unvac-discovery-test-{}/main/snapshot", unique);
-		let responder_session = match zenoh::open(zenoh::Config::default()).await {
+		let responder_session = match un_link_session::open().await {
 			Ok(session) => session,
 			Err(e) => {
 				eprintln!("skipping UNAA/Z discovery queryable smoke: zenoh open failed: {e}");

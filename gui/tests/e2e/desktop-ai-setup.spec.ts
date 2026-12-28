@@ -91,6 +91,14 @@ for (const provider of ["OpenAI", "Gemini", "Grok", "Claude"]) test(provider + "
 	await expect(panel.getByRole("heading", { name: "AIアシスタント" })).toBeVisible();
 	await expect(panel.getByLabel("OpenAI model")).toHaveValue("gpt-6-luna");
 	await expect(panel.locator("#desktop-ai-models option")).toHaveCount(4);
+	const participation = panel.getByRole("combobox", {name:/会話への参加/});
+	await expect(participation).toHaveValue("conversation");
+	await participation.selectOption("watch");
+	await expect(panel.getByText(/最後の発言から応答/)).toBeVisible();
+	await participation.selectOption("active");
+	await expect(panel.getByText(/感想にも短く相槌/)).toBeVisible();
+	await participation.selectOption("conversation");
+	await participation.locator("..").screenshot({path:testInfo.outputPath("participation.png")});
 	await panel.getByLabel("OpenAI model").fill("gpt-6.3-astra");
 	await panel.getByLabel("表示名").fill("Kalt'sit Pseudo");
 	await expect(panel.getByLabel("環境変数名")).toHaveValue("VAC_OPENAI_API_KEY");
@@ -127,7 +135,22 @@ for (const provider of ["OpenAI", "Gemini", "Grok", "Claude"]) test(provider + "
 	} else {
 		await panel.getByLabel("OpenAI API key").fill("sk-test-secret");
 	}
-	await panel.getByLabel("Twitchコメント").check();
+	if (provider === "OpenAI") {
+        await panel.getByLabel("会話のテンポ").selectOption({label:"短め（配信向け）"});
+        await panel.getByLabel("会話の履歴").selectOption("64");
+        await panel.getByLabel("会話への参加").selectOption("watch");
+        await expect(panel.getByLabel("会話のテンポ")).toBeDisabled();
+        await panel.getByLabel("会話への参加").selectOption("conversation");
+        await panel.getByLabel("会話のテンポ").scrollIntoViewIfNeeded();
+        await panel.getByLabel("会話のテンポ").evaluate(el=>el.scrollIntoView({block:"center"}));
+        await page.screenshot({path:testInfo.outputPath("tempo.png")});
+		const gestures = panel.getByLabel("会話中のしぐさ");
+		await expect(gestures.locator("option:checked")).toHaveText("標準");
+		await gestures.selectOption({ label: "豊か（うなずき・表情）" });
+		await gestures.evaluate(el => el.scrollIntoView({ block: "center" }));
+		await page.screenshot({ path: testInfo.outputPath("gestures.png") });
+    }
+    await panel.getByLabel("Twitchコメント").check();
 	await panel.getByLabel("AvatarLink ID").fill("companion_avatar");
 	await panel.getByLabel("UNMF/Z base key").fill("un-motion/frame/companion-avatar");
 	await panel.getByLabel("接続先へ実際に出力する").check();
@@ -143,12 +166,19 @@ for (const provider of ["OpenAI", "Gemini", "Grok", "Claude"]) test(provider + "
 				? {model: "gemini-4-neon", api_key_env: "TEST_GOOGLE_VAR", api_key_source: "environment"}
 				: {model: "gpt-6.3-astra", api_key: "sk-test-secret", api_key_source: "file"}),
 			observe_triggers: ["user", "twitch.chat"],
+			response_policy: "conversation",
 			avatar_actions: true,
 			avatar_link_id: "companion_avatar",
 			avatar_base_key: "un-motion/frame/companion-avatar",
 			avatar_publish: true,
 		})
 	);
+	if (provider === "OpenAI") expect(setupRequest).toMatchObject({ concise_turns: true, memory_capacity: 64, expressive_gestures: true });
+	else {
+		expect(setupRequest).not.toHaveProperty("memory_capacity");
+		expect(setupRequest).not.toHaveProperty("expressive_gestures");
+		expect(setupRequest).not.toHaveProperty("concise_turns");
+	}
 	expect(restartRequest).toBeNull();
 	const confirmation = page.getByRole("dialog", { name: "このVACを再起動して適用" });
 	await confirmation.getByRole("button", { name: "再起動", exact: true }).click();

@@ -17,8 +17,9 @@ v2 配布物に含まれる `conf.toml` の全キー一覧。個別の外部サ�
 
 | キー | 型 | 既定値 | 説明 |
 |---|---|---|---|
-| `web_ui_address` | string | `"127.0.0.1:57000"` | 内蔵 HTTP サーバの bind address。LAN 公開は `"0.0.0.0:57000"` 等 |
+| `web_ui_address` | string | `"127.0.0.1:57000"` | 内蔵 HTTP サーバの bind address。窓が作るプロファイルには `127.0.0.1:46000` が書かれる。LAN 公開は `"0.0.0.0:57000"` 等 |
 | `web_ui_compress` | bool | `true` | Actix のレスポンス圧縮。無効化したい場合のみ `false` |
+| `web_ui_allowed_origins` | string[] | `[]` | 操作を許す、ほかの Web ページの送り元。例 `["https://overlay.example"]`。この PC の中のページと OBS のローカル ファイルは書かなくてよい。ここに無いページからの操作は 403 で断る |
 | `web_ui_resources_path` | string | `"resources"` | `/resources/*` で配信する静的ファイル置き場。ディレクトリがなければ警告を出してこの配信だけを無効化（404）。素材を使う場合は作成して再起動する。GUI・字幕等の別経路は継続 |
 | `gui_dist_path` | string | `"gui/dist"` | GUI (Svelte) のビルド成果物。無ければ案内 HTML を返す。**`cargo build --features embed-gui`** ではワークスペースの **`vac-gui-assets`** クレートが `gui/dist` を同梱するため、このキーは `/gui/*` 配信には使われない（Control API 等は従来どおり） |
 
@@ -46,11 +47,13 @@ v2 配布物に含まれる `conf.toml` の全キー一覧。個別の外部サ�
 | `forward_to` | string 配列 | `[]` | 転送先。空なら当該エントリはスキップ（警告） |
 | `label` | string | なし | ログ識別子。省略・空なら `bind` が文脈として使われる（複数受信口のハブ運用向け） |
 
-仕様の正本: [`../roadmap/phase-mu-vmc-motion-m0.md`](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/phase-mu-vmc-motion-m0.md)（Phase M2 は同 doc §9）。例: リポジトリ直下の [`conf.example-motion.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-motion.toml)。
+仕様の正本: [`../roadmap/phase-mu-vmc-motion-m0.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-mu-vmc-motion-m0.md)（Phase M2 は同 doc §9）。例: リポジトリ直下の [`conf.example-motion.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-motion.toml)。
 
 ## 3.2 `[unmfz]` — UNMF/Z LAN transport
 
-UNMF/Zのkey expressionと、Zenoh networkへ参加するためのIP/Portは別に設定する。`[unmfz]`を省略した場合は従来どおり自動探索だけを使う。明示endpointを追加しても自動探索は維持される。
+同じPCでは設定不要。UNMF/Z は名前付きパイプで接続し、LANを自動探索しない。明示したTCP接続はローカル接続と併用する。TCPは暗号化も相手の認証も行わない。旧版と同じPCで試す場合は待受・接続の双方に 127.0.0.1 を指定する。
+
+通常の送受信は版2（Protobuf）。旧版とつなぐ場合は配線の Schema Major を 1（MessagePack）にし、相手の送受信先も合わせる。AI共演者は本人と区別するため常に版2。旧設定の版番号だけを理由に本人として送ることはない。共演者には専用キー（例 un-motion/frame/ai-avatar）を割り当て、対応する Avatar の受信先はそのキー1つだけにする。本人の共通キー un-motion/frame は使わない。
 
 | キー | 型 | 既定値 | 説明 |
 |---|---|---|---|
@@ -65,7 +68,7 @@ UNMF/Zのkey expressionと、Zenoh networkへ参加するためのIP/Portは別�
 
 UNVAC内ではAvatar motion、Flowgraph publish、常駐ingress、subscribe-onceが同じZenoh sessionを共有する。同一listen portをノードごとに重複bindしない。接続先ごとに論理入力を分割せず、複数publisherから同じkeyへのfan-inを維持する。
 
-例: [`conf.example-motion.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-motion.toml)。
+例: [`conf.example-motion.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-motion.toml)。
 
 ## 3.3 `[un_avatar.links.*]` — UNAvatar AvatarLink
 
@@ -89,10 +92,10 @@ UNVAC 2.0 では UNAvatar profile 自体を人間用 / AI 用に分類しない�
 | `[un_avatar.links.<id>.unmfz]` | テーブル | なし | AI control 用 UNMF/Z 送信先 |
 | `unmfz.base_key_expr` | string | 必須 | UNAvatar Renderer が受ける UNMF/Z base key |
 | `unmfz.topic_mode` | string | `"frame"` | `frame` / `primary_source` / `stream_id` |
-| `unmfz.schema_major` | integer | `1` | UNMF/Z schema major |
+| `unmfz.schema_major` | integer | `2` | UNMF/Z schema major |
 
-AvatarLink 単体の例: [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-avatar-ai-control.toml)。
-Twitch 配信中の AI persona と組み合わせる一体例: [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-streaming-ai-avatar.toml)。
+AvatarLink 単体の例: [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-avatar-ai-control.toml)。
+Twitch 配信中の AI persona と組み合わせる一体例: [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-streaming-ai-avatar.toml)。
 
 カメラ演出対象の例:
 
@@ -123,7 +126,7 @@ instance_id = "renderer-dr-usagi"
 
 ロード時に `managed_apps.*` の各 ID が `run_with` と整合するか検証される。
 `capability_policy` は現時点では実行拒否ではなく、`/modes/plan` / `/modes/transit` の preview と GUI 表示で、ロード済み Flowgraph の required capability との衝突を確認するための metadata。
-意味論・将来の Mode Manager との関係は [`../roadmap/runtime-mode-roadmap.md`](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/runtime-mode-roadmap.md) を参照。
+意味論・将来の Mode Manager との関係は [`../roadmap/runtime-mode-roadmap.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/runtime-mode-roadmap.md) を参照。
 
 ## 4. 永続化 / 添付
 
@@ -308,7 +311,7 @@ duration_ms = 5000
 
 ### 6.1 `[twitch]`
 
-Twitch OAuth / EventSub / チャット取り込み / モデレーション設定。詳細は [`conf.example-twitch.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-twitch.toml)。
+Twitch OAuth / EventSub / チャット取り込み / モデレーション設定。詳細は [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)。
 
 主要キー:
 
@@ -316,17 +319,19 @@ Twitch OAuth / EventSub / チャット取り込み / モデレーション設定
 - `broadcaster_login`：配信者の Twitch login（小文字）
 - `[twitch.eventsub]` / `[twitch.moderator]`：EventSub / 別トークン（モデレーター権限）
 
-`GET /api/v1/control/snapshot`はworkerのJOIN・接続状態だけを参照し、OAuth tokenの外部検証を行いません。保存tokenの有効性とscopeを明示確認する場合は`GET /api/v1/control/oauth/twitch/{broadcaster|moderator}/authorization`を使います。GUIも連携画面を開いたときだけこの専用APIを呼び、ホームの定期更新をTwitch APIの応答待ちにしません。
+`GET /api/v1/control/snapshot`はworkerのJOIN・接続状態だけを参照し、OAuth tokenの外部検証を行いません。保存tokenの有効性とscopeを明示確認する場合は`GET /api/v1/control/oauth/twitch/{broadcaster|moderator}/authorization`を使います。窓も「つなぐ相手」でだけこの専用APIを呼び、ホームの定期更新をTwitch APIの応答待ちにしません。
 
 OAuth validateの成功結果は5分だけキャッシュします。長時間起動中にEventSubのHelix呼び出しが401を返した場合は、成功キャッシュを破棄し、保存済みrefresh tokenでアクセストークンを更新して1回だけ再試行します。refresh tokenも拒否された場合に限り、GUIからDevice Code Flowを再実行してください。
 
 ### 6.2 `[[ai.personas]]`（OpenAI Responses API）
 
-AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Responses API (`/v1/responses`)** を唯一の経路として使う（Chat Completions は撤去済み）。詳細は [`conf.example-openai-chat.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-openai-chat.toml)。
+AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Responses API (`/v1/responses`)** を唯一の経路として使う（Chat Completions は撤去済み）。詳細は [`conf.example-openai-chat.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-chat.toml)。
 
 主要キー:
 
 - `id`, `display_name`（GUI表示名）、`api_key`, `api_key_file`, `model`
+- `server_url`（自分のサーバーのアドレス。例 `http://127.0.0.1:8080/v1`。OpenAI Responses API 互換の `/v1/responses` へ送る。書けば `model` の名前に関わらず、この persona の要求をすべてここへ送る。`openai_reasoning_effort`・`openai_model_policy`・`memory_overflow_summary_model` は使わない）
+- `api_key_source`（`environment` / `file` / `inline` / `none` / `chatgpt`。`chatgpt` は鍵の代わりに ChatGPT のプランを使う指定で、OpenAI のモデルだけで使える。ログインは窓の「つなぐ相手 → AI」か `POST /api/v1/control/desktop/ai/chatgpt/login` で行い、PC に1つだけ保存する。`max_output_tokens`・`temperature`・`top_p` などプランの経路が受け取らない指定は送らない。`none` は鍵を使わない指定で、`server_url` がある時だけ使える）
 - `observe.triggers`（購読するチャンネル名）, `channel_utterance`（発話を書き出すチャンネル名）
 - `custom_instructions` / `system_instructions_extra`
 - `turn_management = { enabled = true }`（一回のResponses API呼び出しで `observe` / `respond` / `react` / `close`、発話本文、短い会話エピソード記憶をJSON Schema出力させる。状態遷移はローカルで管理し、単発reactや通常実況は新規episodeを開始できない。`observe` は発話しない。`openai_stream=true`では発話片を先行出力し、構造化結果の確定後に身体表現等を処理する）
@@ -342,7 +347,7 @@ AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Respo
 - `[ai.personas.openai_model_policy]`（`model`, `reasoning_effort`, `max_output_tokens`, `trigger_channels`, `trigger_request_classes`, `trigger_regex_pattern`。一致した入力だけ別モデルへ昇格）
 - `openai_prompt_cache_key`（Prompt Cache の安定 routing key。未指定時は persona `id` から生成）
 - `openai_store`（bool、既定 `false`。OpenAI 側に会話 state を保存するか。VAC は client 側で memory window を完全管理するため通常 `false` のままで良い）
-- `openai_reasoning_encrypted_passthrough`（bool、既定 `true`）— **gpt-5 系の tool loop round 間で `reasoning.encrypted_content` を client 側で持ち回る**（Phase ψ-α）。`store: false` を維持したまま reasoning state を transit することで、複数ラウンドに渡る tool loop の thought continuity を保つ。非 gpt-5 モデル（`gpt-4o-mini` 等）では完全 no-op（request も log も無変化）。デバッグや実機計測の比較用に明示 `false` で opt-out 可能。詳細: [`docs/roadmap/phase-psi-alpha-encrypted-reasoning.md`](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/phase-psi-alpha-encrypted-reasoning.md)
+- `openai_reasoning_encrypted_passthrough`（bool、既定 `true`）— **gpt-5 系の tool loop round 間で `reasoning.encrypted_content` を client 側で持ち回る**（Phase ψ-α）。`store: false` を維持したまま reasoning state を transit することで、複数ラウンドに渡る tool loop の thought continuity を保つ。非 gpt-5 モデル（`gpt-4o-mini` 等）では完全 no-op（request も log も無変化）。デバッグや実機計測の比較用に明示 `false` で opt-out 可能。詳細: [`docs/roadmap/phase-psi-alpha-encrypted-reasoning.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-psi-alpha-encrypted-reasoning.md)
 - `[ai.personas.openai_tool_policy]`（`require_strict`, `default_allowed`, `by_channel`, `by_request_class`。strict schema 検証と channel / 信頼済み依頼種別ごとの `allowed_tools` を適用。`by_request_class` が最優先）
 - `[ai.personas.memory]` / `[ai.personas.decision]` / `[ai.personas.function_calling]`
 
@@ -370,6 +375,7 @@ Sol と Astra では `none` と `minimal` は使えません。AI Analyze では
 | 変数名 | 上書き対象 | 備考 |
 |---|---|---|
 | `VAC_ANTHROPIC_API_KEY` | `api_key` | Claude 用の既定の環境変数 |
+| `VAC_OWN_SERVER_API_KEY` | `api_key` | `server_url` のサーバー用の既定の環境変数 |
 | `VAC_XAI_API_KEY` | `api_key` | Grok 用の既定の環境変数 |
 | `VAC_GEMINI_API_KEY` | `api_key` | Gemini 用の既定の環境変数 |
 | `VAC_OPENAI_API_KEY` | `api_key` | API キーは conf 直書きよりこちらを推奨 |
@@ -382,7 +388,7 @@ OpenAI API keyの解決順は `VAC_OPENAI_API_KEY`、`api_key_file`、`api_key`�
 ### 6.3 TTS
 
 TTS 関連は **conf.toml に何も書く必要がない**。すべて `flowgraph.tts.speak` ノードの入力で決める。
-詳細は [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)。
+詳細は [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)。
 
 `flowgraph.tts.speak` の `respect_speech_floor` にVoice入力と同じキー（例: `human_voice`）を渡すと、合成後・各音声片の再生前にも人の発話終了を待つ。空文字は従来動作。persona側の同名設定はAI生成前の待機であり、この再生直前の待機とは別。共有runtime stateとscheduler対応driverが必要で、非対応時はエラーになる。再生中の音声を途中停止する機能ではなく、待機中は共有音声キューの後続も待つ。頻度やinitiativeの設定は変更しない。
 
@@ -390,15 +396,15 @@ TTS 関連は **conf.toml に何も書く必要がない**。すべて `flowgrap
 
 ### 6.4 OCR / Screenshot（Windows）
 
-基本 conf.toml に設定不要。詳細は [`conf.example-ss-ocr.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-ss-ocr.toml)。
+基本 conf.toml に設定不要。詳細は [`conf.example-ss-ocr.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-ss-ocr.toml)。
 
 ### 6.5 Translation（GAS / LibreTranslate）
 
-基本 conf.toml に設定不要。`[libretranslate]` に auto-embed 用の設定のみ任意で。詳細は [`conf.example-translate.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-translate.toml)。
+基本 conf.toml に設定不要。`[libretranslate]` に auto-embed 用の設定のみ任意で。詳細は [`conf.example-translate.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-translate.toml)。
 
 ### 6.6 Voice 認識（Vosk / Whisper）
 
-音声入力は `flowgraph.ingress.voice` ノードで定義します。`engine` / `model_path` / `language_code` などはノード properties に書きます。詳細は [`conf.example-voice.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-voice.toml) と [`voice-input`](tutorials/voice-input.md)。
+音声入力は `flowgraph.ingress.voice` ノードで定義します。`engine` / `model_path` / `language_code` などはノード properties に書きます。詳細は [`conf.example-voice.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-voice.toml) と [`voice-input`](tutorials/voice-input.md)。
 
 ### 6.7 Browser Source（`[browser_source]`）
 
@@ -411,7 +417,7 @@ document_root = "output"   # 既定: "output"。/output/* と /browser-output/* 
 
 ### 6.8 `run_with`
 
-UNVAC が監視・操作する外部プロセスの配列。詳細は [`conf.example--run-with.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example--run-with.toml)。
+UNVAC が監視・操作する外部プロセスの配列。詳細は [`conf.example--run-with.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example--run-with.toml)。
 
 table 形式の entry は Managed App として扱われ、`id` / `label` / `if_not_running` に加えて UNAA/Z discovery との相関用に次の任意キーを持てます。
 
@@ -448,7 +454,7 @@ run_with = [
 配信や長時間運用の前は、release packageのCLIでprofileを副作用なしに検証します。
 
 ```console
-virtual-avatar-connect-cli.exe "C:\path\to\profile\conf.toml" --validate-conf
+un-connect-cli.exe "C:\path\to\profile\conf.toml" --validate-conf
 ```
 
 この検証は外部アプリや音声入力を起動せず、次を一括確認します。
@@ -476,6 +482,34 @@ virtual-avatar-connect-cli.exe "C:\path\to\profile\conf.toml" --validate-conf
 ### `perception.image_archive` — 採用画像の診断保存
 
 任意設定。`directory`は専用の絶対パス、`max_bytes`は画像＋JSONの上限（既定1,000,000,000、範囲1 MB～10 GB）。`streaming` modeで最初のAIリクエストに採用された設定済みOBS画像だけを保存し、古い記録から整理します。未設定なら無効。詳細と保存形式は[ゲーム画面の観測](ai-stream-perception.md#採用画像のローカル診断保存任意)を参照。
+
+### turn_management.response_policy
+
+AIセットアップの「会話への参加」で選び、保存して再起動すると適用される。既存の `turn_management` に `response_policy` だけ追加してもよい。発話管理が有効なときに使う。
+
+| 設定値 | 表示 | 動作 |
+| --- | --- | --- |
+| `watch`（省略時） | 見守り重視 | 従来の会話参加判断を維持する |
+| `conversation` | 会話重視 | 配信者の呼びかけや質問への短い返答を優先する |
+| `active` | 積極参加 | 会話重視に加えて、感想や喜びにも短い反応を促す |
+
+配信AIテンプレートの新規セットアップでは会話重視を初期選択する。自発参加の間隔や、他の利用者のチャットへの参加設定は変わらない。
+
+会話重視と積極参加は `user` と音声認識由来の入力を対象とする。冒頭が登録済みの強制起動パターンに一致した場合は呼び名の候補として扱う。会話履歴に残る同じ入力元の直前の問いを参照し、短い相槌や補足をまとめる。参照するのは通常15秒、明確な返事の催促は45秒まで。返答済みの場合や取り消し後には持ち越さない。明示的な返答不要の表現は見送り、引用や独り言の判断はAIにも委ねる。必ず返答する設定ではない。
+
+音声再生前に「ん？」などの短い相槌が続いた場合の回答維持には、ストリーミングと発話権の設定が必要。配信者の音声入力と再生側で同じ発話権キーを使う。応答の経緯はAIセットアップの「最近の応答と見送り理由」またはイベント履歴のAI欄で、同じ入力番号を追って確認できる。
+
+### 会話のテンポと履歴
+
+AIセットアップで「会話重視」または「積極参加」を選ぶと、「会話のテンポ」を変更できる。「短め」では呼びかけには一言で、質問には答えから、感想には印象に残った一場面を選んで話すように促す。詳しい説明や引用を頼むこともできる。文章を途中で切ったり、再生速度を上げたりはしない。設定は `turn_management.concise_turns = true`。省略時は「標準」。
+
+「会話の履歴」はその共演者の `memory_capacity` を16・32・64件から選ぶ。従来の値を残すには「現在の設定を維持」を選ぶ。長い会話で以前の話題を拾いたいときは件数を増やせるが、入力料金や待ち時間が増える場合がある。件数は会話の往復数とは異なり、別途トークン予算によって古い内容が省かれることもある。この操作で自動要約は有効にならない。変更は保存して再起動すると適用される。
+
+### 会話中のしぐさ
+
+AIセットアップの「アバターへ身体反応を送る」を選ぶと、会話中のしぐさを「標準」と「豊か」から選べる。「豊か」では返事にうなずきや表情を添えるようAIに促す。動作の内容や頻度は会話やモデルによって変わる。会話への参加方針、送信先、実出力の設定は個別に指定する。出力先を設定しても「接続先へ実際に出力する」がオフなら、アバターには送信しない。
+
+設定ファイルでは、発話管理を有効にした共演者の `turn_management.expressive_gestures = true` で「豊か」を選ぶ。省略時は「標準」。
 
 ### turn_management.visual_history_enabled
 

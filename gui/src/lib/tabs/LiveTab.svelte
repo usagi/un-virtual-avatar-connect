@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GameEntry from "../gamePrep/Entry.svelte";
 	import TwitchTrialPanel from "../live/TwitchTrialPanel.svelte";
 	import FeatureAnchor from "../FeatureAnchor.svelte";
 	/** 配信中の操作を主面に置き、構成・互換機能は段階的に開示する。 */
@@ -41,6 +42,7 @@
 	<FeatureAnchor id="effects"><QuickEffectsPanel /></FeatureAnchor>
 
 	<div class="mt-1 border-t border-surface-200-800">
+		<FeatureAnchor id="game-prep"><GameEntry /></FeatureAnchor>
 		<details class="group border-b border-surface-200-800" open={preparationNeedsAttention || tabNavStore.featureFocus?.id === "preflight"}>
 			<summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold">
 				<span>配信準備</span>

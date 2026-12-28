@@ -9,11 +9,11 @@
 use crate::bridges::voice::FlowgraphVoiceIngress;
 use crate::flowgraph::node::TriggerHandle;
 use crate::processor::voice::{
-	record_voice_worker_error, record_voice_worker_final, record_voice_worker_partial, set_voice_worker_backend, voice_worker_status,
+	record_voice_worker_download, record_voice_worker_error, record_voice_worker_final, record_voice_worker_partial, set_voice_worker_backend, voice_worker_status,
 	VoiceIngress, VoiceSink,
 };
 use crate::processor::voice_partial_preview::VoicePartialPreview;
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{SampleFormat, Stream, StreamConfig};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -43,6 +43,7 @@ pub(crate) fn spawn_from_flowgraph(
 		return None;
 	}
 	let model_dir = ingress.model_path.clone();
+	let input_source = ingress.source.clone();
 	let node_id = ingress.node_id.clone();
 	let fixed_channel = ingress.fixed_channel.clone();
 	let source_label = format!("V2/Flowgraph/Voice/Vosk node={}", node_id);
@@ -71,6 +72,7 @@ pub(crate) fn spawn_from_flowgraph(
 				tokio_handle,
 				sink,
 				model_dir,
+				input_source,
 				source_label.clone(),
 				stop_flag_worker,
 				thread_status.clone(),
@@ -156,18 +158,25 @@ fn run_vosk_loop(
 	rt: tokio::runtime::Handle,
 	mut sink: VoiceSink,
 	model_dir: String,
+	input_source: String,
 	source_label: String,
 	stop_flag: Arc<AtomicBool>,
 	status: crate::processor::voice::SharedVoiceWorkerStatus,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 	log::info!("《Voice》: Vosk モデルを解決します spec={} ({})", model_dir, source_label);
 
-	let model_dir = super::voice_vosk_model::resolve_vosk_model_dir(&model_dir)
-		.map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+	let model_dir = super::voice_vosk_model::resolve_vosk_model_dir(&model_dir, |received, total| {
+		record_voice_worker_download(&status, received, total);
+		!stop_flag.load(Ordering::Relaxed)
+	})
+	.map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
+		format!("聞き取りの部品を用意できませんでした。インターネットの接続を確かめてください。（{e}）").into()
+	})?;
 	let model_dir_str = model_dir.to_str().ok_or("Vosk モデルパスが UTF-8 ではありません")?.to_string();
 
 	log::info!("《Voice》: Vosk モデルを読み込みます dir={} ({})", model_dir_str, source_label);
 
+	set_voice_worker_backend(&status, "loading");
 	let model = Model::new(model_dir_str.clone()).ok_or_else(|| {
 		format!(
 			"Vosk Model::new に失敗しました（パス・ファイル破損・モデル不一致の可能性）: {}",
@@ -180,7 +189,7 @@ fn run_vosk_loop(
 	recognizer.set_partial_words(false);
 
 	let host = cpal::default_host();
-	let device = host.default_input_device().ok_or("既定の入力オーディオデバイスがありません")?;
+	let device = super::voice::select_input_device(&host, &input_source)?;
 	let supported = device.default_input_config()?;
 	let sample_format = supported.sample_format();
 	let in_hz_u32 = supported.sample_rate();
@@ -196,7 +205,15 @@ fn run_vosk_loop(
 
 	let native_buf: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
 	let native_cb = native_buf.clone();
-	let err_fn = |e| log::error!("《Voice》: cpal ストリームエラー: {}", e);
+	let lost = Arc::new(AtomicBool::new(false));
+	let lost_cb = lost.clone();
+	let err_fn = move |e| {
+		// 途切れは続けられる。機器が外れた時は、もう届かない。
+		if matches!(e, cpal::StreamError::DeviceNotAvailable | cpal::StreamError::StreamInvalidated) {
+			lost_cb.store(true, Ordering::Relaxed);
+		}
+		log::error!("《Voice》: cpal ストリームエラー: {}", e);
+	};
 
 	let stream: Stream = match sample_format {
 		SampleFormat::F32 => device.build_input_stream(
@@ -257,6 +274,9 @@ fn run_vosk_loop(
 		if stop_flag.load(Ordering::Relaxed) {
 			log::info!("《Voice》: Vosk ループに shutdown 要求を受信したため終了します ({})", source_label);
 			break Ok(());
+		}
+		if lost.load(Ordering::Relaxed) {
+			break Err("マイクとの接続が切れました。つなぎ直して、読み直してください。".into());
 		}
 		std::thread::sleep(Duration::from_millis(40));
 

@@ -66,6 +66,21 @@ fn replace_with(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) ->
     publish_with(path, true, write)
 }
 
+/// Rename onto an existing file. On Windows a scanner or indexer that has just
+/// opened the destination makes this fail for a moment, so wait it out briefly;
+/// a lock that stays is still reported.
+pub(crate) fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
+    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+    let held = |error: &io::Error| cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33));
+    for wait_ms in [10, 20, 40, 80, 160, 320] {
+        match std::fs::rename(from, to) {
+            Err(error) if held(&error) => std::thread::sleep(std::time::Duration::from_millis(wait_ms)),
+            done => return done,
+        }
+    }
+    std::fs::rename(from, to)
+}
+
 fn publish_with(path: &Path, overwrite: bool, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let parent = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent"))?;
@@ -80,7 +95,7 @@ fn publish_with(path: &Path, overwrite: bool, write: impl FnOnce(&mut File) -> i
     let result = write(&mut file).and_then(|()| file.sync_all());
     drop(file); // Windows requires releasing the staging handle before cleanup.
     let result = result.and_then(|()| if overwrite {
-        std::fs::rename(&temporary, path)
+        rename_over(&temporary, path)
     } else {
         // Linking publishes the fully written inode without replacing a winner.
         // No copy fallback: it would expose a partially written destination.
@@ -95,6 +110,28 @@ fn publish_with(path: &Path, overwrite: bool, write: impl FnOnce(&mut File) -> i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_briefly_opened_destination_is_waited_out_but_a_held_one_is_reported() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = std::env::temp_dir().join(format!("vac-held-{}", rand::random::<u64>()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("dictionary.tsv");
+        std::fs::write(&path, b"old").unwrap();
+        // FILE_SHARE_READ only, as a reader that does not allow replacing.
+        let open = || OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        let held = open();
+        assert!(replace(&path, b"new").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        let release = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(100)); drop(held); });
+        replace(&path, b"new").unwrap();
+        release.join().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn checked_writes_reject_stale_and_deleted_inputs_and_serialize_competitors() {
         let root = std::env::temp_dir().join(format!("vac-cas-{}", rand::random::<u64>()));

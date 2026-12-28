@@ -2,7 +2,7 @@
 
 VoicePeak の付属 CLI `voicepeak(.exe)` で読み上げる。
 
-> ソース: [`flowgraph.example/tts-voicepeak/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/tts-voicepeak/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-voicepeak/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-voicepeak/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 
@@ -29,8 +29,8 @@ ingress.web_input -> tts.speak (engine="voicepeak",
 
 1. `flowgraph.example/tts-voicepeak/` を `flowgraph/` にコピー
 2. `main.flowgraph.toml` の `voice` / `endpoint` を環境に合わせて差し替え
-3. VAC 再起動 or Reload
-4. <http://127.0.0.1:57000/input> に文字列 → VoicePeak が読み上げ
+3. U.N. Connect を始め直す
+4. <http://127.0.0.1:46000/input> に文字列 → VoicePeak が読み上げ
 
 ## 現時点の限界（`extra` 入力）
 
@@ -38,4 +38,4 @@ VoicePeak の emotion CSV や raw speed / pitch 指定は `extra: map<json>` で
 
 ## 関連ノード
 
-[`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

@@ -12,7 +12,7 @@ Virtual Avatar Connect の GUI には Playwright ベースの E2E テストが�
 
 - Node.js（`gui/package.json` の engines に合わせる）。
 - Rust toolchain（`cargo build --release` が通ること）。
-- OS: Windows / Linux / macOS いずれでも動作する設計。Windows では `target/release/virtual-avatar-connect-cli.exe` のファイルロックを避けるため、GUI 開発と E2E 実行を同時に別プロセスで走らせない方が無難。
+- OS: Windows / Linux / macOS いずれでも動作する設計。Windows では `target/release/un-connect-cli.exe` のファイルロックを避けるため、GUI 開発と E2E 実行を同時に別プロセスで走らせない方が無難。
 
 ## 初回セットアップ
 
@@ -37,7 +37,7 @@ npm run test:e2e          # headless（ci 向け）
 npm run test:e2e:ui       # Playwright UI モード（spec 単位で step-through）
 ```
 
-初回は `cargo run --quiet --release --bin virtual-avatar-connect-cli -- conf.fixture.e2e.toml`
+初回は `cargo run --quiet --release -p virtual-avatar-connect --bin un-connect-cli -- conf.fixture.e2e.toml`
 が裏で走るため数分かかります。2 回目以降は `reuseExistingServer: !CI` が効いて、既に起動中
 の fixture VAC があればそれに乗るため秒単位で済みます。
 
@@ -56,7 +56,7 @@ npm run test:e2e:ui       # Playwright UI モード（spec 単位で step-throug
 
 ## 失敗時の切り分け
 
-1. **`webServer` が立ち上がらない**: `target/release/virtual-avatar-connect-cli.exe` がロックされていないか、46098 ポートが他プロセスに掴まれていないか。Windows では開発サーバや旧 fixture プロセスが残っていることがよくある。
+1. **`webServer` が立ち上がらない**: `target/release/un-connect-cli.exe` がロックされていないか、46098 ポートが他プロセスに掴まれていないか。Windows では開発サーバや旧 fixture プロセスが残っていることがよくある。
 2. **認証 401**: `conf.fixture.e2e.toml` の `bearer_token` と `gui/tests/e2e/fixtures.ts` の `TOKEN` が同じ文字列か確認。
 3. **特定 spec だけ timeout**: `npm run test:e2e -- <spec-name>` で単発実行し、`--ui` モードに切り替えてステップ実行するのが最短。`test-results/<spec>/video.webm` と `error-context.md` も自動生成される。
 4. **Flowgraph trigger API で 503**: fixture flowgraph の先頭ノード（`glossary.learn` / `glossary.forget`）に必要な Pure 入力が欠けていないか（現状 `dict_src: table.from_json` 経由で補充している）。
@@ -65,6 +65,6 @@ npm run test:e2e:ui       # Playwright UI モード（spec 単位で step-throug
 
 GitHub Actions では OS / browser matrix を使います。手元で同等の順序を再現する場合は
 
-- `npm install` → `npx playwright install --with-deps chromium` → `cargo build --release --bin virtual-avatar-connect-cli` → `npm run build` (gui) → `npm run test:e2e`
+- `npm install` → `npx playwright install --with-deps chromium` → `cargo build --release -p virtual-avatar-connect --bin un-connect-cli` → `npm run build` (gui) → `npm run test:e2e`
 
 の順序で、artifacts として `gui/test-results/` と `gui/playwright-report/` を保存するのが定番です。

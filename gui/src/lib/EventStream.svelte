@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { describeAiDecision } from "./aiDecision";
 	// eventsStore.recent をリアルタイムに表示するログペイン。
 	//
 	// 機能:
@@ -26,6 +27,8 @@
 		twitch_chat_send_result: true,
 		twitch_event_sub_received: true,
 		avatar_camera_effect: true,
+		flowgraph_triggered: true,
+		flowgraph_effect: true,
 		voice_input_state: true,
 		tts_lifecycle: true,
 		ai_activation_decision: true,
@@ -93,16 +96,20 @@
 				return `${ev.event_type} reward=${ev.reward_title ?? ev.reward_id ?? "-"} actor=${ev.actor_login}`;
 			case "voice_input_state":
 				return `${ev.muted ? "MUTED" : "ACTIVE"} workers=${ev.worker_count}`;
+			case "flowgraph_triggered":
+				return `画面からの発火 ${ev.node_id}`;
+			case "flowgraph_effect":
+				return `${ev.ok ? "成功" : "失敗"} ${ev.node_id} (${ev.feature})`;
 			case "avatar_camera_effect":
 				return `カメラ ${ev.target_link_id}: ${ev.phase} ${JSON.stringify(ev.details)}`;
 			case "tts_lifecycle":
 				return `[${ev.phase}] ${ev.lane} ${ev.engine}/${ev.voice} utterance=${ev.utterance_id || "-"} ${ev.text_chars} chars +${ev.elapsed_ms}ms${ev.wait_ms === undefined ? "" : ` wait=${ev.wait_ms}ms`}${ev.error ? `: ${ev.error}` : ""}`;
 			case "ai_activation_decision":
-				return `${ev.persona_id} ${ev.outcome} @${ev.observation_channel}#${ev.observation_datum_id} floor=${ev.speech_floor_wait_ms}ms${ev.score === undefined ? "" : ` score=${ev.score}/${ev.threshold}`}${ev.remaining_interval_secs === undefined ? "" : ` remaining=${ev.remaining_interval_secs}s`}`;
+				return describeAiDecision(ev);
 			case "ai_initiative_decision":
 				return `${ev.persona_id} ${ev.outcome} idle=${ev.idle_secs}s attempts=${ev.attempts_last_hour}/h speeches=${ev.speeches_last_hour}/h`;
 			case "ai_turn_decision":
-				return `${ev.persona_id} ${ev.action} @${ev.observation_channel}#${ev.observation_datum_id}: ${truncate(ev.speak ?? "（発話なし）", 120)}`;
+				return describeAiDecision(ev);
 			case "ai_tool_call":
 				return `[${ev.phase}] ${ev.persona_id} ${ev.tool_name} args=${ev.argument_chars} +${ev.elapsed_ms}ms${ev.success === undefined ? "" : ev.success ? " ok" : " failed"}${ev.error ? `: ${ev.error}` : ""}`;
 			case "ai_request_context":
@@ -149,6 +156,9 @@
 			case "twitch_chat_send_result":
 				return "bg-primary-200-800 text-primary-900-100";
 			case "twitch_event_sub_received":
+			case "flowgraph_triggered":
+			case "flowgraph_effect":
+				return "bg-success-200-800 text-success-900-100";
 			case "avatar_camera_effect":
 				return "bg-success-200-800 text-success-900-100";
 			case "voice_input_state":
@@ -216,6 +226,8 @@
 		"twitch_chat_send_result",
 		"twitch_event_sub_received",
 		"avatar_camera_effect",
+		"flowgraph_triggered",
+		"flowgraph_effect",
 		"voice_input_state",
 		"tts_lifecycle",
 		"ai_activation_decision",

@@ -16,7 +16,7 @@
 //!   `content`（本文）/ `source_actor`（発信者識別子）/ `source_kind`（種別）/ `meta`（自由）
 //! - **Phase M1**: `flowgraph.ingress.vmc_udp` + `bridges::vmc_ingress` — VMC 互換の生 UDP。
 //! - **Phase ρ**: `flowgraph.ingress.osc_udp` + `bridges::osc_ingress` — 汎用 OSC/任意 UDP（`__meta__.profile = "osc_udp"`）。
-//! - **Phase M7**: `flowgraph.ingress.unmfz` + `bridges::unmfz_ingress` — UNMF/Z Zenoh を常時購読。
+//! - **Phase M7**: `flowgraph.ingress.unmfz` + `bridges::unmfz_ingress` — UNLink の動きを常時購読。
 //!
 //! ## 入力ポートが `__` プレフィックス始まりの理由
 //!
@@ -306,7 +306,7 @@ impl NodeDescriptor for VoiceIngressNode {
 				.required()
 				.description("VoskのモデルID/ディレクトリ、またはWhisper GGMLモデルのパス。Voskの既定値は初回に取得する。"),
 				PropertySpec::new("source", "Audio Source", SocketType::String, SocketValue::String(String::new()))
-					.description("Whisperの入力デバイス名（部分一致 / 空＝既定デバイス）。Voskは現在、既定入力を使う。"),
+					.description("入力デバイス名（同じ名前を優先し、無ければ部分一致。空なら既定の入力）。"),
 				PropertySpec::new("sample_rate", "Sample Rate", SocketType::Int, SocketValue::Int(16000))
 					.description("サンプリングレート（Hz）。vosk は通常 16000、whisper は任意。"),
 				PropertySpec::new("language_code", "Language", SocketType::String, SocketValue::String("ja".into()))
@@ -318,6 +318,8 @@ impl NodeDescriptor for VoiceIngressNode {
 					SocketValue::String("auto".into()),
 				)
 				.description("Whisper workerを auto / vulkan / cpu から選択。autoはVulkan、CPUの順に試す。"),
+				PropertySpec::new("whisper_short_context", "Whisper 短い発話を高速化", SocketType::Bool, SocketValue::Bool(false))
+					.description("10秒以内の発話でWhisperの計算量を減らす。聞き違いが増える場合はオフに戻す。音声の末尾は切り取らない。"),
 				PropertySpec::new(
 					"whisper_gpu_device",
 					"Whisper GPU Device",
@@ -885,7 +887,7 @@ impl PureNode for OscUdpIngressNode {
 // ingress.unmfz（Phase M7）
 // ---------------------------------------------------------------------
 //
-// UNMF/Z を Zenoh から常時購読する motion data plane の入口。
+// UNMF を UNLink から常時購読する motion data plane の入口。
 // `flowgraph.unmfz.subscribe` は exec ごとの一回受信、こちらは bridge が常駐して
 // frame ごとに `TriggerEvent` を投入する。
 
@@ -895,10 +897,10 @@ impl NodeDescriptor for UnmfzIngressNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.ingress.unmfz".into(),
-			title: "UNMF/Z Ingress".into(),
+			title: "UNLink Ingress".into(),
 			category: "ingress".into(),
 			description: Some(
-				"UNMF/Z Zenoh topic を常時購読し、受信 frame ごとに `unmf` / `content_bytes` / `key_expr` を出力する。".into(),
+				"UNLink で動きを購読し、受信したフレームごとに `unmf` / `content_bytes` / `key_expr` を出力する。".into(),
 			),
 			inputs: unmfz_ingress_inputs(),
 			outputs: unmfz_ingress_outputs(),
@@ -909,11 +911,11 @@ impl NodeDescriptor for UnmfzIngressNode {
 					SocketType::String,
 					SocketValue::String("un-motion/frame".into()),
 				)
-				.description("UNMF/Z の base key。末尾 `/` は取り除かれる。"),
+				.description("UNMF の基本キー。末尾の / は取り除きます。"),
 				PropertySpec::new("topic_mode", "Topic Mode", SocketType::String, SocketValue::String("frame".into()))
 					.description("\"frame\" / \"primary_source\" / \"stream_id\"。"),
-				PropertySpec::new("schema_major", "Schema Major", SocketType::Int, SocketValue::Int(1))
-					.description("購読する UNMF/Z schema major。key の `/vN` に使う。"),
+				PropertySpec::new("schema_major", "Schema Major", SocketType::Int, SocketValue::Int(2))
+					.description("購読する UNMF のメジャーバージョン。key の `/vN` に使う。"),
 				PropertySpec::new("poll_ms", "Poll ms", SocketType::Int, SocketValue::Int(10))
 					.description("bridge が receiver を確認する間隔。1..1000ms に丸める。"),
 				PropertySpec::new(

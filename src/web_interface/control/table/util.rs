@@ -21,8 +21,8 @@ pub(crate) fn err_json(status: actix_web::http::StatusCode, code: &str, detail: 
 
 /// allow-list から `key` に一致するエントリを探して返す。見つからなければ 404 HttpResponse。
 pub(crate) fn find_entry(runtime: &ControlApiRuntime, key: &str) -> Result<ControlTableEntry, HttpResponse> {
-	match runtime.tables.iter().find(|t| t.key == key) {
-		Some(e) => Ok(e.clone()),
+	match runtime.tables.list().into_iter().find(|t| t.key == key) {
+		Some(e) => Ok(e),
 		None => Err(err_json(
 			actix_web::http::StatusCode::NOT_FOUND,
 			"not_found",
@@ -144,7 +144,7 @@ pub(crate) fn write_table(path: &Path, table: &Table) -> Result<(), HttpResponse
 			));
 		}
 	}
-	if let Err(e) = fs::rename(&tmp_path, path) {
+	if let Err(e) = crate::file_publish::rename_over(&tmp_path, path) {
 		let _ = fs::remove_file(&tmp_path);
 		return Err(err_json(
 			actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,

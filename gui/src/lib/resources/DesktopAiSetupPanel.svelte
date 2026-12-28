@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from "svelte";
+	import { eventsStore } from "../events.svelte";
+	import { describeAiDecision } from "../aiDecision";
 	import { api } from "../api";
-	import { ControlApiError, type DesktopAiSetupStatus, type DesktopProfileEntry } from "../types";
+	import { ControlApiError, type DesktopAiSetupStatus, type ResponsePolicy, type DesktopProfileEntry } from "../types";
 	import { toastStore } from "../toasts.svelte";
 	import { tabNavStore } from "../tabs.svelte";
 	import { confSyncStore } from "../confSync.svelte";
@@ -11,6 +13,18 @@
 	let restartOpen = $state(false);
 	$effect(() => { if (savedPending && confSyncStore.phase === "synced") savedPending = false; });
 
+	let decisionsOpen = $state(false);
+	const recentDecisions = $derived.by(() => {
+		if (!decisionsOpen) return [];
+		const rows = [];
+		for (let i = eventsStore.recent.length - 1; i >= 0 && rows.length < 10; i--) {
+			const {event, received_at, seq} = eventsStore.recent[i];
+			if (event.kind !== "ai_activation_decision" && event.kind !== "ai_turn_decision") continue;
+			if (status?.persona_id && event.persona_id !== status.persona_id) continue;
+			rows.push({seq, time: new Date(received_at).toLocaleTimeString("ja-JP"), text: describeAiDecision(event)});
+		}
+		return rows;
+	});
 	let available = $state(false);
 	let currentProfile = $state<DesktopProfileEntry | null>(null);
 	let loading = $state(true);
@@ -55,12 +69,16 @@
 	let observeChannelPoints = $state(false);
 	let observeRuntime = $state(false);
 	let extraTriggers = $state("");
+	let concise = $state(false);
+	let expressive = $state(false);
+    let memoryChoice = $state("");
+    let responsePolicy = $state<ResponsePolicy>("watch");
 	let avatarActions = $state(false);
 	let avatarLinkId = $state("ai_avatar");
 	let avatarBaseKey = $state("un-motion/frame/ai-avatar");
 	let avatarPublish = $state(false);
 	let baseline = $state("");
-	function draft(key = apiKey) { return JSON.stringify([displayName, model, provider, keySource, keyEnv, key, instructions, observeUser, observeTwitchChat, observeChannelPoints, observeRuntime, extraTriggers, avatarActions, avatarLinkId, avatarBaseKey, avatarPublish]); }
+	function draft(key = apiKey) { return JSON.stringify([displayName, model, provider, keySource, keyEnv, key, instructions, observeUser, observeTwitchChat, observeChannelPoints, observeRuntime, extraTriggers, responsePolicy, concise, memoryChoice, expressive, avatarActions, avatarLinkId, avatarBaseKey, avatarPublish]); }
 	const dirty = $derived(editing && baseline !== "" && draft() !== baseline);
 	let discardReview = $state<{action: "cancel" | "reload"; content: string; revision: string | undefined} | null>(null);
 	let keepInputButton = $state<HTMLButtonElement>();
@@ -135,6 +153,10 @@
 		extraTriggers = next.observe_triggers
 			.filter((channel) => !["user", "twitch.chat", "twitch.channel_point", "runtime.event"].includes(channel))
 			.join(", ");
+		concise = next.concise_turns ?? false;
+		expressive = next.expressive_gestures ?? false;
+		memoryChoice = "";
+		responsePolicy = next.response_policy ?? (!next.configured && next.template_id === "streaming-companion" ? "conversation" : "watch");
 		avatarActions = next.avatar_actions || next.template_id === "streaming-companion";
 		avatarLinkId = next.avatar_link_id ?? "ai_avatar";
 		avatarBaseKey = next.avatar_base_key ?? "un-motion/frame/ai-avatar";
@@ -190,6 +212,10 @@
 				confirm_inline: keySource === "inline" && confirmed,
 				custom_instructions: instructions.trim(),
 				observe_triggers: observeTriggers,
+				response_policy: responsePolicy,
+				...(responsePolicy !== "watch" && concise !== (status?.concise_turns ?? false) ? { concise_turns: concise } : {}),
+				...(memoryChoice ? { memory_capacity: Number(memoryChoice) } : {}),
+				...(expressive !== (status?.expressive_gestures ?? false) && avatarActions ? { expressive_gestures: expressive } : {}),
 				avatar_actions: avatarActions,
 				avatar_link_id: avatarActions ? avatarLinkId.trim() : undefined,
 				avatar_base_key: avatarActions ? avatarBaseKey.trim() : undefined,
@@ -279,7 +305,7 @@
 				<button type="button" class="mt-3 text-sm underline" disabled={busy} onclick={() => requestDiscard("reload")}>もう一度読み込む</button>
 			</div>
 		{:else if !editing && status}
-			<div class="grid gap-3 px-4 py-4 sm:grid-cols-3">
+			<div class="grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-4">
 				<div>
 					<div class="text-xs opacity-55">状態</div>
 					<div class="mt-1 text-sm font-medium">保存設定あり</div>
@@ -287,6 +313,10 @@
 				<div>
 					<div class="text-xs opacity-55">モデル</div>
 					<div class="mt-1 truncate text-sm font-medium">{status.model}</div>
+				</div>
+				<div>
+					<div class="text-xs opacity-55">会話への参加</div>
+					<div class="mt-1 text-sm font-medium">{status.response_policy === "active" ? "積極参加" : status.response_policy === "conversation" ? "会話重視" : "見守り重視"}</div>
 				</div>
 				<div>
 					<div class="text-xs opacity-55">Credential</div>
@@ -311,8 +341,42 @@
 					<textarea bind:value={instructions} rows="4" class="rounded border border-surface-300-700 bg-surface-50-950 px-3 py-2"
 					></textarea>
 				</label>
+				<label class="grid gap-1 text-sm">
+					<span class="font-medium">会話への参加</span>
+					<select class="select w-full" bind:value={responsePolicy}>
+						<option value="watch">見守り重視（従来の判断）</option>
+						<option value="conversation">会話重視（呼びかけ・質問を優先）</option>
+						<option value="active">積極参加（感想にも反応）</option>
+					</select>
+					<span class="text-xs opacity-80">
+						{responsePolicy === "watch" ? "実況中は静観を基本に、最後の発言から応答を判断します。" :
+						 responsePolicy === "conversation" ? "質問の後に「ん？」などが続いても、元の質問への返答を優先します。" :
+						 "質問への返答に加えて、うれしい場面や感想にも短く相槌を返しやすくします。"}
+						自発的に話し始める頻度は変わりません。
+					</span>
+				</label>
 
 				<div class="grid gap-4 md:grid-cols-2">
+					<label class="grid content-start gap-1 text-sm">
+						<span class="font-medium">会話のテンポ</span>
+						<select class="select w-full" bind:value={concise} disabled={responsePolicy === "watch"}>
+							<option value={false}>標準</option>
+							<option value={true}>短め（配信向け）</option>
+						</select>
+						<span class="text-xs opacity-80">{responsePolicy === "watch" ? "会話重視・積極参加で使用できます。" : "短めでは相槌を一言にし、質問には結論から答えます。詳しい説明も頼めます。"}</span>
+					</label>
+					<label class="grid content-start gap-1 text-sm">
+						<span class="font-medium">会話の履歴</span>
+						<select class="select w-full" bind:value={memoryChoice}>
+							<option value="">現在の設定を維持（{status?.memory_capacity ?? 4}件）</option>
+							<option value="16">直近16件</option>
+							<option value="32">直近32件</option>
+							<option value="64">直近64件</option>
+						</select>
+						<span class="text-xs opacity-80">件数が多いほど以前の話を参照しやすくなり、API使用量が増える場合があります。別途設定した文字数・トークン上限も適用されます。</span>
+					</label>
+				</div>
+                <div class="grid gap-4 md:grid-cols-2">
 					<label class="grid gap-1 text-sm">
 						AIサービス
 						<select class="select w-full" value={provider} onchange={(e) => switchProvider(e.currentTarget.value as Provider)}>
@@ -400,6 +464,14 @@
 					>
 				</label>
 				{#if avatarActions}
+					<label class="grid gap-1 border-l-2 border-primary-500/50 pl-4 text-sm">
+						<span class="font-medium">会話中のしぐさ</span>
+						<select class="select w-full" bind:value={expressive}>
+							<option value={false}>標準</option>
+							<option value={true}>豊か（うなずき・表情）</option>
+						</select>
+						<span class="text-xs opacity-80">「豊か」では返事にうなずきや笑顔を添えやすくします。話す頻度や静観の設定は変わりません。</span>
+					</label>
 					<div class="grid gap-3 border-l-2 border-primary-500/50 pl-4 md:grid-cols-2">
 						<label class="grid gap-1 text-sm">
 							<span class="font-medium">AvatarLink ID</span>
@@ -447,6 +519,17 @@
 				</div>
 				<button type="button" class="text-xs underline" disabled={busy} onclick={() => requestDiscard("reload")}>保存内容を読み直す</button>
 			</form>
+		{/if}
+		{#if status?.configured && !editing}
+			<details class="border-t border-surface-300-700 p-4 text-sm" bind:open={decisionsOpen}>
+				<summary class="cursor-pointer font-medium">最近の応答と見送り理由</summary>
+				<p class="my-2 text-xs opacity-70">同じ番号で入力から応答までを追えます。時刻は受信時刻です。</p>
+				{#each recentDecisions as row (row.seq)}
+					<div class="flex gap-3 py-1"><time class="tabular-nums opacity-70">{row.time}</time><span class="break-words min-w-0">{row.text}</span></div>
+				{:else}
+					<p>直近のイベントに応答記録がありません。</p>
+				{/each}
+			</details>
 		{/if}
 	</section>
 {:else}

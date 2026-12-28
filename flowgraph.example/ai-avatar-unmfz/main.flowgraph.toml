@@ -48,7 +48,7 @@ properties.value = "frame"
 id = "unmfz_schema_major"
 feature = "flowgraph.literal.int"
 position = [600, 520]
-properties.value = 1
+properties.value = 2
 
 [[nodes]]
 id = "dry_run"

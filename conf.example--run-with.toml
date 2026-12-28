@@ -15,7 +15,7 @@
 # - `unaa_z_app_id` / `unaa_z_instance_id` を付けると、UNAA/Z discovery で見える
 #   U.N. series app と process 管理を相関できる。
 #
-# お試し: `virtual-avatar-connect.exe` にドラッグ＆ドロップ、または CLI 引数で指定。
+# お試し: `un-connect-cli.exe` にドラッグ＆ドロップ、または CLI 引数で指定。
 # =========================================================================
 
 run_with = [

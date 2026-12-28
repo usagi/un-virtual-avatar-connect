@@ -26,7 +26,7 @@ pub(crate) async fn helix_channel_snapshot(
 ) -> Result<crate::stream_state::HelixChannelSnapshot> {
 	let client = reqwest::Client::new();
 	let channel = client
-		.get(format!("{HELIX}/channels"))
+		.get(format!("{}/channels", super::oauth::endpoint(HELIX)))
 		.query(&[("broadcaster_id", broadcaster_id)])
 		.header("Client-ID", client_id)
 		.header("Authorization", format!("Bearer {bearer}"))
@@ -36,7 +36,7 @@ pub(crate) async fn helix_channel_snapshot(
 		.json::<Value>()
 		.await?;
 	let streams = client
-		.get(format!("{HELIX}/streams"))
+		.get(format!("{}/streams", super::oauth::endpoint(HELIX)))
 		.query(&[("user_id", broadcaster_id)])
 		.header("Client-ID", client_id)
 		.header("Authorization", format!("Bearer {bearer}"))
@@ -178,7 +178,7 @@ async fn run_eventsub_session(state: &SharedState, resolved: &mut ResolvedEventS
 		resolved.channel_to
 	);
 
-	let (mut ws_stream, _) = tokio_tungstenite::connect_async(EVENTSUB_WS)
+	let (mut ws_stream, _) = tokio_tungstenite::connect_async(super::oauth::endpoint(EVENTSUB_WS))
 		.await
 		.map_err(|e| anyhow!("EventSub WebSocket 接続失敁E {}", e))?;
 
@@ -270,7 +270,7 @@ impl HelixBroadcaster {
 }
 pub(crate) async fn helix_broadcaster(client_id: &str, bearer: &str, login: &str) -> Result<HelixBroadcaster> {
 	let client = reqwest::Client::new();
-	let url = format!("{}/users?login={}", HELIX, urlencoding::encode(login));
+	let url = format!("{}/users?login={}", super::oauth::endpoint(HELIX), urlencoding::encode(login));
 	let res = client
 		.get(&url)
 		.header("Client-ID", client_id)
@@ -347,7 +347,7 @@ struct CustomRewardsResponse {
 fn custom_rewards_url(broadcaster_id: &str) -> String {
 	format!(
 		"{}/channel_points/custom_rewards?broadcaster_id={}",
-		HELIX,
+		super::oauth::endpoint(HELIX),
 		urlencoding::encode(broadcaster_id)
 	)
 }
@@ -370,12 +370,12 @@ pub(crate) async fn helix_list_custom_rewards(client_id: &str, bearer: &str, bro
 	Ok(res.json::<CustomRewardsResponse>().await?.data)
 }
 
-pub(crate) async fn helix_list_custom_reward_ids(client_id: &str, bearer: &str, broadcaster_id: &str) -> Result<Vec<String>> {
-	Ok(helix_list_custom_rewards(client_id, bearer, broadcaster_id)
-		.await?
-		.into_iter()
-		.map(|reward| reward.id)
-		.collect())
+/// 報酬の購読条件。`reward_id` を絞らなければ、後から作った報酬も含めて全部が届く。
+pub(crate) fn reward_condition(broadcaster_id: &str, reward_id: &str) -> Value {
+	match reward_id.trim() {
+		"" => serde_json::json!({ "broadcaster_user_id": broadcaster_id }),
+		id => serde_json::json!({ "broadcaster_user_id": broadcaster_id, "reward_id": id }),
+	}
 }
 
 async fn create_subscriptions(client_id: &str, bearer: &str, session_id: &str, r: &ResolvedEventSub, channel_points_available: bool) -> Result<()> {
@@ -423,28 +423,11 @@ async fn create_subscriptions(client_id: &str, bearer: &str, session_id: &str, r
 		queue.push(("channel.hype_train.end", "2", bc.clone()));
 	}
 	if r.cfg.channel_points && channel_points_available {
-		let reward_ids: Vec<String> = match &r.cfg.channel_points_reward_id {
-			Some(rid) if !rid.trim().is_empty() => vec![rid.trim().to_string()],
-			_ => helix_list_custom_reward_ids(client_id, bearer, bid).await?,
-		};
-
-		if reward_ids.is_empty() {
-			log::info!("《Twitch》 EventSub: カスタム報酬が 0 件のため channel_points 購読は行いません（Dashboard で報酬を作成するか、channel_points = false にしてください）。");
-		} else {
-			if r.cfg.channel_points_reward_id.as_ref().map(|s| s.trim().is_empty()).unwrap_or(true) {
-				log::info!("EventSub: subscribing channel_points for {} reward(s)", reward_ids.len());
-			}
-			for rid in reward_ids {
-				queue.push((
-					"channel.channel_points_custom_reward_redemption.add",
-					"1",
-					serde_json::json!({
-					 "broadcaster_user_id": bid,
-					 "reward_id": rid,
-					}),
-				));
-			}
-		}
+		queue.push((
+			"channel.channel_points_custom_reward_redemption.add",
+			"1",
+			reward_condition(bid, r.cfg.channel_points_reward_id.as_deref().unwrap_or_default()),
+		));
 	}
 
 	for (sub_type, version, condition) in queue.into_iter() {
@@ -480,7 +463,7 @@ pub(crate) async fn post_subscription(
 	});
 	let client = reqwest::Client::new();
 	let res = client
-		.post(format!("{}/eventsub/subscriptions", HELIX))
+		.post(format!("{}/eventsub/subscriptions", super::oauth::endpoint(HELIX)))
 		.header("Client-ID", client_id)
 		.header("Authorization", format!("Bearer {}", bearer))
 		.header("Content-Type", "application/json")
@@ -493,7 +476,7 @@ pub(crate) async fn post_subscription(
 		log::error!("《Twitch》 EventSub 購読失敗 type={} {} {}", sub_type, status, t);
 		return Err(subscription_http_error(status, t));
 	} else if sub_type == "channel.channel_points_custom_reward_redemption.add" {
-		let rid = condition.get("reward_id").and_then(|v| v.as_str()).unwrap_or("?");
+		let rid = condition.get("reward_id").and_then(|v| v.as_str()).unwrap_or("全部");
 		log::info!("《Twitch》 EventSub 購読 OK: {} (reward_id={})", sub_type, rid);
 	} else {
 		log::info!("《Twitch》 EventSub 購読 OK: {}", sub_type);
@@ -526,9 +509,7 @@ mod subscription_failure_tests {
 
 /// `[twitch.eventsub]` の bool トグルから購読キューを組み立てる（V1 と共通ロジック）。
 ///
-/// `channel.points` だけは `channel_points_reward_id` (UUID) があれば優先、
-/// 無ければ `helix_list_custom_reward_ids` で列挙する必要があるため、呼び出し側で
-/// 展開してから push すること。ここは bool → (type, version, condition) だけを返す。
+/// `channel.points` の条件は [`reward_condition`] で組み立て、呼び出し側で push すること。ここは bool → (type, version, condition) だけを返す。
 pub(crate) fn default_subscription_queue_from_cfg(
 	cfg: &TwitchEventSubConfig,
 	broadcaster_id: &str,

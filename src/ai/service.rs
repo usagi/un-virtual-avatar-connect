@@ -8,6 +8,7 @@
 //! Phase II 以降で加える Decision Engine・Heartbeat・Action 実行はこの event loop を拡張する形で入れる。
 
 use super::completion;
+use super::{config::ResponsePolicy, reply::Cue};
 use super::config::{AiPersonaConf, OpenAiChatFinetuning, OpenAiReasoningEffortConf};
 use super::context;
 use super::decision::{uniform_jitter, Decision, DecisionInput, DecisionSpec};
@@ -31,7 +32,6 @@ use crate::ai::openai_responses::util::extract_output_text;
 use crate::ai::openai_responses::ResponsesClient;
 #[cfg(any(test, not(feature="desktop-native-review")))]
 use crate::ai::openai_responses::ResponsesClientConfig;
-use crate::conf::{TwitchEventSubConfig, TwitchModeratorConfig};
 use crate::state::{AiRuntime, AiUsageTelemetry};
 use crate::{ChannelDatum, SharedChannelData, SharedState};
 
@@ -72,6 +72,8 @@ struct InitiativeRuntime {
 	attempt_times_ms: VecDeque<u64>,
 	speech_times_ms: VecDeque<u64>,
 }
+const EXPRESSIVE_GESTURES: &str = "会話中の身体表現を豊かにする。これは中立的なrespondの身体反応を原則nullとする既定の頻度を変更する。発話するかは先に従来通り判断し、動作のために発言しない。observeや無言では身体表現なし。声で応じる呼びかけ・聞き取り確認・復唱・同意には小さく一度うなずく。嬉しさや感謝には自然な笑顔、心配には気遣う表情など、意味に合うavatar_intentを原則1個。説明や単なる数値の読み上げには無理に付けず、同じ仕草の連続も避ける。強さ・時間・送信先・人格の制約を守り、視線やポーズは増やさない。";
+
 const TURN_MANAGER_INSTRUCTIONS: &str = r#"配信AI共演者として、最新の観測に対する行動を選べ。
 判定対象は、この指示に続く実際の会話履歴のうち最新の会話発話だ。user roleで渡される画像観測は発話ではなく参考情報であり、判定対象を置き換えない。過去の会話や引用例を判定対象と取り違えるな。AI自発参加候補の場合は、別途指定される自発参加の指示に従う。
 次の優先順位で判定し、上位に該当したら下位を選ぶな。
@@ -272,12 +274,6 @@ pub struct AiService {
 	in_flight: Arc<Semaphore>,
 	in_flight_capacity: usize,
 	overflow_summary_last_at: Arc<Mutex<Option<Instant>>>,
-	/// Phase IV: Actions。Twitch 系 Helix ツールに渡す資格情報の所在。未指定時はその系統のツール呼び出しは失敗する。
-	twitch_eventsub: Option<Arc<TwitchEventSubConfig>>,
-	/// Phase V-c: モデレーション系ツール用のボット/モデレーターアカウント設定。
-	twitch_moderator: Option<Arc<TwitchModeratorConfig>>,
-	/// `vac_twitch_chat_say` 等で `broadcaster_login` 引数が省略されたときのフォールバック。
-	twitch_default_broadcaster_login: Option<String>,
 	/// Phase VI-α-2: Control API からの soft pause。`true` の間は新規の `react()` / heartbeat 評価をスキップする。
 	/// 既に走っている応答は中断しない（soft suspend）。hard abort はタスクハンドル側から行う別系統。
 	paused: Arc<AtomicBool>,
@@ -287,14 +283,12 @@ pub struct AiService {
 
 impl AiService {
 	pub async fn new(
-		persona: AiPersonaConf,
+		mut persona: AiPersonaConf,
 		state: SharedState,
-		twitch_eventsub: Option<Arc<TwitchEventSubConfig>>,
-		twitch_moderator: Option<Arc<TwitchModeratorConfig>>,
-		twitch_default_broadcaster_login: Option<String>,
 		paused: Arc<AtomicBool>,
 		usage: Arc<RwLock<AiUsageTelemetry>>,
 	) -> Result<Self> {
+		persona.fit_own_server();
 		model_policy::validate_model_policy(&persona)?;
 		validate_tool_policy_at_startup(&persona).await?;
 		let channel_utterance = persona
@@ -342,7 +336,7 @@ impl AiService {
 			log::warn!("================================================================");
 			log::warn!(
     "api_key が設定ファイルで直接設定されています。設定ファイルを共有したり一般に公開する際は不慮の漏出に十分に注意して下さい。または環境変数 {} での設定も検討して下さい。",
-    Provider::for_model(persona.model.as_deref().unwrap_or_default()).env()
+    Provider::of_persona(&persona).env()
    );
 			log::warn!("================================================================");
 		}
@@ -383,9 +377,6 @@ impl AiService {
 			in_flight: Arc::new(Semaphore::new(max_in_flight)),
 			in_flight_capacity: max_in_flight,
 			overflow_summary_last_at: Arc::new(Mutex::new(None)),
-			twitch_eventsub,
-			twitch_moderator,
-			twitch_default_broadcaster_login,
 			paused,
 			usage,
 			initiative_runtime: Arc::new(Mutex::new(InitiativeRuntime::default())),
@@ -407,9 +398,6 @@ impl AiService {
 			persona_label: self.persona_label(),
 			effect_channel: persona.channel_effect.clone().unwrap_or_else(|| "effect".to_string()),
 			effect_allowed_channels: persona.openai_tool_policy.as_ref().and_then(|policy| policy.effect_allowed_channels.clone()),
-			twitch_eventsub: self.twitch_eventsub.clone(),
-			twitch_moderator: self.twitch_moderator.clone(),
-			twitch_default_broadcaster_login: self.twitch_default_broadcaster_login.clone(),
 		}
 	}
 
@@ -742,10 +730,12 @@ impl AiService {
 		let health = self.state.read().await.runtime_health.clone();
 		health.report(super::failure_diagnostic::issue(&self.persona_label(), stage, error)).await;
 		let _ = self.state.read().await.control_event_tx.send(crate::control_events::ControlEvent::AiReactionFailure {
+			cause_id: vac_core::cause::current(),
 			persona_id: self.persona_label(),
 			observation_datum_id: datum_id,
 			stage: stage.into(),
 			category: category.into(),
+			code: super::failure_diagnostic::provider_code(error),
 			http_status,
 			observed_at: jiff::Timestamp::now().to_string(),
 		});
@@ -844,6 +834,17 @@ impl AiService {
 	}
 
 	async fn react_with_origin(&self, obs: Observation, origin: ReactionOrigin, reserved_permit: Option<tokio::sync::OwnedSemaphorePermit>) -> Result<()> {
+		// 自発的な発話や画面観測など、元の出来事がない反応はここを起点にする。
+		let cause_id = {
+			let data = self.channel_data.read().await;
+			data.iter().rev().find(|datum| datum.get_id() == obs.datum_id).and_then(|datum| datum.cause_id)
+		}
+		.unwrap_or_else(vac_core::cause::next);
+		// The reaction future is large; keep it off the caller's stack.
+		vac_core::cause::scope(Some(cause_id), Box::pin(self.react_in_cause(obs, origin, reserved_permit))).await
+	}
+
+	async fn react_in_cause(&self, obs: Observation, origin: ReactionOrigin, reserved_permit: Option<tokio::sync::OwnedSemaphorePermit>) -> Result<()> {
 		if !claim_reaction_observation(&self.last_claimed_observation_id, obs.datum_id, origin) {
 			log::trace!(
 				"《AI[{}]》 Observation {:?} は処理済みまたは新しい観測に置き換わったためスキップします。",
@@ -936,6 +937,15 @@ impl AiService {
 				})
 		};
 
+		// Only direct microphone observations opt in. Do not promote chat, tools,
+		// autonomous turns or point rewards to broadcaster instructions.
+		let policy = persona.turn_management.as_ref().filter(|tm| tm.enabled)
+			.map(|tm| tm.response_policy).unwrap_or_default();
+		let conversation = policy != ResponsePolicy::Watch && matches!(origin, ReactionOrigin::Observation)
+			&& channel_data.read().await.iter().find(|d| d.get_id() == obs.datum_id).is_some_and(|d| {
+				context::request_class(d).is_none() && (obs.channel == "user"
+					|| d.meta_get("speech_recognition").is_some_and(|m| m["schema"] == "unvac.speech_recognition.v1"))
+			});
 		let speech_floor_wait_started = Instant::now();
 		crate::state::wait_respect_speech_floor_key(&state, respect_speech_floor.as_deref()).await;
 		let speech_floor_wait_ms = if respect_speech_floor.as_deref().is_some_and(|key| !key.trim().is_empty()) {
@@ -952,7 +962,7 @@ impl AiService {
 					observation_is_superseded(&channel_data, &obs)
 				}
 			};
-			if should_discard_superseded_observation(superseded, priority_observation) {
+			if should_discard_superseded_observation(superseded, priority_observation && !conversation) {
 				self.emit_activation_decision(
 					&obs,
 					crate::control_events::AiActivationOutcome::DiscardedSuperseded,
@@ -1090,6 +1100,23 @@ impl AiService {
 			.find(|datum| datum.get_id() == obs.datum_id)
 			.and_then(context::request_class)
 			.map(str::to_string);
+		let mut cue = if conversation {
+			let alias = persona.force_activate_regex_pattern.as_deref().and_then(|pat| decision.activation_pattern(pat));
+			super::reply::cue(&reversed_sources, obs.datum_id, &channel_utterance, alias)
+		} else { Cue::Ordinary };
+		// A filler can have been queued before the answer got its own datum.
+		// The trigger-bounded window alone cannot see that later answer.
+		if cue == Cue::Resume && super::reply::filler(&latest_user_content)
+			&& channel_data.read().await.iter().rev().take_while(|d| d.get_id() > obs.datum_id)
+				.any(|d| d.channel == channel_utterance && !d.content.trim().is_empty()) {
+			cue = Cue::Filler;
+		}
+		if let Some(outcome) = cue.event() {
+			self.emit_activation_decision(&obs, outcome, None, None, None, speech_floor_wait_ms).await;
+			if matches!(cue, Cue::Withdraw | Cue::Filler) {
+				return Ok(());
+			}
+		}
 		let selected_model = model_policy::select_model(
 			&persona,
 			&obs.channel,
@@ -1248,6 +1275,9 @@ impl AiService {
 			explicit_prompt_cache,
 		);
 		if turn_management_enabled {
+			if matches!(origin, ReactionOrigin::Observation) && persona.turn_management.as_ref().is_some_and(|tm| tm.expressive_gestures) {
+				request.input.push(InputItem::message("developer", EXPRESSIVE_GESTURES));
+			}
 			if let Some(episode_context) = episode_memory.lock().await.render_context(SystemTime::now()) {
 				request.input.push(InputItem::message("developer", episode_context));
 			}
@@ -1334,6 +1364,17 @@ impl AiService {
 		for datum in &mut input_datums { datum.input_index += request.input.len(); }
         if let Some(datum) = past_input_datum { input_datums.push(datum); }
 		request.input.extend(dynamic_input);
+		if conversation {
+			if let Some(hint) = cue.instruction(policy) {
+				let concise = persona.turn_management.as_ref().is_some_and(|tm| tm.concise_turns);
+				let instruction = if concise {
+					format!("{hint}\n{}", super::reply::CONCISE_TURNS)
+				} else {
+					hint.to_owned()
+				};
+				request.input.push(InputItem::message("developer", instruction));
+			}
+		}
 		if let ReactionOrigin::Initiative(kind) = origin {
 			let instructions = if kind == InitiativeCandidateKind::OngoingConversation {
 				ONGOING_CONVERSATION_INITIATIVE_INSTRUCTIONS
@@ -1500,11 +1541,11 @@ impl AiService {
 			should_track_speech_freshness(
 				effective_stream,
 				turn_management_enabled,
-				priority_observation,
+				priority_observation && !conversation,
 				request_class.as_deref(),
 				respect_speech_floor.as_deref(),
 			)
-			.then(|| (obs.channel.clone(), obs.datum_id)),
+			.then(|| (obs.channel.clone(), obs.datum_id, conversation.then_some(cue.addressed()))),
 			continuation_gap,
 		)
 		.await;
@@ -1563,6 +1604,9 @@ impl AiService {
 				} else {
 					crate::control_events::AiActivationOutcome::DiscardedUndelivered
 				};
+				if conversation && matches!(outcome, crate::control_events::AiActivationOutcome::DiscardedSuperseded) {
+					self.emit_activation_decision(&obs, crate::control_events::AiActivationOutcome::WaitingForReply, None, None, None, speech_floor_wait_ms).await;
+				}
 				if let Some(id) = stream_datum_id {
 					state.read().await.update_channel_datum_content_by_id(id, String::new()).await;
 				}
@@ -1692,6 +1736,7 @@ impl AiService {
 				.await
 				.control_event_tx
 				.send(crate::control_events::ControlEvent::AiTurnDecision {
+					cause_id: vac_core::cause::current(),
 					persona_id: persona_label.clone(),
 					observation_channel: obs.channel.clone(),
 					observation_datum_id: obs.datum_id,
@@ -1868,9 +1913,6 @@ pub async fn spawn_all(
 	conf: &super::config::AiConf,
 	state: SharedState,
 	tx: broadcast::Sender<Observation>,
-	twitch_eventsub: Option<Arc<TwitchEventSubConfig>>,
-	twitch_moderator: Option<Arc<TwitchModeratorConfig>>,
-	twitch_default_broadcaster_login: Option<String>,
 ) -> Result<Vec<tokio::task::JoinHandle<()>>> {
 	let mut handles = Vec::new();
 	let mut runtimes: Vec<AiRuntime> = Vec::new();
@@ -1891,9 +1933,6 @@ pub async fn spawn_all(
 		let svc = AiService::new(
 			p.clone(),
 			state.clone(),
-			twitch_eventsub.clone(),
-			twitch_moderator.clone(),
-			twitch_default_broadcaster_login.clone(),
 			paused_flag,
 			usage,
 		)
@@ -2532,6 +2571,11 @@ fn ai_response_datum(channel_utterance: String, content: String, persona_label: 
 		.with_meta("persona_id", persona_label)
 }
 
+/// 流れの途中で提供元が送ってきたエラー。種類を後で見分けられるよう、code を残す。
+fn stream_failure(error: Option<crate::ai::openai_responses::types::response::ErrorObject>) -> anyhow::Error {
+	crate::ai::openai_responses::ResponsesClientError::in_stream(error).into()
+}
+
 /// χ-5: Responses API の streaming / non-stream を共通 tool-loop で駆動する。
 ///
 /// - streaming: `create_stream` で SSE を読み、`OutputTextDelta` で live 表示を更新、
@@ -2553,7 +2597,7 @@ async fn drive_responses_tool_loop(
 	channel_utterance: &str,
 	persona_label: &str,
 	stream_turn_manager: bool,
-	freshness_origin: Option<(String, u64)>,
+	freshness_origin: Option<(String, u64, Option<bool>)>,
 	continuation_gap: Option<std::time::Duration>,
 ) -> Result<ToolLoopOutput> {
 	const MAX_TOOL_ROUNDS: usize = 8;
@@ -2564,14 +2608,18 @@ async fn drive_responses_tool_loop(
 	let mut stream_visible_content = String::new();
 	let mut usage = ToolLoopUsage::default();
 	let speech_utterance_id = format!("{persona_label}:{}", jiff::Timestamp::now());
-	if let Some((channel, observation_id)) = freshness_origin {
+	if let Some((channel, observation_id, conversational_cue)) = freshness_origin {
+		let keep_on_filler = conversational_cue.unwrap_or(false);
 		let shared = state.read().await;
 		let data = shared.channel_data.read().await;
 		let guard = shared
 			.speech_scheduler
 			.playback
-			.register_freshness(&speech_utterance_id, channel.clone(), observation_id);
+			.register_reply(&speech_utterance_id, channel.clone(), observation_id, keep_on_filler);
 		guard.set_continuation_gap(continuation_gap);
+		if conversational_cue.is_some() {
+			guard.yield_between_sentences();
+		}
 		// Registration and the already-arrived-input check share the channel lock
 		// with publication, so an input cannot fall between those two operations.
 		if let Some(newer) = data.iter().rev().find(|datum| {
@@ -2579,8 +2627,9 @@ async fn drive_responses_tool_loop(
 				&& datum.get_id() > observation_id
 				&& datum.has_flag(ChannelDatum::FLAG_IS_FINAL)
 				&& !datum.is_preflight_probe()
+				&& !(keep_on_filler && super::reply::filler(&datum.content))
 		}) {
-			shared.speech_scheduler.playback.observe_final(&channel, newer.get_id());
+			shared.speech_scheduler.playback.observe_text(&channel, newer.get_id(), &newer.content);
 		}
 		if guard.is_cancelled() {
 			log::debug!("《AI[{persona_label}]》 speech already superseded before generation");
@@ -2615,7 +2664,7 @@ async fn drive_responses_tool_loop(
 			// が届けばそちらを優先して使うが、届かないサーバ実装への保険として持っておく）。
 			let mut fc_args_accum: HashMap<String, String> = HashMap::new();
 			let mut finalized: Option<crate::ai::openai_responses::types::response::Response> = None;
-			let mut failure: Option<String> = None;
+			let mut failure: Option<anyhow::Error> = None;
 			let mut ev_count: usize = 0;
 			let mut turn_decoder = stream_turn_manager.then(TurnStreamDecoder::default);
 			let mut speech_segmenter = stream_turn_manager.then(SpeechSegmenter::default);
@@ -2651,14 +2700,14 @@ async fn drive_responses_tool_loop(
 							let update = match decoder.push(&delta) {
 								Ok(update) => update,
 								Err(error) => {
-									failure = Some(format!("Turn Manager stream decode error: {error}"));
+									failure = Some(anyhow!("Turn Manager stream decode error: {error}"));
 									break;
 								}
 							};
 							let speech_allowed = matches!(update.action.as_deref(), Some("respond" | "react" | "close"));
 							if speech_allowed {
 								if !update.speak.starts_with(&stream_visible_content) {
-									failure = Some("Turn Manager の visible speak が既存の字幕接頭辞を書き換えました".to_string());
+									failure = Some(anyhow!("Turn Manager の visible speak が既存の字幕接頭辞を書き換えました"));
 									break;
 								}
 								let newly_visible = update.speak[stream_visible_content.len()..].to_string();
@@ -2722,19 +2771,14 @@ async fn drive_responses_tool_loop(
 						break;
 					}
 					Ok(StreamEvent::Failed { response }) => {
-						let err = response
-							.error
-							.as_ref()
-							.and_then(|e| e.message.clone())
-							.unwrap_or_else(|| "unknown".to_string());
-						failure = Some(format!("response.failed: {err}"));
+						failure = Some(stream_failure(response.error));
 					}
 					Ok(StreamEvent::Error { error }) => {
-						failure = Some(format!("stream error: code={:?} message={:?}", error.code, error.message));
+						failure = Some(stream_failure(Some(error)));
 					}
 					Ok(_) => {}
 					Err(e) => {
-						failure = Some(format!("stream decode error: {e}"));
+						failure = Some(e.into());
 						break;
 					}
 				}
@@ -2749,8 +2793,8 @@ async fn drive_responses_tool_loop(
 				finalized.is_some(),
 				failure
 			);
-			if let Some(msg) = failure {
-				bail!("《AI[{persona_label}]》 Responses SSE で失敗: {msg}");
+			if let Some(error) = failure {
+				return Err(error.context(format!("《AI[{persona_label}]》 Responses SSE で失敗")));
 			}
 			let Some(mut resp) = finalized else {
 				bail!("《AI[{persona_label}]》 Responses SSE が Completed/Incomplete を受信しないまま終了しました。（events={ev_count}）");
@@ -3000,12 +3044,20 @@ fn make_client(conf: &AiPersonaConf) -> Result<ResponsesClient> {
 
 #[cfg(not(feature="desktop-native-review"))]
 fn make_production_client(conf: &AiPersonaConf) -> Result<ResponsesClient> {
+	if conf.api_key_source == Some(super::config::KeySource::ChatGpt) {
+		// API キーの経路へは切り替えない。使った分の払い先が変わってしまう。
+		anyhow::ensure!(Provider::of_persona(conf) == Provider::OpenAi, "ChatGPT のプランでは OpenAI のモデルだけ使えます");
+		return Ok(ResponsesClient::new(ResponsesClientConfig::default())?.with_chatgpt());
+	}
 	let api_key = super::resolve_ai_key(conf)?;
 	let Some(api_key) = api_key else {
 		bail!(
    "AIのAPIキーが未設定です。選択中のサービスの環境変数またはキーファイルを確認してください。"
   );
 	};
+	if let Some(url) = conf.server_url.as_deref() {
+		return Ok(ResponsesClient::new(ResponsesClientConfig::default())?.with_own_server(super::own_server::OwnServer::new(url, api_key)?));
+	}
 	let primary = Provider::for_model(conf.model.as_deref().unwrap_or_default());
 	let mut client = ResponsesClient::new(ResponsesClientConfig::default())?.with_key(primary, api_key);
 	for provider in conf.openai_model_policy.as_ref().map(|p| p.model.as_str()).into_iter()
@@ -3085,7 +3137,7 @@ mod chi6_resolver_tests {
 			enabled: true, interval_secs: 1, startup_grace_secs: 0, idle_secs: 0,
 			min_interval_secs: 0, max_attempts_per_hour: 1, max_speeches_per_hour: 2,
 		});
-		let mut service = AiService::new(persona, state.clone(), None, None, None,
+		let mut service = AiService::new(persona, state.clone(),
 			Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
 		service.client = ResponsesClient::new(ResponsesClientConfig { api_key: "local-test".into(), base_url: "http://127.0.0.1:9".into(), ..Default::default() }).unwrap();
 		let mut events = state.read().await.control_event_tx.subscribe();
@@ -3162,7 +3214,7 @@ mod chi6_resolver_tests {
 			enabled: true, interval_secs: 1, startup_grace_secs: 0, idle_secs: 0,
 			min_interval_secs: 600, max_attempts_per_hour: 1, max_speeches_per_hour: 2,
 		});
-		let mut service = AiService::new(persona, state.clone(), None, None, None,
+		let mut service = AiService::new(persona, state.clone(),
 			Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
 		// Observe the actual dispatch without relying on the OS refusing port 9
 		// quickly enough under load. A local 400 completes the failure path.
@@ -3234,7 +3286,7 @@ mod chi6_resolver_tests {
 			enabled: true, interval_secs: 1, startup_grace_secs: 0, idle_secs: 0,
 			min_interval_secs: 0, max_attempts_per_hour: 4, max_speeches_per_hour: 2,
 		});
-		let mut service = AiService::new(persona, state.clone(), None, None, None,
+		let mut service = AiService::new(persona, state.clone(),
 			Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
 		// Even if admission regresses, this test cannot contact the real API.
 		service.client = ResponsesClient::new(ResponsesClientConfig { api_key: "local-test".into(), base_url: "http://127.0.0.1:9".into(), ..Default::default() }).unwrap();
@@ -3281,6 +3333,7 @@ mod chi6_resolver_tests {
 			api_key_file: None,
 			api_key_env: None,
 			api_key_source: None,
+			server_url: None,
 			model: Some("gpt-5-mini".to_string()),
 			openai_model_policy: None,
 			custom_instructions: None,

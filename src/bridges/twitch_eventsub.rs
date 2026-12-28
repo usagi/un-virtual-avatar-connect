@@ -235,79 +235,36 @@ struct ResolvedResources {
 
 /// 購読キュー（sub_type, version, condition）を組み立てる。
 ///
-/// - `event_types` が非空 → 明示指定を使う（channel_points は `channel_points_reward_id` で展開、
-///   空なら自動列挙）。
+/// - `event_types` が非空 → 明示指定を使う。
 /// - 空 → `conf.twitch.eventsub` の bool トグルから既定セットを使う（V1 同等）。
-async fn build_subscription_queue(entry: &FlowgraphTwitchEventsubIngress, res: &ResolvedResources) -> Result<(Vec<(String, String, Value)>, Vec<String>)> {
- build_subscription_queue_with_rewards(entry, res, || crate::twitch::eventsub::helix_list_custom_reward_ids(&res.client_id, &res.access_token, &res.broadcaster_id)).await
-}
-
-async fn build_subscription_queue_with_rewards<F, Fut>(entry: &FlowgraphTwitchEventsubIngress, res: &ResolvedResources, lookup: F) -> Result<(Vec<(String, String, Value)>, Vec<String>)>
-where F: FnOnce() -> Fut, Fut: std::future::Future<Output=Result<Vec<String>>> {
-
- let mut preparation_failures = Vec::new();
-	let mut out: Vec<(String, String, Value)> = Vec::new();
-
-	if !entry.event_types.is_empty() {
-		// 明示: event_types プロパティ主導
-		let has_points = entry
-			.event_types
-			.iter()
-			.any(|s| s.trim() == "channel.channel_points_custom_reward_redemption.add");
-		for (t, v, cond) in crate::twitch::eventsub::explicit_subscription_queue(&entry.event_types, &res.broadcaster_id) {
-			if t == "channel.channel_points_custom_reward_redemption.add" {
-				continue; // 下で個別処理
-			}
-			out.push((t, v.to_string(), cond));
-		}
-		if has_points && res.channel_points_available {
-			let reward_ids = if !entry.channel_points_reward_id.trim().is_empty() {
-				vec![entry.channel_points_reward_id.trim().to_string()]
-			} else {
-				match lookup().await {
- Ok(ids) => ids,
- Err(error) => { preparation_failures.push(format!("チャネポ報酬一覧を取得できません: {error}")); Vec::new() }
-}
-			};
-			for rid in reward_ids {
-				out.push((
-					"channel.channel_points_custom_reward_redemption.add".into(),
-					"1".into(),
-					json!({
-						"broadcaster_user_id": res.broadcaster_id,
-						"reward_id": rid,
-					}),
-				));
-			}
-		}
+///
+/// 報酬は `reward_id` を絞らない限り、1つの購読でチャンネルの全部を受け取る。
+/// 後から作った報酬も、つなぎ直さずに届く。
+fn build_subscription_queue(entry: &FlowgraphTwitchEventsubIngress, res: &ResolvedResources) -> Vec<(String, String, Value)> {
+	const POINTS: &str = "channel.channel_points_custom_reward_redemption.add";
+	let explicit = !entry.event_types.is_empty();
+	let mut out: Vec<(String, String, Value)> = if explicit {
+		crate::twitch::eventsub::explicit_subscription_queue(&entry.event_types, &res.broadcaster_id)
+			.into_iter()
+			.filter(|(t, _, _)| t != POINTS)
+			.map(|(t, v, cond)| (t, v.to_string(), cond))
+			.collect()
 	} else {
-		// 既定: conf.twitch.eventsub の bool を踏襲
-		for (t, v, cond) in crate::twitch::eventsub::default_subscription_queue_from_cfg(&res.es_cfg, &res.broadcaster_id) {
-			out.push((t.to_string(), v.to_string(), cond));
-		}
-		// channel_points は V1 と同じルール（reward_id 指定 / 空なら自動列挙）
-		if res.es_cfg.channel_points && res.channel_points_available {
-			let reward_ids = match &res.es_cfg.channel_points_reward_id {
-				Some(rid) if !rid.trim().is_empty() => vec![rid.trim().to_string()],
-				_ => match lookup().await {
- Ok(ids) => ids,
- Err(error) => { preparation_failures.push(format!("チャネポ報酬一覧を取得できません: {error}")); Vec::new() }
-},
-			};
-			for rid in reward_ids {
-				out.push((
-					"channel.channel_points_custom_reward_redemption.add".into(),
-					"1".into(),
-					json!({
-						"broadcaster_user_id": res.broadcaster_id,
-						"reward_id": rid,
-					}),
-				));
-			}
-		}
+		crate::twitch::eventsub::default_subscription_queue_from_cfg(&res.es_cfg, &res.broadcaster_id)
+			.into_iter()
+			.map(|(t, v, cond)| (t.to_string(), v.to_string(), cond))
+			.collect()
+	};
+	let (wanted, reward_id) = if explicit {
+		(entry.event_types.iter().any(|t| t.trim() == POINTS), entry.channel_points_reward_id.as_str())
+	} else {
+		(res.es_cfg.channel_points, res.es_cfg.channel_points_reward_id.as_deref().unwrap_or_default())
+	};
+	if wanted && res.channel_points_available {
+		out.push((POINTS.into(), "1".into(), crate::twitch::eventsub::reward_condition(&res.broadcaster_id, reward_id)));
 	}
 	ensure_stream_perception_subscriptions(&mut out, &res.broadcaster_id);
-	Ok((out, preparation_failures))
+	out
 }
 
 /// AI配信知覚の基礎状態に必要な3種を、他のイベント選択とは独立して必須購読にする。
@@ -482,10 +439,11 @@ async fn session_loop(
 		log::warn!("《Flowgraph/EventSub》 node={} Helix配信状態同期に失敗: {error}", entry.node_id);
 	}
 
-	let (queue, mut subscription_failures) = build_subscription_queue(entry, &res).await?;
- let requested = queue.len() + subscription_failures.len();
+	let queue = build_subscription_queue(entry, &res);
+	let mut subscription_failures: Vec<String> = Vec::new();
+	let requested = queue.len() + subscription_failures.len();
 	record_capability_status(runtime_health, issue_key, entry, res.channel_points_available).await;
-	let (mut ws_stream, _) = tokio_tungstenite::connect_async(crate::twitch::eventsub::EVENTSUB_WS)
+	let (mut ws_stream, _) = tokio_tungstenite::connect_async(crate::twitch::oauth::endpoint(crate::twitch::eventsub::EVENTSUB_WS))
 		.await
 		.map_err(|e| anyhow!("EventSub WebSocket 接続失敗: {}", e))?;
 
@@ -694,7 +652,11 @@ async fn handle_notification(
 		});
 	}
 
+	let cause_id = Some(vac_core::cause::next());
+	let recap = state.read().await.recap.clone();
+	recap.event(v["metadata"]["message_id"].as_str().unwrap_or_default(), &sub_type, &event, &actor_name, cause_id);
 	let ev = TriggerEvent::new(node_id)
+		.with_cause(cause_id)
 		.with_exec("__trigger__")
 		.with_override("__event_type__", SocketValue::String(sub_type.clone()))
 		.with_override("__actor_name__", SocketValue::String(actor_name))
@@ -705,6 +667,7 @@ async fn handle_notification(
 	trigger.send(ev).map_err(|e| anyhow!("TriggerHandle::send failed: {}", e))?;
 	let control_event_tx = state.read().await.control_event_tx.clone();
 	let _ = control_event_tx.send(crate::control_events::ControlEvent::TwitchEventSubReceived {
+		cause_id,
 		node_id: node_id.to_string(),
 		event_type: sub_type,
 		broadcaster_login: broadcaster_login.to_string(),
@@ -982,33 +945,30 @@ mod capability_tests {
  fn resources(available: bool) -> ResolvedResources {
   ResolvedResources {channel_points_available:available,client_id:String::new(),access_token:String::new(),broadcaster_login:"normal".into(),broadcaster_id:"1".into(),es_cfg:toml::from_str("").unwrap()}
  }
- #[tokio::test]
- async fn normal_broadcaster_skips_reward_http_and_preserves_other_events() {
+ #[test]
+ fn normal_broadcaster_skips_reward_http_and_preserves_other_events() {
   for explicit in [true,false] {
    let mut e=entry(); if !explicit {e.event_types.clear();}
-   let (queue, failures)=build_subscription_queue(&e,&resources(false)).await.unwrap();
-   assert!(failures.is_empty());
+   let queue=build_subscription_queue(&e,&resources(false));
    assert!(!queue.iter().any(|(t,_,_)|t.contains("channel_points")));
    for expected in ["channel.follow","channel.raid","stream.online","stream.offline","channel.update"] {assert!(queue.iter().any(|(t,_,_)|t==expected),"{expected}");}
   }
  }
- #[tokio::test]
- async fn explicit_reward_is_skipped_without_network_for_normal_broadcaster() {
+ #[test]
+ fn explicit_reward_is_skipped_without_network_for_normal_broadcaster() {
   let mut e=entry();e.channel_points_reward_id="reward".into();
-  assert!(!build_subscription_queue(&e,&resources(false)).await.unwrap().0.iter().any(|(t,_,_)|t.contains("channel_points")));
-  assert!(build_subscription_queue(&e,&resources(true)).await.unwrap().0.iter().any(|(t,_,c)|t.contains("channel_points") && c["reward_id"]=="reward"));
+  assert!(!build_subscription_queue(&e,&resources(false)).iter().any(|(t,_,_)|t.contains("channel_points")));
+  assert!(build_subscription_queue(&e,&resources(true)).iter().any(|(t,_,c)|t.contains("channel_points") && c["reward_id"]=="reward"));
  }
- #[tokio::test]
- async fn reward_failure_does_not_discard_follow_and_raid() {
-  let (queue, failures)=build_subscription_queue_with_rewards(&entry(),&resources(true), || async {Err(anyhow!("HTTP 403 missing scope"))}).await.unwrap();
-  assert_eq!(failures.len(),1);
-  assert!(queue.iter().any(|(t,_,_)|t=="channel.follow"));
-  assert!(queue.iter().any(|(t,_,_)|t=="channel.raid"));
- }
- #[tokio::test]
- async fn unavailable_reward_lookup_is_never_invoked() {
-  let (queue,failures)=build_subscription_queue_with_rewards(&entry(),&resources(false), || async {panic!("ineligible account must not call rewards API")}).await.unwrap();
-  assert!(!queue.is_empty());assert!(failures.is_empty());
+ #[test]
+ fn one_subscription_covers_every_reward_including_later_ones() {
+  for explicit in [true,false] {
+   let mut e=entry(); if !explicit {e.event_types.clear();}
+   let queue=build_subscription_queue(&e,&resources(true));
+   let points:Vec<_>=queue.iter().filter(|(t,_,_)|t.contains("channel_points")).collect();
+   assert_eq!(points.len(),1);
+   assert_eq!(points[0].2,json!({"broadcaster_user_id":"1"}));
+  }
  }
  #[tokio::test]
  async fn mixed_starter_is_quiet_and_specific_request_gets_local_warning() {

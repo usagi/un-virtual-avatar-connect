@@ -128,5 +128,11 @@ pub(crate) async fn summarize_overflow_turns(
 		.await
 		.map_err(|e| anyhow::anyhow!("{e}"))
 		.context("overflow summary: Responses create")?;
-	extract_output_text(&res).context("overflow summary: 空の応答")
+	#[cfg(test)]
+    if std::env::var("VAC_REPLAY_SUMMARY").as_deref()==Ok("1") {
+        if let Some(u)=res.usage.as_ref(){
+            println!("SUMMARY {} {}",u.input_tokens,u.output_tokens);
+        }
+    }
+    extract_output_text(&res).context("overflow summary: 空の応答")
 }

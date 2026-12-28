@@ -11,5 +11,5 @@ rosc = "0.11.4"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 tokio = { version = "1.52", features = ["macros", "net", "rt"] }
-un-motion-frame = "1.1.0"
-un-motion-frame-zenoh = { version = "1.0.0", default-features = false }
+un-motion-frame.workspace = true
+un-motion-frame-zenoh = { workspace = true }

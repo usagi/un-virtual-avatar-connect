@@ -96,7 +96,7 @@ impl MigrationReport {
 
 	pub fn as_notes_md(&self) -> String {
 		let mut s = String::from(
-			"# Migration Notes\n\nこのファイルは `virtual-avatar-connect-cli <conf.toml> --migrate` によって自動生成されました。\n\n",
+			"# Migration Notes\n\nこのファイルは `un-connect-cli <conf.toml> --migrate` によって自動生成されました。\n\n",
 		);
 		s.push_str(&format!(
 			"- converted: {}\n- warnings: {}\n- errors: {}\n- files written: {}\n\n",
@@ -257,7 +257,7 @@ fn migrate_conf_with_base(input_toml: &str, out_dir: &Path, strict: bool, source
 	let header = "# =========================================================================\n\
 	              #  Migrated conf.toml (v2)\n\
 	              # =========================================================================\n\
-	              # `virtual-avatar-connect-cli <conf.toml> --migrate` によって自動生成されました。\n\
+	              # `un-connect-cli <conf.toml> --migrate` によって自動生成されました。\n\
 	              # `MIGRATION-NOTES.md` で変換結果の詳細を確認し、必要に応じて手動調整してください。\n\
 	              # =========================================================================\n\n";
 	let conf_path = out_dir.join("conf.toml");

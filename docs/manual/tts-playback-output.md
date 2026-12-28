@@ -37,3 +37,9 @@ EpisodeMemoryも実再生本文を参照する。生成した全文が再生本�
 AIの通常返答では、`tts_lifecycle` の `observation_channel` と `observation_datum_id` が元の入力を示します。同じ起動セッションの `ai_activation_decision` とこの2項目で照合でき、音声片どうしは `utterance_id` でまとめられます。新しい入力で返答を取り消しても、このIDは元の入力を保持します。置き換えた新入力のIDではありません。通常のチャット読み上げなど、AIの入力対応が登録されていない発話では項目を省略します。追加前のログにも項目はないため、近い時刻だけで対応を断定しないでください。
 
 `tts_lifecycle`の`dropped.error`には既存の`reason`と`wait_ms`に加え、`stage`と`segment_index`を記録します。`stage=queue`は選択前、`synthesis`は合成結果待ち、`speech_floor`は配信者の発話権解放待ち、`before_playback`は再生直前、`playback_commit`は再生確定処理です。段階は破棄が検出された場所であり、その段階で`wait_ms`全体を過ごした意味ではありません。発話本文は含めません。期限切れや後続発話による置換という`reason`を段階で上書きしません。
+
+## AI 共演者の口を再生に合わせる
+
+Flowgraph の「TTS: Speak」で、共演者の UNA に合わせて `Lip-sync UNMF/Z Base Key` と `Lip-sync Target Link ID` を指定します。Base Key が空欄なら口形は送信しません。自分と共演者の受信 ID は分けてください。
+
+`Lip-sync Expression` の既定は従来の `JawOpen` です。自動口形に対応した UNA では `viseme:auto` を指定すると、五母音と閉唇の信号を受信側でアバターの口形に割り当てます。手動で指定する場合は `vrc.v_*` に `viseme:vrc`、`Fcl_MTH_*` に `viseme:fcl` を使います。UNMotion アプリの別途起動は不要です。

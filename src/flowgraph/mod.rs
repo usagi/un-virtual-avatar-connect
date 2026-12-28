@@ -17,6 +17,7 @@ mod asset_portability_tests;
 mod dictionary_command_tests;
 pub mod config;
 pub mod docs;
+pub mod document;
 pub mod engine;
 pub mod trigger_receipt;
 pub mod fixture_runner;

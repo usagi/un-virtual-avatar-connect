@@ -1,14 +1,13 @@
-//! UNMF/Z data plane の Zenoh transport 設定。
+//! UNLink transport. Legacy UNMF/Z settings retain their serialized keys.
 //!
-//! key expression と接続経路は別の責務として扱う。既定は Zenoh の自動探索を
-//! そのまま維持し、LAN 利用時だけ publisher の listen endpoint と subscriber の
-//! connect endpoint を追加する。
+//! 旧TCP宛先は保存し、接続時に再設定を要求する。
 
+use un_motion_frame_zenoh::local::{self, Lan, Place, Role};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
-use un_motion_frame_zenoh::{ZenohSessionBackend, ZenohSessionConfig, ZenohSubscriberBackend};
+use un_motion_frame_zenoh::{ZenohSessionBackend, ZenohSubscriberBackend};
 
 pub const DEFAULT_UNMFZ_TCP_PORT: u16 = 47_447;
 
@@ -65,7 +64,7 @@ pub struct UnmfzTransportSnapshot {
 	pub connect_endpoints: Vec<String>,
 }
 
-/// UNVACプロセス内のUNMF/Z publisher / subscriberで共有するZenoh session。
+/// UNVACプロセス内のUNMF/Z publisher / subscriberで共有するUNLink session。
 ///
 /// 複数FlowgraphノードやAvatarLinkが同じlisten portを重複bindしないよう、sessionは
 /// 初回利用時に一度だけ開く。各backendはcloneした同一session handleを使う。
@@ -73,31 +72,16 @@ pub struct UnmfzTransportSnapshot {
 pub struct UnmfzTransportRuntime {
 	config: UnmfzTransportConf,
 	session: Arc<SharedSession>,
+	place: Place,
+	subjects: Arc<HashMap<String, Option<String>>>,
 }
 
 #[derive(Default)]
-struct SharedSession(Mutex<Option<zenoh::Session>>);
+struct SharedSession(Mutex<Option<un_link_session::Session>>);
 
 impl SharedSession {
-	fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<zenoh::Session>>> {
+	fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<un_link_session::Session>>> {
 		self.0.lock()
-	}
-}
-
-impl Drop for SharedSession {
-	fn drop(&mut self) {
-		// Zenoh 1.9 Session::drop calls close().wait(), even after an explicit close.
-		// Actix workers use a current-thread runtime, which cannot run that blocking close.
-		let current_thread = tokio::runtime::Handle::try_current()
-			.is_ok_and(|handle| handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread);
-		if current_thread {
-			let session = self.0.get_mut().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
-			if let Some(session) = session {
-				if std::thread::spawn(move || drop(session)).join().is_err() {
-					log::error!("UNMF/Z session disposal thread panicked");
-				}
-			}
-		}
 	}
 }
 
@@ -118,8 +102,31 @@ impl UnmfzTransportRuntime {
 		Self {
 			config,
 			session: Arc::new(SharedSession::default()),
+			subjects: Arc::default(),
+			#[cfg(not(test))]
+			place: Place::shared(),
+			#[cfg(test)]
+			place: Place::new(format!("unc-test-{}", std::process::id()), 8).unwrap(),
 		}
 	}
+
+    pub(crate) fn with_subjects<'a>(mut self, specs: impl Iterator<Item=&'a crate::conf::AvatarLinkUnmfzSpec>) -> Self {
+        let map=Arc::make_mut(&mut self.subjects);
+        for spec in specs {
+            let key=spec.base_key_expr.trim().trim_end_matches('/').to_owned();
+            map.entry(key).and_modify(|old| {
+                if old != &spec.subject_id { *old=None; }
+            }).or_insert_with(||spec.subject_id.clone());
+        }
+        self
+    }
+
+    pub(crate) fn check_subject(&self,key:&str,id:&str)->Result<(),String>{
+        if self.subjects.get(key).and_then(|s|s.as_deref())!=Some(id) {
+            return Err("UNLink companion binding does not match the selected AvatarLink".into());
+        }
+        Ok(())
+    }
 
 	pub fn snapshot(&self) -> UnmfzTransportSnapshot {
 		self.config.snapshot()
@@ -133,13 +140,22 @@ impl UnmfzTransportRuntime {
 		self.session().map(ZenohSubscriberBackend::from_session)
 	}
 
-	fn session(&self) -> Result<zenoh::Session, String> {
+	fn session(&self) -> Result<un_link_session::Session, String> {
 		let mut session = self.session.lock().map_err(|_| "UNMF/Z session lock poisoned".to_string())?;
 		if let Some(session) = session.as_ref() {
 			return Ok(session.clone());
 		}
-		let backend = ZenohSessionBackend::open(&self.config.session_config()).map_err(|error| error.to_string())?;
-		let opened = backend.session().clone();
+		let lan = self.config.lan();
+		if !lan.listen.is_empty() || !lan.connect.is_empty() {
+			return Err("Legacy TCP is unavailable. Disable unmfz.listen and unmfz.connect for local UNLink.".into());
+		}
+		// This shared session also publishes. Without a seat, receive-only peers
+		// cannot reach us even though opening the session itself succeeded.
+		let opened = local::open_in(&self.place, &[], Role::Sender, Some(&lan)).map_err(|e| e.to_string())?;
+		if opened.seat.is_none() {
+			return Err(opened.refused.map_or_else(|| "UNMF/Z: no free local sender seat".into(), |e| e.to_string()));
+		}
+		let opened = opened.session;
 		*session = Some(opened.clone());
 		Ok(opened)
 	}
@@ -172,29 +188,12 @@ impl UnmfzTransportConf {
 		Ok(())
 	}
 
-	pub fn publisher_session_config(&self) -> ZenohSessionConfig {
-		match self.listen_endpoint() {
-			Some(endpoint) => ZenohSessionConfig::default().with_listen_endpoint(endpoint),
-			None => ZenohSessionConfig::default(),
+	fn lan(&self) -> Lan {
+		Lan {
+			listen: self.listen_endpoint().into_iter().collect(),
+			connect: self.connect_endpoints(),
+			..Lan::default()
 		}
-	}
-
-	pub fn subscriber_session_config(&self) -> ZenohSessionConfig {
-		self.connect_endpoints()
-			.into_iter()
-			.fold(ZenohSessionConfig::default(), |config, endpoint| {
-				config.with_connect_endpoint(endpoint)
-			})
-	}
-
-	pub fn session_config(&self) -> ZenohSessionConfig {
-		let config = match self.listen_endpoint() {
-			Some(endpoint) => ZenohSessionConfig::default().with_listen_endpoint(endpoint),
-			None => ZenohSessionConfig::default(),
-		};
-		self.connect_endpoints()
-			.into_iter()
-			.fold(config, |config, endpoint| config.with_connect_endpoint(endpoint))
 	}
 
 	pub fn snapshot(&self) -> UnmfzTransportSnapshot {
@@ -208,22 +207,21 @@ impl UnmfzTransportConf {
 		};
 		UnmfzTransportSnapshot {
 			mode,
-			automatic_discovery: true,
+			automatic_discovery: false,
 			listen_endpoint,
 			connect_endpoints,
 		}
 	}
 
 	fn listen_endpoint(&self) -> Option<String> {
-		self.listen
-			.enabled
+		(self.listen.enabled && !self.listen.ip.is_loopback())
 			.then(|| format!("tcp/{}", SocketAddr::new(self.listen.ip, self.listen.port)))
 	}
 
 	fn connect_endpoints(&self) -> Vec<String> {
 		self.connect
 			.iter()
-			.filter(|endpoint| endpoint.enabled)
+			.filter(|endpoint| endpoint.enabled && !endpoint.ip.is_loopback())
 			.map(|endpoint| format!("tcp/{}", SocketAddr::new(endpoint.ip, endpoint.port)))
 			.collect()
 	}
@@ -235,12 +233,8 @@ mod tests {
 
 	#[tokio::test(flavor = "current_thread")]
 	async fn shared_session_can_be_dropped_on_http_worker_runtime() {
-		let mut config = zenoh::Config::default();
-		config.insert_json5("scouting/multicast/enabled", "false").unwrap();
-		config.insert_json5("listen/endpoints", "[]").unwrap();
 		let session = std::thread::spawn(move || {
-			use zenoh::Wait as _;
-			zenoh::open(config).wait().unwrap()
+			un_link_session::isolated().unwrap()
 		})
 		.join()
 		.unwrap();
@@ -252,13 +246,28 @@ mod tests {
 	}
 
 	#[test]
-	fn default_preserves_automatic_discovery() {
+	fn legacy_loopback_uses_local_transport_without_rewriting_the_document() {
+		let mut config = UnmfzTransportConf::default();
+		config.listen.enabled = true;
+		config.listen.ip = "127.0.0.1".parse().unwrap();
+		config.connect.push(UnmfzConnectConf { enabled: true, ip: "::1".parse().unwrap(), port: 47447 });
+		assert_eq!(config.snapshot().mode, "automatic");
+		assert!(config.lan().connect.is_empty() && config.lan().listen.is_empty());
+		assert!(config.listen.enabled && config.connect[0].enabled);
+		config.connect[0].ip = "192.0.2.1".parse().unwrap();
+		assert_eq!(config.snapshot().mode, "connect");
+		assert!(UnmfzTransportRuntime::new(config).session().is_err());
+	}
+
+	#[test]
+	fn default_local_only() {
+		assert!(!UnmfzTransportConf::default().snapshot().automatic_discovery);
 		let config = UnmfzTransportConf::default();
 		assert_eq!(config.snapshot().mode, "automatic");
 		assert_eq!(config.snapshot().listen_endpoint, None);
 		assert!(config.snapshot().connect_endpoints.is_empty());
-		assert_eq!(config.publisher_session_config().listen_endpoints(), None);
-		assert_eq!(config.subscriber_session_config().connect_endpoints(), None);
+		assert!(config.lan().listen.is_empty());
+		assert!(config.lan().connect.is_empty());
 	}
 
 	#[test]
@@ -283,20 +292,13 @@ mod tests {
 			],
 		};
 		config.validate().unwrap();
-		assert_eq!(
-			config.publisher_session_config().listen_endpoints(),
-			Some(["tcp/0.0.0.0:47447".to_owned()].as_slice())
-		);
-		assert_eq!(
-			config.subscriber_session_config().connect_endpoints(),
-			Some(["tcp/192.0.2.10:47447".to_owned(), "tcp/192.0.2.11:47448".to_owned()].as_slice())
-		);
-		let shared = config.session_config();
-		assert_eq!(shared.listen_endpoints(), Some(["tcp/0.0.0.0:47447".to_owned()].as_slice()));
-		assert_eq!(
-			shared.connect_endpoints(),
-			Some(["tcp/192.0.2.10:47447".to_owned(), "tcp/192.0.2.11:47448".to_owned()].as_slice())
-		);
+		let shared = config.lan();
+		assert_eq!(shared.listen, ["tcp/0.0.0.0:47447"]);
+		assert_eq!(shared.connect, ["tcp/192.0.2.10:47447", "tcp/192.0.2.11:47448"]);
+		assert!(!shared.discover && !shared.announce);
+		let snapshot = config.snapshot();
+		assert_eq!(snapshot.listen_endpoint.as_ref(), shared.listen.first());
+		assert_eq!(snapshot.connect_endpoints, shared.connect);
 	}
 
 	#[test]

@@ -1,10 +1,8 @@
-# Virtual Avatar Connect — Manual (v2)
+# U.N. Connect — 機能別マニュアル
 
-VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹介、読み上げ、AI共演者など、使いたい機能から始められます。AIを使わずに利用することもできます。
+画面の使い方は [取扱説明書](../manual.ja.md) にあります。ここには、設定ファイル、配線（Flowgraph）、ノード、外からの操作など、仕組みを組む人のための説明を置いています。
 
-初めて使う場合は [Quickstart](./quickstart.md) の「最初に、使いたいことを選ぶ」から進んでください。既存設定の移行は [v1からの移行手順](./v1-to-v2-migration.md)、独自の処理を組む場合は [Flowgraph Composition](./flowgraph-composition.md) と [Node Catalog](./node-catalog.md) を参照してください。
-
-本マニュアルは v2 の使い方と利用可能なノード一覧の**正本**です。v2の型付きノード・接続による実行構造は、後半の「v2 アーキテクチャの前提」で説明します。
+U.N. Connect は、2.1 まで U.N. Virtual Avatar Connect（VAC、UNVAC）という名前でした。以下の文書や設定の中の VAC・UNVAC は、U.N. Connect のことです。
 
 ---
 
@@ -12,12 +10,13 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 
 ### はじめに
 
-- [更新・バックアップ・復元](./update-and-recovery.md) — VAC v2・β版からの通常更新と旧版への復帰
-
-- [Quickstart](./quickstart.md) — AIなしのTwitch配信支援から始める初回設定、機能の追加、保存・復元
-- [conf.toml リファレンス](./conf-reference.md) — v2 配布 `conf.toml` のキー一覧
+- [更新・バックアップ・復元](./update-and-recovery.md) — 通常の更新と、前の版への復帰
+- [Quickstart](./quickstart.md) — 設定の置き場所、ポート番号、見本の配線の試し方、ソースからの起動
+- [conf.toml リファレンス](./conf-reference.md) — `conf.toml` のキー一覧
 - [OBSブラウザソース](./obs-browser-sources.md) — 配信者・AI字幕とTwitchコメントをOBSへ表示する
+- [自分で作る配信画面](./own-page.md) — お知らせ・字幕・演出の画面を HTML/CSS/JS で作る
 - [AI配信知覚基盤](./ai-stream-perception.md) — Twitch宣言状態と明示OBSゲームsourceの画像観測
+- [v1 からの移行](./v1-to-v2-migration.md) — 0.x の設定を配線へ直す
 - [xtask](./xtask.md) — repository 内の生成、検証、実験、AI アバター実機検査 command
 - [Node Catalog](./node-catalog.md) — 組み込みノードの全ポート・全プロパティ、effect / capability / state metadata の逆引き（自動生成）
 - [Dimensional Quantity System](./dimensional-quantity-system.md) — SI 準拠の単位次元システム（Phase ξ）。数値に単位を貼り付け、次元不一致をエンジンで検知する
@@ -25,9 +24,9 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 - [Flowgraph Composition](./flowgraph-composition.md) — file / module / instance、型付き graph I/O、cross-file portal、公開 channel 廃止の正本
 - [UNVAC v2 active managed profile release gate](./v2-release-gate.md) — offline検証と有人実配信を分離したrelease checklist
 - [Flowgraph Enum & Library](./flowgraph-enum-and-library.md) — 閉集合 `string` と旧 Phase λ の履歴（構成境界は Composition 正本を優先）
-- [UNVAC 2.0 アバター AI 制御計画](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/unvac-2-avatar-ai-control.md) — UNAvatar / UNMotion 側の必須改修なしに、AI が UNMF/Z でアバターを制御する v2.0 範囲
-- [UNVAC 2.0 アバター AI 制御 fix タスク](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/unvac-2-avatar-ai-control-tasks.md) — 実機 smoke と実配信テストから 2.0 fix へ戻す作業表
-- [表現スナップショット連携構想](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/unvac-unmotion-avatar-performance-authoring.md) — スチル画像、UNMotion MediaPipe、UNMF資産を使う表現オーサリング設計
+- [UNVAC 2.0 アバター AI 制御計画](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control.md) — UNAvatar / UNMotion 側の必須改修なしに、AI が UNMF/Z でアバターを制御する v2.0 範囲
+- [UNVAC 2.0 アバター AI 制御 fix タスク](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-tasks.md) — 実機 smoke と実配信テストから 2.0 fix へ戻す作業表
+- [表現スナップショット連携構想](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-unmotion-avatar-performance-authoring.md) — スチル画像、UNMotion MediaPipe、UNMF資産を使う表現オーサリング設計
 
 ### Tutorials（各 `flowgraph.example/` の解説）
 
@@ -84,8 +83,8 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 └───────────────────────────────────────────────────────────┘
                               ↓
 ┌───────────────────────────────────────────────────────────┐
-│ 3. UI layer（GUI / OBS Browser Source）                    │
-│    - GUI（/gui/）: 利用 / 構成 / 接続と管理                 │
+│ 3. UI layer（窓 / OBS Browser Source）                     │
+│    - 窓（un-connect.exe）は Control API で本体を操作する   │
 │    - /obs-template/* と Control API の output surfaces     │
 └───────────────────────────────────────────────────────────┘
 ```
@@ -110,10 +109,10 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 
 ---
 
-## CLI / Desktop runner
+## 実行ファイル
 
-- `virtual-avatar-connect-desktop.exe` — 通常配布向け。tray 常駐 + GUI WebView から Service + Flowgraph を起動
-- `virtual-avatar-connect-cli.exe` — ターミナル実行・開発・診断向け。Control API と GUI 配信も同じ core で起動
+- `un-connect.exe` — 窓。本体の `un-connect-cli.exe --active-profile` を始め、Control API で操作する。閉じる時に「隠して続ける」を選ぶとトレイに残る
+- `un-connect-cli.exe` — 本体。窓なしのターミナル実行・開発・診断にも使う。以下は、この本体に付けるオプション
 - `--coeiroink-speakers`, `--voicevox-speakers`, `--aivisspeech-speakers` — 起動済み音声エンジンの話者・スタイル一覧を表示。`--test-os-tts` はOS音声の一覧表示と順次試聴（音が出ます）。[接続先と使い方](v1-to-v2-migration.md#音声エンジンの話者一覧と簡易テスト)
 - `conf.toml --migrate --migrate-out-dir migrated` — v1 `conf.toml` を best-effort で v2 `conf.toml` + `flowgraph/` へ変換
 - `conf.toml --validate-conf` — 外部アプリを起動せず、conf・AI参照file・AvatarLink・指定Flowgraphを一括検証して終了
@@ -126,6 +125,6 @@ VAC v2 のユーザー向けマニュアル。Twitchの通知・クリップ紹�
 
 ## 関連リンク
 
-- [roadmap/phase-delta-spec.md](https://github.com/usagi/virtual-avatar-connect/blob/v2/docs/roadmap/phase-delta-spec.md) — v2 移行ロードマップ（設計・進捗の一次情報）
-- [README.md](https://github.com/usagi/virtual-avatar-connect/blob/v2/README.md) — プロジェクト概要
-- GitHub: <https://github.com/usagi/virtual-avatar-connect>
+- [roadmap/phase-delta-spec.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-delta-spec.md) — v2 移行ロードマップ（設計・進捗の一次情報）
+- [README.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/README.md) — プロジェクト概要
+- GitHub: <https://github.com/usagi/un-virtual-avatar-connect>

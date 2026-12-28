@@ -29,6 +29,10 @@ pub struct ChannelDatum {
 	#[serde(deserialize_with = "deserialize_and_reset_id_counter")]
 	id: u64,
 	datetime: Timestamp,
+
+	/// 元になった出来事の番号（[`vac_core::cause`]）。観測専用で、保存も AI への入力もしない。
+	#[serde(skip)]
+	pub cause_id: Option<u64>,
 }
 
 pub type ChannelData = VecDeque<ChannelDatum>;
@@ -68,6 +72,7 @@ impl ChannelDatum {
 			attachments: Vec::new(),
 			id: ID_COUNTER.fetch_add(1, Ordering::Relaxed) + 1,
 			datetime: Timestamp::now(),
+			cause_id: vac_core::cause::current(),
 		}
 	}
 
@@ -81,6 +86,7 @@ impl ChannelDatum {
 			attachments: channel_datum.attachments,
 			id: ID_COUNTER.fetch_add(1, Ordering::Relaxed) + 1,
 			datetime: Timestamp::now(),
+			cause_id: channel_datum.cause_id,
 		}
 	}
 
@@ -195,6 +201,7 @@ mod datetime_wire_format_tests {
 
 	fn datum_with_fixed_datetime() -> ChannelDatum {
 		let mut cd = ChannelDatum {
+			cause_id: None,
 			channel: "main".to_string(),
 			content: "hello".to_string(),
 			flags: HashSet::new(),

@@ -2,7 +2,7 @@
 
 Web 経由の ad hoc トリガーから特定視聴者を 10 分 timeout する管理者向けサンプル。
 
-> ソース: [`flowgraph.example/twitch-moderation/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/twitch-moderation/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-moderation/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-moderation/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 
@@ -38,4 +38,4 @@ Web入力のURLは作成した入力のものを使います。固定の `/input
 
 ## 関連ノード
 
-[`flowgraph.twitch.user_id_by_login`](../node-catalog.md#flowgraph-twitch-user-id-by-login) / [`flowgraph.twitch.timeout`](../node-catalog.md#flowgraph-twitch-timeout) / [`flowgraph.twitch.ban`](../node-catalog.md#flowgraph-twitch-ban)
+[`flowgraph.twitch.user_id_by_login`](../node-catalog.md#flowgraphtwitchuser_id_by_login) / [`flowgraph.twitch.timeout`](../node-catalog.md#flowgraphtwitchtimeout) / [`flowgraph.twitch.ban`](../node-catalog.md#flowgraphtwitchban)

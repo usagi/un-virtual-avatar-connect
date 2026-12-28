@@ -1,8 +1,30 @@
-# Tutorial: voice-input
+# 声の入力
+
+## 窓から始める（おすすめ）
+
+1. **つなぐ相手 → マイク** を開き、**「声で話しかける」** を押します。
+2. はじめの1回だけ、聞き取りの部品（約48MB）を alphacephei.com からダウンロードします。進みは同じ画面に出ます。
+3. **使うマイク** を選び、話しかけます。聞こえた言葉が「確かめる」に出れば、用意は終わりです。
+
+最初の画面で「AIと一緒に話す」を選んだ時は、1 が済んだ状態で始まります。返事には、**つなぐ相手 → AI** の設定も要ります。
+
+- 声を文字にする作業は、この PC の中だけで行います。文字にした言葉は、選んだ AI のサービスへ送ります。
+- 話した言葉を渡したくない間は、**マイクの声を聞く** を切ります。
+- スピーカーで聞くと、マイクが AI の声も拾います。ヘッドホンを使ってください。
+
+| 困った時 | 見る所 |
+|---|---|
+| 「声を聞き取れていません」と出る | 理由を読み、マイクをつなぎ直して「もう一度」を押す |
+| 話しても言葉が出ない | 別のマイクを選ぶ。Windows の「設定 → プライバシーとセキュリティ → マイク」で、デスクトップ アプリの使用を許す |
+| 聞き違いが多い | 下の Whisper を使う |
+
+以下は、配線を自分で作る人向けの説明です。
+
+## 見本：聞いた言葉をそのまま話す
 
 マイク → Vosk / Whisper → OS TTS のechoパイプライン。
 
-> ソース: [`flowgraph.example/voice-input/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/voice-input/main.flowgraph.toml) + [`conf.example-voice.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-voice.toml)
+> ソース: [`flowgraph.example/voice-input/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/voice-input/main.flowgraph.toml) + [`conf.example-voice.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-voice.toml)
 
 ## ねらい
 
@@ -24,12 +46,12 @@ ingress.voice ─→ tts.speak (engine="os", voice="")
   - engine / model_path / language_code は `flowgraph.ingress.voice` の properties に書く
   - v1 時代の `[[processors]] feature = "voice"` は廃止済みで、残っていても警告のみ
 - Vosk の場合: 日本語モデル（例 `vosk-model-small-ja-0.22`）をダウンロード済み、または model ID 指定で初回 DL 可
-- Whisperを使う一般配布ビルド: `cargo xtask release-build --variant portable`
+- Whisper を含む配布物: `cargo xtask make-unpm-package`
   - 本体、`vac-stt-worker-vulkan.exe`、`vac-stt-worker-cpu.exe`を含む。Vulkan workerを開始できなければCPU workerへ自動降格する
 
 ## 実行手順
 
-1. `flowgraph.example/voice-input/` を `flowgraph/` にコピー
+1. **配線** で新しい仕組みを開き、「ノードを足す」で上の図のノードを置いてつなぐ（または、見本のファイルをプロファイルの `flowgraph` フォルダーへ置く）
 2. `flowgraph.ingress.voice` のモデルを設定する
    - `engine = "vosk"`: `model_path` に Vosk モデル
    - `engine = "whisper"`: `model_path` に Whisper GGML モデル
@@ -59,7 +81,7 @@ vad_pre_roll_ms = 400
 vad_min_speech_ms = 100
 ```
 
-`source` は入力デバイス表示名の部分一致です。空なら Windows の既定入力を使います。
+`source` は入力デバイスの名前です。同じ名前を優先し、無ければ名前の一部が合う物を使います。空なら Windows の既定の入力です。Vosk と Whisper のどちらにも効きます。
 短い語頭が欠ける場合は `vad_pre_roll_ms`、発話確定が遅い場合は `vad_endpoint_ms`、
 環境音で誤作動する場合は `vad_threshold_db` を調整します。
 `partial_interval_ms`はWhisper途中推論の間隔です。短くすると字幕更新は速くなりますが、発話中のGPUまたはCPU負荷が増えます。
@@ -80,4 +102,4 @@ vad_min_speech_ms = 100
 
 ## 関連ノード
 
-[`flowgraph.ingress.voice`](../node-catalog.md#flowgraph-ingress-voice) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.ingress.voice`](../node-catalog.md#flowgraphingressvoice) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

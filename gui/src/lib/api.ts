@@ -228,6 +228,9 @@ async function request<T>(path: string, init: JsonInit = {}): Promise<T> {
 // ---------------------------------------------------------------------------
 
 export const api = {
+    gamePrep<T>(action:string, fields:Record<string,unknown>={}):Promise<T>{
+        return request("/game-prep", {method:"POST",body:{...fields,action},extraHeaders:{"X-VAC-Game-Prep":"1"}});
+    },
 	// --- Health ---
 	ping(): Promise<PingResponse> {
 		return request<PingResponse>("/ping");

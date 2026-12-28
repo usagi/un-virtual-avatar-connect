@@ -8,7 +8,7 @@
 #
 # 使い方:
 #   - 本ファイル単体の loader 動作確認:
-#       cargo test --lib flowgraph::loader::dir::tests::examples_dir_loads
+#       cargo test -p virtual-avatar-connect --lib flowgraph::loader::dir::tests::examples_dir_loads
 #   - VAC 本体で読み込ませる:
 #       conf.toml に `flowgraph_dir = "flowgraph.example"` を書くか、
 #       このファイルを `./flowgraph/main.flowgraph.toml` にコピーする。

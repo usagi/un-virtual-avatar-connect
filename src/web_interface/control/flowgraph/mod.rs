@@ -26,7 +26,7 @@ mod file_revision;
 mod file_backup;
 mod file_replace;
 pub mod file_recovery;
-mod reload;
+pub(crate) mod reload;
 mod trigger;
 mod util;
 
@@ -53,8 +53,9 @@ use crate::flowgraph::registry::registry;
 use crate::flowgraph::{FlowgraphRuntime, PackageLockFile, PackageLockFileError, ProgramCommandError, SocketType, StateSnapshotFileError};
 use crate::SharedState;
 
+pub(crate) use util::enrich_node_catalog_spec_json;
 use util::{
-	enrich_node_catalog_spec_json, ensure_within_root, err_json, flowgraph_dir, fq_to_file_path, make_backup, root_relative,
+	ensure_within_root, err_json, flowgraph_dir, fq_to_file_path, make_backup, root_relative,
 	spawn_os_opener,
 };
 

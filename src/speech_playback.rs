@@ -26,6 +26,7 @@ enum DeliveryState {
 	Cancelled,
 	Undelivered,
 	Interrupted,
+	Yielded,
 }
 
 /// Shared by all segments of one ordinary reply. Once playback is committed,
@@ -34,6 +35,7 @@ enum DeliveryState {
 pub(crate) struct SpeechFreshness {
 	channel: String,
 	observation_id: u64,
+	keep_on_filler: bool,
 	state: watch::Sender<DeliveryState>,
 	delivery: Arc<Mutex<DeliveryProgress>>,
 	delivery_changed: watch::Sender<u64>,
@@ -50,6 +52,8 @@ struct DeliveryProgress {
 	playing: Option<usize>,
 	idle_since: Option<Instant>,
 	gap_limit: Option<Duration>,
+	yield_at_boundary: bool,
+	newer_turn: bool,
 }
 
 impl DeliveryProgress {
@@ -115,6 +119,9 @@ impl SpeechFreshness {
 		(text, complete)
 	}
 
+	pub(crate) fn yield_between_sentences(&self) {
+		self.delivery.lock().unwrap().yield_at_boundary = true;
+	}
 	pub(crate) fn set_continuation_gap(&self, limit: Option<Duration>) {
 		self.delivery.lock().unwrap().gap_limit = limit;
 		self.delivery_changed.send_modify(|revision| *revision = revision.wrapping_add(1));
@@ -124,7 +131,10 @@ impl SpeechFreshness {
 		self.set_continuation_gap(Some(limit));
 	}
 	pub fn is_committed(&self) -> bool {
-		matches!(*self.state.borrow(), DeliveryState::Committed | DeliveryState::Interrupted)
+		matches!(
+			*self.state.borrow(),
+			DeliveryState::Committed | DeliveryState::Interrupted | DeliveryState::Yielded
+		)
 	}
 	fn continuation_deadline(&self) -> Option<Instant> {
 		let delivery = self.delivery.lock().unwrap();
@@ -138,6 +148,26 @@ impl SpeechFreshness {
 		self.expire_delivery(&delivery);
 	}
 	fn expire_delivery(&self, delivery: &DeliveryProgress) {
+		// A segment can end at a comma or a length limit. Only a drained
+		// sentence may yield; idle_since is cleared atomically on sink commit.
+		if delivery.newer_turn
+			&& delivery.idle_since.is_some()
+			&& delivery
+				.segments
+				.last()
+				.is_some_and(|(text, done)| *done && text.trim_end().ends_with(['。', '！', '？', '!', '?', '.']))
+			&& !delivery.expected_segments.is_some_and(|n| delivery.segments.len() >= n)
+		{
+			self.state.send_if_modified(|state| {
+				if *state != DeliveryState::Committed {
+					return false;
+				}
+				*state = DeliveryState::Yielded;
+				true
+			});
+			return;
+		}
+
 		if delivery.playing.is_some()
 			|| !delivery
 				.idle_since
@@ -157,6 +187,7 @@ impl SpeechFreshness {
 	pub fn stop_reason(&self) -> &'static str {
 		match *self.state.borrow() {
 			DeliveryState::Interrupted => "continuation_gap_exceeded",
+			DeliveryState::Yielded => "new_turn_after_sentence",
 			DeliveryState::Undelivered => "not_delivered_before_first_playback",
 			_ => "superseded_before_first_playback",
 		}
@@ -184,8 +215,16 @@ impl SpeechFreshness {
 		}
 		self.is_committed()
 	}
-	fn supersede(&self, channel: &str, observation_id: u64) {
+	fn supersede(&self, channel: &str, observation_id: u64, text: &str) {
 		if self.channel != channel || observation_id <= self.observation_id {
+			return;
+		}
+		let mut delivery = self.delivery.lock().unwrap();
+		if delivery.yield_at_boundary && self.is_committed() {
+			if !crate::ai::reply::backchannel(text) {
+				delivery.newer_turn = true;
+				self.expire_delivery(&delivery);
+			}
 			return;
 		}
 		self.state.send_if_modified(|state| {
@@ -198,7 +237,10 @@ impl SpeechFreshness {
 	}
 	pub fn is_cancelled(&self) -> bool {
 		self.expire_continuation();
-		matches!(*self.state.borrow(), DeliveryState::Cancelled | DeliveryState::Undelivered | DeliveryState::Interrupted)
+		matches!(
+			*self.state.borrow(),
+			DeliveryState::Cancelled | DeliveryState::Undelivered | DeliveryState::Interrupted | DeliveryState::Yielded
+		)
 	}
 	pub fn commit_playback(&self) -> bool {
 		let mut delivery = self.delivery.lock().unwrap();
@@ -294,9 +336,14 @@ impl Drop for SpeechPlaybackSegment {
 }
 
 impl SpeechPlayback {
+	#[cfg(test)]
 	pub fn register_freshness(&self, id: &str, channel: String, observation_id: u64) -> SpeechFreshness {
+		self.register_reply(id, channel, observation_id, false)
+	}
+	pub fn register_reply(&self, id: &str, channel: String, observation_id: u64, keep_on_filler: bool) -> SpeechFreshness {
 		let (state, _) = watch::channel(DeliveryState::Pending);
 		let guard = SpeechFreshness {
+			keep_on_filler,
 			channel,
 			observation_id,
 			state,
@@ -320,9 +367,16 @@ impl SpeechPlayback {
 			.find(|(key, _)| key == id)
 			.map(|(_, guard)| guard.clone())
 	}
+	#[cfg(test)]
 	pub fn observe_final(&self, channel: &str, observation_id: u64) {
+		self.observe_text(channel, observation_id, "");
+	}
+	pub fn observe_text(&self, channel: &str, observation_id: u64, text: &str) {
 		for (id, guard) in self.freshness.lock().unwrap().iter() {
-			guard.supersede(channel, observation_id);
+			if guard.keep_on_filler && guard.channel == channel && crate::ai::reply::filler(text) {
+				continue;
+			}
+			guard.supersede(channel, observation_id, text);
 			if guard.is_cancelled() {
 				// Cancel existing waiters without resurrecting old cache entries.
 				// Otherwise stale replies can evict a committed, still-playing reply.
@@ -459,13 +513,13 @@ mod tests {
 		let playback = SpeechPlayback::default();
 		let failed = playback.register_freshness("failed", "user".into(), 1);
 		failed.cancel_pending();
-		failed.supersede("user", 2);
+		failed.supersede("user", 2, "next");
 		assert!(failed.is_cancelled());
 		assert!(!failed.was_superseded());
 		assert!(!failed.commit_playback());
 		assert_eq!(failed.stop_reason(), "not_delivered_before_first_playback");
 		let superseded = playback.register_freshness("superseded", "user".into(), 2);
-		superseded.supersede("user", 3);
+		superseded.supersede("user", 3, "next");
 		superseded.cancel_pending();
 		assert!(superseded.was_superseded());
 		assert!(!superseded.commit_playback());
@@ -492,7 +546,10 @@ mod tests {
 		assert!(task.await.unwrap().is_ok());
 		second.completed();
 		drop(second);
-		assert!(playback.wait("reply", Duration::from_secs(1)).await.is_err(), "no late expression after the whole reply");
+		assert!(
+			playback.wait("reply", Duration::from_secs(1)).await.is_err(),
+			"no late expression after the whole reply"
+		);
 	}
 
 	#[tokio::test]
@@ -524,7 +581,8 @@ mod tests {
 		first.completed();
 		drop(first);
 		let result = tokio::time::timeout(Duration::from_secs(1), playback.wait("reply", Duration::from_secs(30)))
-			.await.unwrap();
+			.await
+			.unwrap();
 		assert!(result.is_err());
 		assert_eq!(guard.stop_reason(), "continuation_gap_exceeded");
 	}
@@ -715,6 +773,19 @@ mod tests {
 		drop((second, late));
 	}
 	#[test]
+	fn addressed_reply_survives_only_filler_before_playback() {
+		let playback = SpeechPlayback::default();
+		let addressed = playback.register_reply("addressed", "user".into(), 1, true);
+		let ordinary = playback.register_freshness("ordinary", "user".into(), 1);
+		playback.observe_text("user", 2, "ん？");
+		assert!(ordinary.was_superseded());
+		assert!(!addressed.is_cancelled());
+		playback.observe_text("user", 3, "返事しないで");
+		assert!(addressed.was_superseded());
+		assert!(!addressed.commit_playback());
+	}
+
+	#[test]
 	fn newer_input_preserves_committed_reply_and_unregistered_priority() {
 		let playback = SpeechPlayback::default();
 		let guard = playback.register_freshness("ordinary", "user".into(), 10);
@@ -793,5 +864,47 @@ mod tests {
 		assert!(state.wait("mine", Duration::ZERO).await.is_ok());
 		state.ended("mine");
 		assert!(state.wait("mine", Duration::ZERO).await.is_err());
+	}
+	#[test]
+	fn new_turn_preserves_clause_and_yields_only_after_sentence() {
+		let playback = SpeechPlayback::default();
+		let g = playback.register_reply("talk", "user".into(), 1, false);
+		g.yield_between_sentences();
+		g.finish_generation(3);
+		g.expect_text("今は、回復しよう。次に進む。".into());
+		assert!(g.commit_playback());
+		let mut a = playback.track_segment("talk");
+		a.started(0, "今は、".into());
+		playback.observe_text("user", 2, "待って");
+		a.completed();
+		drop(a);
+		assert!(g.commit_playback());
+		let mut b = playback.track_segment("talk");
+		b.started(1, "回復しよう。".into());
+		assert!(!g.is_cancelled());
+		b.completed();
+		drop(b);
+		assert!(!g.commit_playback());
+		assert!(g.is_committed());
+		assert_eq!(g.stop_reason(), "new_turn_after_sentence");
+		assert_eq!(g.delivered_text(), ("今は、回復しよう。".into(), false));
+	}
+	#[test]
+	fn backchannels_and_other_sources_leave_tail_eligible() {
+		let playback = SpeechPlayback::default();
+		let g = playback.register_reply("talk", "user".into(), 1, true);
+		g.yield_between_sentences();
+		g.finish_generation(2);
+		assert!(g.commit_playback());
+		let mut a = playback.track_segment("talk");
+		a.started(0, "そうだね。".into());
+		a.completed();
+		drop(a);
+		playback.observe_text("user", 2, "うん。");
+		playback.observe_text("chat", 3, "待って");
+		assert!(!g.is_cancelled());
+		playback.observe_text("user", 4, "今の質問は取り消し。");
+		assert!(g.is_cancelled());
+		assert!(!g.commit_playback());
 	}
 }

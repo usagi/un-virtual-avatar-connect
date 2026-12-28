@@ -180,7 +180,10 @@ pub async fn post_trigger_node(
 		);
 	}
 
-	let fg = state.read().await.flowgraph.clone();
+	let (fg, control_event_tx) = {
+		let state = state.read().await;
+		(state.flowgraph.clone(), state.control_event_tx.clone())
+	};
 	let rt_guard = fg.read().await;
 	let Some(rt) = rt_guard.as_ref() else {
 		return err_json(
@@ -245,7 +248,8 @@ pub async fn post_trigger_node(
 		);
 	};
 
-	let mut event = TriggerEvent::new(node_id.clone()).with_exec(exec_port.clone());
+	let cause_id = vac_core::cause::next();
+	let mut event = TriggerEvent::new(node_id.clone()).with_exec(exec_port.clone()).with_cause(Some(cause_id));
 	event.data_overrides = overrides;
 	if body.wait_ms > crate::flowgraph::trigger_receipt::MAX_RECEIPT_WAIT_MS {
 		return err_json(actix_web::http::StatusCode::BAD_REQUEST,"invalid_receipt_wait","結果の待機は最大30000msです");
@@ -264,6 +268,11 @@ pub async fn post_trigger_node(
 	};
 	event.receipt=receipt.clone();
 
+	let _ = control_event_tx.send(crate::control_events::ControlEvent::FlowgraphTriggered {
+		cause_id,
+		node_id: node_id.clone(),
+		feature: feature.clone(),
+	});
 	if let Err(e) = handle.send(event) {
 		return err_json(
 			actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
@@ -450,7 +459,7 @@ to="log:value"
         let worker=runtime.handle.clone().unwrap();
         *state.read().await.flowgraph.write().await=Some(runtime);
         let policy=ControlApiRuntime {token:"trial-only".into(),token_source:TokenSource::Config,
-            require_token_for_loopback:true,require_token_for_non_loopback:true,written_token_file:None,tables:vec![]};
+            require_token_for_loopback:true,require_token_for_non_loopback:true,written_token_file:None,tables:vec![].into()};
         let app=http::init_service(App::new().app_data(Data::new(state.clone())).app_data(Data::new(policy))
             .service(web::scope("/api/v1/control").wrap(actix_web::middleware::from_fn(control_api_auth)).service(post_trigger_node))).await;
         let uri="/api/v1/control/flowgraph/default/trigger/main::events";
@@ -497,7 +506,7 @@ to="log:value"
         let worker = runtime.handle.clone().unwrap();
         *state.read().await.flowgraph.write().await = Some(runtime);
         let policy = ControlApiRuntime { token: "isolated-test-token".into(), token_source: TokenSource::Config,
-            require_token_for_loopback: true, require_token_for_non_loopback: true, written_token_file: None, tables: vec![] };
+            require_token_for_loopback: true, require_token_for_non_loopback: true, written_token_file: None, tables: vec![].into() };
         let app = http::init_service(App::new().app_data(Data::new(state.clone())).app_data(Data::new(policy))
             .service(web::scope("/api/v1/control").wrap(actix_web::middleware::from_fn(control_api_auth)).service(post_trigger_node))).await;
         let uri = "/api/v1/control/flowgraph/default/trigger/main%3A%3Ain";

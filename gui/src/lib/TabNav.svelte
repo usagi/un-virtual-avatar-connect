@@ -8,11 +8,11 @@
 	 * GUI redesign では desktop を左レール、mobile を横スクロールにする。
 	 */
 	import { tabNavStore, type TabId, TABS } from "./tabs.svelte";
-	import { FEATURES } from "./featureCatalog";
+	import { FEATURES, matchingFeatures } from "./featureCatalog";
 	let search = $state("");
 	let showFeatures = $state(false);
 	const query = $derived(search.normalize("NFKC").trim().toLocaleLowerCase());
-	const matches = $derived(FEATURES.filter((item) => `${item.label} ${item.keywords}`.toLocaleLowerCase().includes(query)));
+	const matches = $derived(matchingFeatures(query));
 
 	function onClick(id: TabId) {
 		tabNavStore.setActive(id);

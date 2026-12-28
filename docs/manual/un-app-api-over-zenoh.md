@@ -1,5 +1,7 @@
 # UN App API over Zenoh (UNAA/Z) Protocol
 
+> 旧版の通信仕様を含む資料です。現行版は UNLink を使います。接続手順は[現行の取扱説明書](../manual.ja.md)をご覧ください。旧フローの識別子は変更不要です。
+
 Status: draft stable contract for UNVAC v2 first-slice integration.
 
 UNAA/Z is the U.N. series application control plane. It is used by UNVAC to discover U.N. apps, observe readiness and capabilities, advertise app endpoints, and send low-risk app commands. Motion and expression frame transport remain the UNMF/Z data plane; VMC remains a compatibility adapter.
@@ -89,7 +91,7 @@ Snapshot and announce payloads are JSON objects. A single-app payload should loo
       "direction": "input",
       "base_key_expr": "un-motion/frame/renderer-main",
       "topic_mode": "frame",
-      "schema_major": 1
+      "schema_major": 2
     }
   ]
 }
@@ -150,7 +152,7 @@ UNMF/Z endpoint object:
   "direction": "input",
   "base_key_expr": "un-motion/frame/renderer-main",
   "topic_mode": "frame",
-  "schema_major": 1
+  "schema_major": 2
 }
 ```
 
@@ -162,7 +164,7 @@ Fields:
 - `direction`: `input`, `output`, or `both`, from the app's point of view.
 - `base_key_expr`: Base Zenoh key expression used by the endpoint.
 - `topic_mode`: `frame`, `primary_source`, or `stream_id`. If omitted or unknown, UNVAC falls back to `frame`.
-- `schema_major`: UNMF/Z schema major version. If omitted, UNVAC falls back to `1`.
+- `schema_major`: UNMF/Z schema major version. If omitted, Connect uses `2`. Explicit `1` selects the legacy format for generic motion nodes.
 
 UNVAC currently validates UNMF/Z endpoint candidates and reports warnings for missing `app_id`, missing `endpoint_id`, missing `base_key_expr`, missing `direction`, and invalid `direction`. Invalid candidates may still be shown in diagnostics so the app author can fix metadata.
 

@@ -140,7 +140,7 @@ async fn reopened_capture_child() {
         assert!(!source.use_local_obs_config_password);
     }
     let state = crate::State::new(&conf, Arc::new(Mutex::new(crate::AudioSink::open_default().unwrap())), crate::shutdown::ShutdownBroker::new()).await.unwrap();
-    let mut service = AiService::new(conf.ai.personas[0].clone(), state.clone(), None, None, None,
+    let mut service = AiService::new(conf.ai.personas[0].clone(), state.clone(),
         Arc::new(AtomicBool::new(false)), Arc::new(RwLock::new(AiUsageTelemetry::default()))).await.unwrap();
     service.client = ResponsesClient::new(ResponsesClientConfig {api_key:"local-capture-only".into(),base_url:endpoint,..Default::default()}).unwrap();
     let trigger = ChannelDatum::new("user".into(), "さっきの画面と今は？".into()).with_flag(ChannelDatum::FLAG_IS_FINAL);

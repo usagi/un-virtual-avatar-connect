@@ -416,20 +416,13 @@ fn table_cell(s: &str) -> String {
 	s.replace('\n', " ").replace('\r', " ").replace('|', "\\|")
 }
 
+/// GitHub が見出しに付ける番号。小文字にして、英数字・`_`・`-` 以外（`.` など）は消す。
 fn anchor(feature: &str) -> String {
-	// GitHub-style anchor: lowercase, replace non-alnum with `-`, then collapse `-`.
-	let mut s = String::with_capacity(feature.len());
-	for c in feature.chars() {
-		if c.is_ascii_alphanumeric() {
-			s.push(c.to_ascii_lowercase());
-		} else {
-			s.push('-');
-		}
-	}
-	while s.contains("--") {
-		s = s.replace("--", "-");
-	}
-	s.trim_matches('-').to_string()
+	feature
+		.chars()
+		.filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+		.map(|c| c.to_ascii_lowercase())
+		.collect()
 }
 
 #[cfg(test)]
@@ -473,6 +466,39 @@ mod docs_tests {
 			let diff_hint = "cargo xtask docs bless-node-catalog で再生成してください。";
 			panic!("docs/manual/node-catalog.md が registry と不一致。{diff_hint}");
 		}
+	}
+
+	/// 窓のプログラムは、本体が動いていない間この一覧でノードを出す。手書きの一覧は持たない。
+	#[test]
+	fn window_node_catalog_up_to_date() {
+		let registry = default_registry();
+		let mut lines = Vec::new();
+		for spec in registry.all_specs() {
+			let mut full = serde_json::to_value(&spec).unwrap();
+			crate::web_interface::control::flowgraph::enrich_node_catalog_spec_json(&registry, &mut full);
+			let pick = |from: &serde_json::Value, keys: &[&str]| -> serde_json::Value {
+				let kept = keys.iter().filter_map(|key| from.get(*key).filter(|v| !v.is_null()).map(|v| (key.to_string(), v.clone())));
+				serde_json::Value::Object(kept.collect())
+			};
+			let mut small = pick(&full, &["feature", "title", "category", "description", "effect_class", "control_triggerable"]);
+			for (key, keys) in [
+				("inputs", &["name", "label", "ty", "is_exec", "multi"][..]),
+				("outputs", &["name", "label", "ty", "is_exec"][..]),
+				("properties", &["name", "label", "ty", "default", "description", "choices"][..]),
+			] {
+				small[key] = full[key].as_array().into_iter().flatten().map(|item| pick(item, keys)).collect();
+			}
+			lines.push(small.to_string());
+		}
+		let expected = format!("[\n{}\n]\n", lines.join(",\n"));
+		let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("apps/un-connect/assets/node-catalog.json");
+		if std::env::var_os("BLESS_NODE_CATALOG").is_some() {
+			std::fs::create_dir_all(path.parent().unwrap()).expect("create apps/un-connect/assets");
+			std::fs::write(&path, &expected).expect("write node-catalog.json");
+			return;
+		}
+		let actual = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+		assert!(actual == expected, "窓のノード一覧が registry と不一致。cargo xtask docs bless-node-catalog で再生成してください。");
 	}
 
 	#[test]
@@ -727,6 +753,11 @@ mod docs_tests {
 				previous_detail_feature = detail_feature_pos;
 			}
 		}
+	}
+
+	#[test]
+	fn anchors_match_the_ones_github_gives_to_headings() {
+		assert_eq!(anchor("flowgraph.ingress.web_input"), "flowgraphingressweb_input");
 	}
 
 	#[test]

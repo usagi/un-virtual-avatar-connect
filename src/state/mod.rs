@@ -43,6 +43,7 @@ fn control_event_from_channel_datum(phase: ChannelDatumPhase, cd: &ChannelDatum)
 		flags: cd.flags.iter().cloned().collect(),
 		datetime: cd.get_datetime().to_string(),
 		diagnostic_meta: channel_datum_diagnostic_meta(cd),
+		cause_id: cd.cause_id,
 	}
 }
 
@@ -71,8 +72,9 @@ mod control_event_tests {
 		let item = TimestampedControlEvent {
 			at: "2026-11-05T00:00:00Z".into(),
 			event: ControlEvent::AiReactionFailure {
+				cause_id: None,
 				persona_id: "fixture".into(), observation_datum_id: 42,
-				stage: "request_or_tool_loop".into(), category: "api".into(),
+				stage: "request_or_tool_loop".into(), category: "api".into(), code: Some("new_code".into()),
 				http_status: Some(429), observed_at: "2026-11-05T00:00:00Z".into(),
 			},
 		};
@@ -137,6 +139,7 @@ mod control_event_tests {
 		let item = TimestampedControlEvent {
 			at: "2026-09-26T00:00:00Z".into(),
 			event: ControlEvent::AiTurnDecision {
+				cause_id: None,
 				persona_id: "test".into(),
 				observation_channel: "user".into(),
 				observation_datum_id: 1,
@@ -180,6 +183,7 @@ mod control_event_tests {
 		let item = TimestampedControlEvent {
 			at: "2026-08-09T00:00:00Z".into(),
 			event: ControlEvent::VoiceRecognition {
+				cause_id: None,
 				phase: crate::control_events::VoiceRecognitionPhase::Final,
 				node_id: "voice".into(),
 				utterance_id: 7,
@@ -208,6 +212,7 @@ mod control_event_tests {
 		let item = TimestampedControlEvent {
 			at: "2026-10-15T00:00:00Z".into(),
 			event: ControlEvent::AvatarCameraEffect {
+				cause_id: None,
 				node_id:"stream/channel-points::camera_zoom".into(), target_link_id:"dr_usagi".into(),
 				phase:"target_rejected".into(), details:serde_json::json!({"error":"target unavailable","discovery_errors":["timeout"]}),
 			},
@@ -314,6 +319,8 @@ fn session_diagnostic_value(item: &TimestampedControlEvent) -> Option<serde_json
 			| ControlEvent::TwitchChatSendResult { .. }
 			| ControlEvent::TwitchEventSubReceived { .. }
 			| ControlEvent::AvatarCameraEffect { .. }
+			| ControlEvent::FlowgraphTriggered { .. }
+			| ControlEvent::FlowgraphEffect { .. }
 			| ControlEvent::TtsLifecycle { .. }
 			| ControlEvent::AiTurnDecision { .. }
 			| ControlEvent::AiRequestContext { .. }
@@ -442,6 +449,8 @@ pub struct State {
 	pub twitch: Option<Arc<Twitch>>,
 	/// Twitch宣言値の現在状態。画像観測による実内容とは別の情報源として保持する。
 	pub twitch_stream_state: Arc<crate::stream_state::TwitchStreamStateRegistry>,
+	/// 配信の振り返りのための記録。
+	pub(crate) recap: Arc<crate::recap::Recorder>,
 	/// Phase VI-α-5: Control API からの Twitch Device Code Flow セッション管理。
 	/// broadcaster / moderator 各 1 本まで並行保持する（同一アカウントへの重複 start は既存セッションを冪等に返す）。
 	pub twitch_oauth: Arc<OAuthSessions>,
@@ -546,29 +555,11 @@ impl State {
 
 		let twitch_snapshot = conf.twitch.as_ref().map(|t| Arc::new(t.clone()));
 
-		// ingress で無視する login 集合を、`[twitch.ignore_logins]` と `[twitch.moderator].login` から先に充填しておく。
-		// `TwitchOut` 初期化時に Helix validate 経由で解決した自 bot login もここに追加される。
-		let mut twitch_ignore_set: HashSet<String> = HashSet::new();
-		if let Some(t) = conf.twitch.as_ref() {
-			if let Some(list) = t.ignore_logins.as_ref() {
-				for s in list {
-					let n = s.trim().trim_start_matches('#').to_lowercase();
-					if !n.is_empty() {
-						twitch_ignore_set.insert(n);
-					}
-				}
-			}
-			if let Some(ml) = t.moderator.as_ref().and_then(|m| m.login.as_ref()) {
-				let n = ml.trim().trim_start_matches('#').to_lowercase();
-				if !n.is_empty() {
-					twitch_ignore_set.insert(n);
-				}
-			}
-		}
-		let twitch_ignore_logins = Arc::new(RwLock::new(twitch_ignore_set));
+		let twitch_ignore_logins = Arc::new(RwLock::new(conf.twitch.as_ref().map(|t| t.ignored_logins()).unwrap_or_default()));
 
 		let voicepeak_fallback_exe = crate::conf::resolve_voicepeak_fallback_executable(conf);
-		let unmfz_transport = crate::unmfz_transport::UnmfzTransportRuntime::new(conf.unmfz.clone().unwrap_or_default());
+		let unmfz_transport = crate::unmfz_transport::UnmfzTransportRuntime::new(conf.unmfz.clone().unwrap_or_default())
+            .with_subjects(conf.un_avatar.iter().flat_map(|a|a.links.values()).filter(|l|l.has_capability("ai_control")).filter_map(|l|l.unmfz.as_ref()));
 		let blink_policy = conf.un_avatar.as_ref().map(|avatar| avatar.links.iter()
 			.map(|(id, link)| (id.clone(), link.blink_suppressed_expressions.clone())).collect()).unwrap_or_default();
 		let avatar_motion = crate::avatar_motion::AvatarMotionController::spawn_with_blink_policy(unmfz_transport.clone(), blink_policy);
@@ -626,6 +617,7 @@ impl State {
 			channel_datum_tx,
 			twitch: twitch_snapshot,
 			twitch_stream_state: Arc::new(crate::stream_state::TwitchStreamStateRegistry::default()),
+			recap: Arc::new(crate::recap::Recorder::new(conf.source_path.as_deref())),
 			twitch_oauth: OAuthSessions::new(),
 			runtime_mode_id,
 			runtime_mode_generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -831,7 +823,7 @@ impl State {
 			cd.flags.insert(ChannelDatum::FLAG_IS_FINAL.to_string());
 			cd.flags.insert(processor_marker_flag.to_string());
 			if !cd.is_preflight_probe() {
-				self.speech_scheduler.playback.observe_final(&cd.channel, cd.get_id());
+				self.speech_scheduler.playback.observe_text(&cd.channel, cd.get_id(), &cd.content);
 			}
 			(cd.channel.clone(), !cd.is_preflight_probe())
 		};
@@ -853,7 +845,7 @@ impl State {
 	async fn append_channel_datum_trim_capacity(&self, cd: ChannelDatum, state_key: Option<&str>) -> Vec<ChannelDatum> {
 		let mut channel_data = self.channel_data.write().await;
 		if cd.has_flag(ChannelDatum::FLAG_IS_FINAL) && !cd.is_preflight_probe() {
-			self.speech_scheduler.playback.observe_final(&cd.channel, cd.get_id());
+			self.speech_scheduler.playback.observe_text(&cd.channel, cd.get_id(), &cd.content);
 		}
 		let mut replaced = Vec::new();
 		if let Some(state_key) = state_key {

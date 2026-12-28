@@ -56,6 +56,25 @@
 	let compactHeader = $state(panelLayoutPreview && new URL(window.location.href).searchParams.get("header") === "compact");
 	let adaptivePanes = $state(import.meta.env.VITE_UN_DESIGN_PREVIEW !== "1" || (panelLayoutPreview && new URL(window.location.href).searchParams.get("panes") === "adaptive"));
 	let workspaceWidth = $state(0);
+	function watchWorkspaceWidth(element: HTMLElement) {
+		// Switching panes can resize the observed grid. Defer it past observer delivery.
+		let frame: number | undefined;
+		const measure = () => {
+			frame = undefined;
+			workspaceWidth = element.clientWidth;
+		};
+		const observer = new ResizeObserver(() => {
+			if (frame === undefined) frame = requestAnimationFrame(measure);
+		});
+		measure();
+		observer.observe(element);
+		return {
+			destroy() {
+				observer.disconnect();
+				if (frame !== undefined) cancelAnimationFrame(frame);
+			},
+		};
+	}
 	let compactPane = $state<"canvas" | "files" | "inspector">("canvas");
 	const compactPanes = $derived(panelLayoutPreview && adaptivePanes && workspaceWidth > 0 && workspaceWidth < 1100);
 	let filesVisible = $state(true);
@@ -851,7 +870,7 @@
 				<span title={flowgraphStore.selectedNodeIds.join(" · ")}>選択: {flowgraphStore.selectedNodeIds.length > 1 ? `${flowgraphStore.selectedNodeIds.length}ノード` : (flowgraphStore.selectedNodeId ?? "なし")}</span>
 			</div>
 		{/if}
-		<div class="studio-workspace grid min-h-0 flex-1 gap-2" style={workspaceGridStyle} bind:clientWidth={workspaceWidth} data-testid="flowgraph-studio-workspace">
+		<div class="studio-workspace grid min-h-0 flex-1 gap-2" style={workspaceGridStyle} use:watchWorkspaceWidth data-testid="flowgraph-studio-workspace">
 			<section hidden={compactPanes ? compactPane !== "files" : panelLayoutPreview && !filesVisible} class="studio-pane vac-panel flex min-h-[16rem] flex-col overflow-hidden" data-testid="flowgraph-files-pane">
 				<div class="vac-panel-header px-3 py-2 text-xs font-semibold tracking-wider opacity-60">ファイル</div>
 				<div class="min-h-0 flex-1 overflow-y-auto">

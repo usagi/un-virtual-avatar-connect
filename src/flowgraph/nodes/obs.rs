@@ -504,6 +504,12 @@ async fn call_obs_with_timeout(req: ObsRequest) -> Result<ObsResponse, String> {
 		.map_err(|_| format!("timeout after {timeout_ms}ms"))?
 }
 
+/// OBS へ1つ頼み、返事の中身を受け取る。
+pub(crate) async fn ask(url: &str, password: &str, request_type: &str, request_data: JsonValue) -> Result<JsonValue, String> {
+	let req = ObsRequest { url: url.into(), password: password.into(), request_type: request_type.into(), request_data, timeout_ms: 3000 };
+	call_obs_with_timeout(req).await.map(|response| response.response_data)
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ObsSourceScreenshot {
 	pub image_data_url: String,
@@ -573,17 +579,17 @@ pub(crate) async fn get_source_screenshot(
 	Ok(ObsSourceScreenshot { image_data_url, request_started_at, response_received_at, request_elapsed_ms })
 }
 
-async fn call_obs(req: ObsRequest) -> Result<ObsResponse, String> {
-	if req.request_type.trim().is_empty() {
-		return Err("request_type is empty".into());
-	}
-	let (mut ws, _) = tokio_tungstenite::connect_async(req.url.trim())
+type ObsSocket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// つないで名乗る。`events` は、受け取りたい知らせの種類。
+async fn open_obs(url: &str, password: &str, events: Option<u32>) -> Result<ObsSocket, String> {
+	let (mut ws, _) = tokio_tungstenite::connect_async(url.trim())
 		.await
 		.map_err(|e| format!("connect failed: {e}"))?;
 
 	let hello = next_json_message(&mut ws).await?;
 	let auth = match hello.get("d").and_then(|d| d.get("authentication")) {
-		Some(auth) => make_auth(&req.password)(auth)?,
+		Some(auth) => make_auth(password)(auth)?,
 		None => None,
 	};
 	let mut identify = json!({
@@ -595,8 +601,40 @@ async fn call_obs(req: ObsRequest) -> Result<ObsResponse, String> {
 	if let Some(auth) = auth {
 		identify["d"]["authentication"] = JsonValue::String(auth);
 	}
+	if let Some(events) = events {
+		identify["d"]["eventSubscriptions"] = events.into();
+	}
 	send_json_message(&mut ws, &identify).await?;
 	wait_for_op(&mut ws, 2).await?;
+	Ok(ws)
+}
+
+/// 配信と録画の、いまの様子と変化を受け取り続ける。つなげなければ `false`、つないだ後に切れたら `true`。
+pub(crate) async fn follow_outputs(url: &str, password: &str, mut heard: impl FnMut(&JsonValue)) -> bool {
+	/// `EventSubscription::Outputs`
+	const OUTPUTS: u32 = 1 << 6;
+	let Ok(Ok(mut ws)) = tokio::time::timeout(Duration::from_secs(5), open_obs(url, password, Some(OUTPUTS))).await else {
+		return false;
+	};
+	for what in ["GetStreamStatus", "GetRecordStatus"] {
+		let request = json!({"op": 6, "d": {"requestType": what, "requestId": what}});
+		if send_json_message(&mut ws, &request).await.is_err() {
+			return true;
+		}
+	}
+	while let Ok(message) = next_json_message(&mut ws).await {
+		if matches!(message["op"].as_i64(), Some(5 | 7)) {
+			heard(&message["d"]);
+		}
+	}
+	true
+}
+
+async fn call_obs(req: ObsRequest) -> Result<ObsResponse, String> {
+	if req.request_type.trim().is_empty() {
+		return Err("request_type is empty".into());
+	}
+	let mut ws = open_obs(&req.url, &req.password, None).await?;
 
 	let request_id = format!("vac-{}", REQUEST_SEQ.fetch_add(1, Ordering::Relaxed));
 	let request = json!({

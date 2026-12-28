@@ -1,5 +1,7 @@
 //! Edit only the connection identity; preserve advanced settings and credentials.
-use crate::{conf::Conf, SharedState};
+use crate::bridges::{collect_all, twitch_eventsub::v1_skip_broadcaster_logins};
+use crate::conf::{Conf, Twitch};
+use crate::SharedState;
 use actix_web::{get, put, web, HttpResponse};
 use serde::{Deserialize, Serialize};
 
@@ -132,13 +134,49 @@ fn read_or_save(path: &std::path::Path, input: Option<Input>) -> Result<String, 
 	Ok(text)
 }
 
+/// 受信に関わる所が同じか。投稿用の名前だけの違いなら、コメントの受信を止めずに済む。
+fn same_reception(a: Option<&Twitch>, b: &Twitch) -> bool {
+	let plain = |t: &Twitch| {
+		let mut t = t.clone();
+		if let Some(moderator) = &mut t.moderator {
+			moderator.login = None;
+		}
+		serde_json::to_value(t).ok()
+	};
+	a.and_then(plain) == plain(b)
+}
+
+/// 保存した内容を、動いている本体で使い始める。始め直すまで変えられない旧式の受信が関わる時だけ、何もしない。
+async fn adopt(state: &SharedState, new: Twitch) {
+	let reconnect = {
+		let mut s = state.write().await;
+		let old = s.twitch.clone();
+		let reconnect = !same_reception(old.as_deref(), &new);
+		if reconnect {
+			let nodes = s.flowgraph.read().await.as_ref().map(|rt| collect_all(&rt.node_meta).twitch_eventsub).unwrap_or_default();
+			// 配線の受信がある配信者は、旧式の受信を使わない。
+			let legacy = |t: &Twitch| {
+				let login = t.broadcaster_login();
+				t.eventsub.as_ref().is_some_and(|e| e.enabled && !login.is_empty() && (e.force_v1_loop || !v1_skip_broadcaster_logins(&nodes, &t.username).contains(&login)))
+			};
+			if old.as_deref().is_some_and(legacy) || legacy(&new) {
+				return;
+			}
+		}
+		*s.twitch_ignore_logins.write().await = new.ignored_logins();
+		s.twitch = Some(std::sync::Arc::new(new));
+		reconnect
+	};
+	if reconnect {
+		let state = state.clone();
+		tokio::spawn(async move { crate::bridges::restart_twitch_from_state(&state).await });
+	}
+}
+
 async fn handle(state: web::Data<SharedState>, input: Option<Input>) -> HttpResponse {
 	use actix_web::http::StatusCode as S;
-	let (path, runtime) = {
-		let s = state.read().await;
-		(s.conf_source_path.clone(), s.twitch.clone())
-	};
-	let Some(path) = path else {
+	let saving = input.is_some();
+	let Some(path) = state.read().await.conf_source_path.clone() else {
 		return failure(S::CONFLICT, "保存先を特定できません。");
 	};
 	let text = match read_or_save(&path, input) {
@@ -150,6 +188,10 @@ async fn handle(state: web::Data<SharedState>, input: Option<Input>) -> HttpResp
 		Err(_) => return failure(S::INTERNAL_SERVER_ERROR, "設定を読み取れません。"),
 	};
 	let (broadcaster, moderator) = identity(&conf);
+	if let (true, Some(twitch)) = (saving, &conf.twitch) {
+		adopt(&state, twitch.clone()).await;
+	}
+	let runtime = state.read().await.twitch.clone();
 	let restart_required = serde_json::to_value(&conf.twitch).ok() != serde_json::to_value(&runtime).ok();
 	HttpResponse::Ok().json(View {
 		source_path: path.display().to_string(),
@@ -217,6 +259,18 @@ mod tests {
 		assert_eq!(es.user_access_token.as_deref(), Some("private"));
 		assert_eq!(es.channel_points_reward_id.as_deref(), Some("keep"));
 		assert!(edit(&result, &input(text)).is_err());
+	}
+	#[test]
+	fn a_new_poster_name_leaves_reception_alone() {
+		let twitch = |text: &str| toml::from_str::<Conf>(text).unwrap().twitch.unwrap();
+		let base = "workers=1\n[twitch]\nusername='a'\nignore_logins=['#Other']\n[twitch.eventsub]\nbroadcaster_login='A'\n[twitch.moderator]\nlogin='bot'\n";
+		let old = twitch(base);
+		let new = twitch(&base.replace("'bot'", "'Bot2'"));
+		assert!(same_reception(Some(&old), &new));
+		assert!(!same_reception(Some(&old), &twitch(&base.replace("'A'", "'b'"))));
+		assert!(!same_reception(None, &new));
+		assert_eq!((new.broadcaster_login(), new.moderator_login()), ("a".into(), "bot2".into()));
+		assert_eq!(new.ignored_logins(), ["other", "bot2"].map(String::from).into());
 	}
 	#[test]
 	fn rejects_urls_and_blank_accounts() {

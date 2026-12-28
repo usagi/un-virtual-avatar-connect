@@ -289,6 +289,18 @@ fn parse_incomplete_event() {
 }
 
 #[test]
+fn parse_flat_error_event() {
+	let data = r#"{"type":"error","code":"insufficient_quota","message":"no credit","param":null,"sequence_number":3}"#;
+	match parse_event_data("error", data).unwrap() {
+		StreamEvent::Error { error } => {
+			assert_eq!(error.code.as_deref(), Some("insufficient_quota"));
+			assert_eq!(error.message.as_deref(), Some("no credit"));
+		}
+		other => panic!("expected Error, got {other:?}"),
+	}
+}
+
+#[test]
 fn parse_top_level_error_event() {
 	let data = r#"{
   "type": "error",

@@ -14,6 +14,8 @@ mod avatar_control;
 mod english2kana;
 mod release_inventory;
 mod stream_check;
+mod unpm;
+mod unpm_pack;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub(crate) const DEFAULT_DESKTOP_BASE_URL: &str = "http://127.0.0.1:46000";
@@ -36,7 +38,11 @@ fn main() {
 fn run() -> Result<()> {
 	let mut args = env::args().skip(1);
 	match args.next().as_deref() {
-		Some("release-build") => release_build(args.collect()),
+		Some("release-build") => {
+			let args = unpm_pack::previous_window(args.map(Into::into).collect())?;
+			release_build(args.into_iter().map(|a| a.to_string_lossy().into_owned()).collect())
+		}
+		Some("make-unpm-package") => Ok(unpm::make_unpm_package(&repo_root()?, args.map(std::ffi::OsString::from).collect())?),
 		Some("release-worker-build") => {
 			let backend = match args.next().as_deref() {
 				Some("cpu") => SttWorkerBackend::Cpu,
@@ -134,7 +140,7 @@ fn resolve_flowgraph_cli(root: &Path, explicit: Option<PathBuf>) -> Result<PathB
 	let candidates = if let Some(path) = explicit {
 		vec![if path.is_absolute() { path } else { root.join(path) }]
 	} else {
-		let executable = format!("virtual-avatar-connect-cli{}", env::consts::EXE_SUFFIX);
+		let executable = format!("un-connect-cli{}", env::consts::EXE_SUFFIX);
 		vec![
 			root.join("target/release").join(&executable),
 			root.join("target/debug").join(executable),
@@ -163,6 +169,7 @@ fn stt_eval(args: Vec<String>) -> Result<()> {
 	cargo
 		.current_dir(&root)
 		.arg("run")
+		.args(["-p", "virtual-avatar-connect"])
 		.arg("--features")
 		.arg(features)
 		.arg("--bin")
@@ -394,7 +401,7 @@ const ENGLISH_RUNTIME_FILES: &[&str] = &[
 ];
 
 fn release_binary_names(variant: ReleaseVariant) -> Vec<&'static str> {
-    let mut names = vec!["virtual-avatar-connect-desktop.exe", "virtual-avatar-connect-cli.exe",
+    let mut names = vec!["virtual-avatar-connect-desktop.exe", "un-connect-cli.exe",
         if cfg!(windows) { "vac-english2kana-worker.exe" } else { "vac-english2kana-worker" }];
     if variant != ReleaseVariant::Minimal { names.extend(["vac-stt-worker-cpu.exe", "vac-stt-worker-cpu-avx2.exe"]); }
     if variant.uses_vulkan() { names.push("vac-stt-worker-vulkan.exe"); }
@@ -471,6 +478,7 @@ fn release_build(args: Vec<String>) -> Result<()> {
 	cargo
 		.current_dir(&root)
 		.arg("build")
+		.args(["-p", "virtual-avatar-connect"])
 		.arg("--release")
 		.arg("--no-default-features")
 		.arg("--target-dir")
@@ -480,7 +488,7 @@ fn release_build(args: Vec<String>) -> Result<()> {
 		.arg("--bin")
 		.arg("virtual-avatar-connect-desktop")
 		.arg("--bin")
-		.arg("virtual-avatar-connect-cli");
+		.arg("un-connect-cli");
 	run_command(&mut cargo)?;
 
 	if cfg!(windows) {
@@ -650,7 +658,12 @@ fn build_english2kana_worker(root: &Path, artifact_dir: &Path) -> Result<()> {
 		.arg("--target-dir")
 		.arg(&worker_target_dir)
 		.arg("-p")
-		.arg("vac-english2kana-worker");
+		.arg("vac-english2kana-worker")
+		.env("CARGO_PROFILE_RELEASE_STRIP", "symbols")
+		.env("CARGO_PROFILE_RELEASE_OPT_LEVEL", "s")
+		.env("CARGO_PROFILE_RELEASE_LTO", "thin")
+		.env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1");
+	unpm_pack::portable(&mut cargo, root, "un-connect")?;
 	run_command(&mut cargo)?;
 	fs::create_dir_all(artifact_dir)?;
 	let name = if cfg!(windows) {
@@ -672,6 +685,7 @@ fn build_stt_worker(root: &Path, worker_target_dir: &Path, artifact_dir: &Path, 
 		.arg(worker_target_dir)
 		.arg("-p")
 		.arg("vac-stt-whisper-worker");
+	unpm_pack::portable(&mut cargo, root, "un-connect")?;
 	if let Some(feature) = backend.feature() {
 		cargo.arg("--features").arg(feature);
 	}
@@ -986,8 +1000,9 @@ fn docs(args: Vec<String>) -> Result<()> {
 				.current_dir(root)
 				.env("BLESS_NODE_CATALOG", "1")
 				.arg("test")
+				.args(["-p", "virtual-avatar-connect"])
 				.arg("--lib")
-				.arg("node_catalog_md_up_to_date");
+				.args(["--", "node_catalog_md_up_to_date", "window_node_catalog_up_to_date"]);
 			run_command(&mut command)
 		}
 		Some("-h") | Some("--help") | None => {
@@ -1822,7 +1837,7 @@ mod release_build_tests {
 	#[test]
 	fn flowgraph_check_prefers_release_cli_without_recursive_cargo() {
 		let root = env::temp_dir().join(format!("unvac-xtask-flowgraph-cli-{}", std::process::id()));
-		let executable = format!("virtual-avatar-connect-cli{}", env::consts::EXE_SUFFIX);
+		let executable = format!("un-connect-cli{}", env::consts::EXE_SUFFIX);
 		let release = root.join("target/release").join(&executable);
 		let debug = root.join("target/debug").join(&executable);
 		fs::create_dir_all(release.parent().unwrap()).unwrap();

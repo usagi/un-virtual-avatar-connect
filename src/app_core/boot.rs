@@ -21,6 +21,8 @@ pub(super) async fn boot(conf: Conf, audio_sink: SharedAudioSink) -> Result<AppC
 
 	spawn_managed_app_monitor(&state, shutdown.clone()).await;
 
+	crate::recap::watch::spawn(&state, shutdown.clone()).await;
+
 	let flowgraph_io = prepare_flowgraph_io(&conf, &state).await?;
 
 	let motion_status = {

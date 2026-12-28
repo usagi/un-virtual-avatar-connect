@@ -1,4 +1,6 @@
+use crate::flowgraph::tts::driver::PlaybackPosition;
 use rodio::Source;
+use un_motion_lipsync::{Estimator, LipTrack, Mouth, SAMPLE_RATE, HOP};
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::{Arc, RwLock};
@@ -13,7 +15,106 @@ use un_motion_frame::{
 use un_motion_frame_zenoh::{Publisher, TopicMode, ZenohSessionBackend, ZenohTopicStrategy};
 
 const FRAME_RATE: u32 = 30;
-const FRAME_INTERVAL: Duration = Duration::from_millis(1_000 / FRAME_RATE as u64);
+const FRAME_INTERVAL: Duration = Duration::from_nanos(1_000_000_000 / FRAME_RATE as u64);
+
+// Opt-in sets for known rigs. A literal expression (including JawOpen) stays scalar.
+pub(crate) fn speech_shapes(expression: &str) -> Option<&'static [&'static str; 6]> {
+	match expression.trim() {
+		"viseme:auto" => Some(&["UNSpeech_A", "UNSpeech_I", "UNSpeech_U", "UNSpeech_E", "UNSpeech_O", "UNSpeech_Close"]),
+		"viseme:vrc" => Some(&["vrc.v_aa", "vrc.v_ih", "vrc.v_ou", "vrc.v_e", "vrc.v_oh", "vrc.v_pp"]),
+		"viseme:fcl" => Some(&["Fcl_MTH_A", "Fcl_MTH_I", "Fcl_MTH_U", "Fcl_MTH_E", "Fcl_MTH_O", "Fcl_MTH_Close"]),
+		_ => None,
+	}
+}
+
+pub(crate) enum SpeechSignal {
+	Scalar(Vec<f32>),
+	Visemes(Vec<Mouth>),
+}
+
+impl SpeechSignal {
+	pub(crate) fn analyze(wav: &[u8], gain: f32, visemes: bool) -> Result<Self, String> {
+		if !visemes {
+			return speech_envelope(wav, gain).map(Self::Scalar);
+		}
+		let decoder = rodio::Decoder::new(Cursor::new(wav.to_vec())).map_err(|e| format!("lip-sync WAV decode: {e}"))?;
+		let mono = rodio::source::UniformSourceIterator::new(decoder, 1.try_into().unwrap(), (SAMPLE_RATE as u32).try_into().unwrap());
+		let mut estimator = Estimator::default();
+		let mut poses = Vec::new();
+		let mut buf = [0.; HOP];
+		let mut input = mono.peekable();
+		while input.peek().is_some() {
+			buf.fill(0.);
+			for (dest, sample) in buf.iter_mut().zip(&mut input) { *dest = sample; }
+			estimator.push(&buf, |_, mut m| {
+				let scale = gain.clamp(0.1, 4.).min(1. / m.vowels.iter().sum::<f32>().max(1e-6));
+				m.vowels = m.vowels.map(|v| v * scale);
+				poses.push(m);
+			});
+		}
+		Ok(Self::Visemes(poses))
+	}
+
+	pub(crate) fn at(&self, contacts: Option<&LipTrack>, pos: Duration, auto: bool) -> Mouth {
+		match self {
+			Self::Scalar(values) => Mouth { vowels: [speech_opening(values, contacts, pos), 0., 0., 0., 0.], closure: 0. },
+			Self::Visemes(poses) => {
+				let sample = (pos.as_nanos() * SAMPLE_RATE as u128 / 1_000_000_000) as u64;
+				// The 30 ms window centres are 15,25,... ms. Look-ahead is available for a full WAV.
+				let pose = (sample as usize / HOP).checked_sub(1).and_then(|i| poses.get(i)).copied().unwrap_or_default();
+				contacts.map_or(pose, |track| {
+					if auto {
+						// Allow for quantization of the audio cursor in addition to a 30 Hz tick.
+						track.apply_frame(sample, pose, (SAMPLE_RATE * 40 / 1000) as u64)
+					} else {
+						track.apply_visemes(sample, pose)
+					}
+				})
+			}
+		}
+	}
+}
+
+fn apply_speech_shapes(frame: &mut UNMotionFrame, names: &[&str; 6], mouth: Mouth) {
+	let Some(face) = frame.face.as_mut() else {return};
+	// Replace the scalar placeholder and reserve all articulation channels, including on release.
+	face.expressions.retain(|e| !vac_motion::avatar_intent::same_preset_name(&e.name, "JawOpen") && !names.iter().any(|name| vac_motion::avatar_intent::same_preset_name(&e.name, name)));
+	for (name, value) in names.iter().zip(mouth.vowels.into_iter().chain([mouth.closure])) {
+		face.expressions.push(ExpressionSample {
+			name: name.to_string(), value, confidence: 1., source_index: Some(0), state: SampleState::Valid,
+		});
+	}
+}
+
+// A zero viseme packet means "release the mouth" to the receiver. While
+// the audio cursor is live, a silent frame instead owns a closed mouth.
+// Keep the raw estimator and timed consonants intact, including partials.
+fn playback_mouth(sample: Option<Mouth>, expression: &str) -> Mouth {
+	match sample {
+		Some(pose) if pose == Mouth::default() && speech_shapes(expression).is_some() => Mouth { closure: 1., ..pose },
+		_ => sample.unwrap_or_default(),
+	}
+}
+
+struct MouthPlayback {
+	contacts: Option<un_motion_lipsync::LipTrack>,
+	levels: SpeechSignal,
+	position: PlaybackPosition,
+}
+
+pub(crate) fn speech_opening(levels: &[f32], contacts: Option<&un_motion_lipsync::LipTrack>, elapsed: Duration) -> f32 {
+	let level = mouth_at(levels, elapsed);
+	let Some(track) = contacts else { return level };
+	// The configured expression is one scalar. Gate it without also driving a second jaw channel.
+	let sample = (elapsed.as_nanos() * un_motion_lipsync::SAMPLE_RATE as u128 / 1_000_000_000) as u64;
+	let acoustic = un_motion_lipsync::Mouth { vowels: [level, 0., 0., 0., 0.], closure: 0. };
+	track.apply(sample, acoustic).vowels[0]
+}
+
+fn mouth_at(levels: &[f32], elapsed: Duration) -> f32 {
+	let index = elapsed.as_nanos() * u128::from(FRAME_RATE) / 1_000_000_000;
+	levels.get(index as usize).copied().unwrap_or(0.)
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct AvatarMotionConfig {
@@ -37,6 +138,15 @@ pub(crate) struct AvatarSemanticOwnership {
 	pub owned_fingers: Vec<crate::avatar_hand_pose::OwnedFinger>,
 }
 
+pub(crate) fn validate_companion_key(key: &str) -> Result<(), String> {
+	let key = key.trim().trim_end_matches('/');
+	if key == "un-motion/frame" || key.is_empty() || key.contains('*') {
+		return Err("AI共演者は専用の受信キーを指定してください（例 un-motion/frame/ai-avatar）".into());
+	}
+	un_link_session::validate_key(key).map_err(|e| e.to_string())?;
+	Ok(())
+}
+
 impl AvatarMotionConfig {
 	pub fn enabled(&self) -> bool {
 		!self.base_key_expr.trim().is_empty()
@@ -47,7 +157,7 @@ enum MotionCommand {
 	Prepare(AvatarMotionConfig),
 	Play {
 		config: AvatarMotionConfig,
-		levels: Vec<f32>,
+		playback: MouthPlayback,
 	},
 	BeginSemantic {
 		base_key_expr: String,
@@ -127,6 +237,7 @@ impl AvatarMotionController {
 		if !config.enabled() {
 			return Ok(());
 		}
+		validate_companion_key(&config.base_key_expr)?;
 		let target = config.clone();
 		self.tx
 			.send(MotionCommand::Prepare(config))
@@ -135,14 +246,14 @@ impl AvatarMotionController {
 		Ok(())
 	}
 
-	pub fn start_lip_sync(&self, wav: &[u8], config: AvatarMotionConfig) -> Result<(), String> {
+	pub fn start_lip_sync(&self, levels: SpeechSignal, contacts: Option<un_motion_lipsync::LipTrack>, position: PlaybackPosition, config: AvatarMotionConfig) -> Result<(), String> {
 		if !config.enabled() {
 			return Ok(());
 		}
-		let levels = wav_envelope(wav, FRAME_RATE, config.gain)?;
+		validate_companion_key(&config.base_key_expr)?;
 		let target = config.clone();
 		self.tx
-			.send(MotionCommand::Play { config, levels })
+			.send(MotionCommand::Play { config, playback: MouthPlayback { levels, contacts, position } })
 			.map_err(|_| "avatar motion controller has stopped".to_string())?;
 		self.record_target(&target);
 		Ok(())
@@ -159,9 +270,7 @@ impl AvatarMotionController {
 		target_link_id: String,
 		ownership: AvatarSemanticOwnership,
 	) -> Result<u64, String> {
-		if base_key_expr.trim().is_empty() {
-			return Err("avatar motion base key is empty".into());
-		}
+		validate_companion_key(&base_key_expr)?;
 		if target_link_id.trim().is_empty() {
 			return Err("AvatarIntent target_link_id is required for motion composition".into());
 		}
@@ -226,8 +335,36 @@ impl AvatarMotionController {
 	}
 }
 
+// The renderer opts in by subscribing to this exact, dedicated key.
+// Never downgrade a companion to a v1 owner frame.
+fn prepare_companion(frame: &mut UNMotionFrame, key: &str, expression: &str, mouth: Mouth) {
+	use un_motion_frame::{MouthMotion, MouthOrigin, MouthState, Subject, SubjectKind};
+	frame.subject = Subject { kind: SubjectKind::Companion, id: Some(key.to_owned()) };
+	if expression.trim() != "viseme:auto" {
+		return;
+	}
+	// Keep the expression channels for manual mappings only. The typed
+	// speech channel owns all five vowels and closure, including silent ticks.
+	if let (Some(face), Some(names)) = (&mut frame.face, speech_shapes(expression)) {
+		face.expressions.retain(|e| !names.contains(&e.name.as_str()));
+	}
+	let mut sample = MouthMotion {
+		origin: MouthOrigin::Speech,
+		state: if mouth == Mouth::default() { MouthState::Silent } else { MouthState::Active },
+		vowels: mouth.vowels,
+		closed: mouth.closure,
+		age_ns: None,
+	};
+	sample.tidy();
+	frame.mouth = Some(sample);
+}
+
+enum Publishing {
+	Original(Publisher<ZenohSessionBackend>),
+	Local{actor:unc_link::Companion,_server:un_motion_frame_link::host::Worker,speaking:bool},
+}
 struct AvatarMotionPublisher {
-	publisher: Publisher<ZenohSessionBackend>,
+	publisher: Publishing,
 	base_key_expr: String,
 	next_sequence: u64,
 }
@@ -235,10 +372,20 @@ struct AvatarMotionPublisher {
 impl AvatarMotionPublisher {
 	fn open(base_key_expr: &str, transport: &crate::unmfz_transport::UnmfzTransportRuntime) -> Result<Self, String> {
 		let base_key_expr = base_key_expr.trim().trim_end_matches('/');
+		validate_companion_key(base_key_expr)?;
+		if let Some(route)=un_motion_frame_link::host::Local::configured(base_key_expr).map_err(|e|e.to_string())? {
+			if transport.snapshot().mode!="automatic" {return Err("explicit external connection cannot become local".into())}
+			let id=route.subject.as_deref().ok_or("missing companion identity")?;
+			transport.check_subject(base_key_expr,id)?;
+			let actor=unc_link::Companion::new(base_key_expr,id,format!("unc-{}",std::process::id())).map_err(|e|e.to_string())?;
+			let mut routes=un_motion_frame_link::link::Routes::default();
+			actor.expose(&mut routes).map_err(|e|e.to_string())?;
+			return Ok(Self{publisher:Publishing::Local{actor,_server:route.serve(routes).map_err(|e|e.to_string())?,speaking:false},base_key_expr:base_key_expr.into(),next_sequence:1})
+		}
 		let backend = transport.publisher_backend()?;
-		let strategy = ZenohTopicStrategy::new(base_key_expr, TopicMode::Frame).with_schema_major(1);
+		let strategy = ZenohTopicStrategy::new(base_key_expr, TopicMode::Frame);
 		Ok(Self {
-			publisher: Publisher::new(backend).with_strategy(strategy),
+			publisher: Publishing::Original(Publisher::new(backend).with_strategy(strategy)),
 			base_key_expr: base_key_expr.to_string(),
 			next_sequence: 1,
 		})
@@ -251,30 +398,51 @@ impl AvatarMotionPublisher {
 	fn publish(
 		&mut self,
 		config: &AvatarMotionConfig,
-		mouth: f32,
+		mouth: Mouth,
 		blink: f32,
+		speech_weight: f32,
 		semantic_layers: &[(&UNMotionFrame, &AvatarSemanticOwnership)],
 		blink_suppressed: &[String],
 	) -> Result<(), String> {
+		let shapes = speech_shapes(&config.expression);
 		let mut frame = compose_avatar_frame(
 			self.next_sequence,
 			&config.target_link_id,
-			&config.expression,
-			mouth.clamp(0.0, 1.0),
+			if shapes.is_some() { "JawOpen" } else { &config.expression },
+			mouth.vowels[0].clamp(0.0, 1.0),
 			blink.clamp(0.0, 1.0),
 			semantic_layers,
 		);
+		if let Some(names) = shapes {
+			apply_speech_shapes(&mut frame, names, mouth);
+		}
 		attenuate_blink_conflicts(&mut frame, blink, blink_suppressed);
+		if speech_weight > 0. && !semantic_layers.is_empty() {
+			mix_speech_smile(&mut frame, &config.expression, speech_weight);
+		}
 		self.next_sequence = self.next_sequence.wrapping_add(1);
-		self.publisher.send(&frame).map_err(|error| error.to_string())
+		prepare_companion(&mut frame, &self.base_key_expr, &config.expression, mouth);
+		match &mut self.publisher {
+			Publishing::Original(p)=>p.send(&frame).map_err(|e|e.to_string()),
+			Publishing::Local{actor,speaking,..}=>{
+				let active=frame.mouth.is_some() && speech_weight>0.;
+				if !active{
+					frame.mouth=None;
+					if *speaking{actor.end_speech().map_err(|e|e.to_string())?;}
+				}
+				actor.publish(frame).map_err(|e|e.to_string())?;
+				*speaking=active;
+				Ok(())
+			}
+		}
 	}
 }
 
 struct MotionTargetState {
 	config: AvatarMotionConfig,
 	publisher: AvatarMotionPublisher,
-	levels: Vec<f32>,
-	level_index: usize,
+	playback: Option<MouthPlayback>,
+	speech_release: SpeechRelease,
 	blink: BlinkClock,
 	semantic_layers: Vec<SemanticLayer>,
 }
@@ -330,8 +498,8 @@ impl MotionTargetState {
 		Ok(Self {
 			config,
 			publisher,
-			levels: Vec::new(),
-			level_index: 0,
+			playback: None,
+			speech_release: SpeechRelease::default(),
 			blink,
 			semantic_layers: Vec::new(),
 		})
@@ -339,14 +507,12 @@ impl MotionTargetState {
 
 	fn prepare(&mut self, config: AvatarMotionConfig) {
 		self.config = config;
-		self.levels.clear();
-		self.level_index = 0;
+		self.playback = None;
 	}
 
-	fn play(&mut self, config: AvatarMotionConfig, levels: Vec<f32>) {
+	fn play(&mut self, config: AvatarMotionConfig, playback: MouthPlayback) {
 		self.config = config;
-		self.levels = levels;
-		self.level_index = 0;
+		self.playback = Some(playback);
 	}
 }
 
@@ -443,9 +609,9 @@ async fn run_motion_loop(
 							Err(error) => log::warn!("《Avatar Motion Compositor》 {error}"),
 						}
 					}
-					MotionCommand::Play { config, levels } => {
+					MotionCommand::Play { config, playback } => {
 						match ensure_target(&mut targets, &config, &transport) {
-							Ok(target) => target.play(config, levels),
+							Ok(target) => target.play(config, playback),
 							Err(error) => log::warn!("《Avatar Motion Compositor》 {error}"),
 						}
 					}
@@ -496,10 +662,13 @@ async fn run_motion_loop(
 			_ = interval.tick() => {
 				let now = Instant::now();
 				for target in targets.values_mut() {
-					let mouth = target.levels.get(target.level_index).copied().unwrap_or(0.0);
-					if target.level_index < target.levels.len() {
-						target.level_index += 1;
-					}
+					// Sample the current WAV, never count timer ticks. Late ticks skip
+					// obsolete shapes, and a queued or dropped source stays neutral.
+					let sampled = target.playback.as_ref().and_then(|playback| {
+						playback.position.elapsed().map(|pos| playback.levels.at(playback.contacts.as_ref(), pos, target.config.expression.trim() == "viseme:auto"))
+					});
+					let speech_weight = target.speech_release.weight(now, sampled.is_some());
+					let mouth = playback_mouth(sampled, &target.config.expression);
 					let blink_value = target.blink.value(now);
 					let mut semantic_layers = target
 						.semantic_layers
@@ -513,7 +682,7 @@ async fn run_motion_loop(
 						.collect::<Vec<_>>();
 					let published = match target
 						.publisher
-						.publish(&target.config, mouth, blink_value, &semantic_layers,
+						.publish(&target.config, mouth, blink_value, speech_weight, &semantic_layers,
 							blink_policy.get(&target.config.target_link_id).map(Vec::as_slice).unwrap_or(&[]))
 					{
 						Ok(()) => true,
@@ -537,23 +706,37 @@ fn smoothstep(value: f32) -> f32 {
 	t * t * (3.0 - 2.0 * t)
 }
 
+pub(crate) fn speech_envelope(wav: &[u8], gain: f32) -> Result<Vec<f32>, String> {
+	wav_envelope(wav, FRAME_RATE, gain)
+}
+
 fn wav_envelope(wav: &[u8], fps: u32, gain: f32) -> Result<Vec<f32>, String> {
 	let decoder = rodio::Decoder::new(Cursor::new(wav.to_vec())).map_err(|error| format!("lip-sync WAV decode: {error}"))?;
 	let sample_rate = decoder.sample_rate().get() as usize;
 	let channels = decoder.channels().get() as usize;
-	let samples_per_window = ((sample_rate * channels) / fps.clamp(1, 120) as usize).max(channels);
-	let samples = decoder.collect::<Vec<_>>();
-	if samples.is_empty() {
+	// Keep fractional windows (e.g. 16 kHz / 30) and never split a stereo frame.
+	let fps = (fps.clamp(1, 120) as usize).min(sample_rate);
+	let mut rms = Vec::new();
+	let (mut sum, mut count, mut phase) = (0.0f32, 0usize, 0usize);
+	for sample in decoder {
+		sum += sample * sample;
+		count += 1;
+		if !count.is_multiple_of(channels) {
+			continue;
+		}
+		phase += fps;
+		if phase >= sample_rate {
+			rms.push((sum / count as f32).sqrt());
+			phase -= sample_rate;
+			sum = 0.;
+			count = 0;
+		}
+	}
+	if count != 0 {
+		rms.push((sum / count as f32).sqrt());
+	} else if rms.is_empty() {
 		return Ok(vec![0.0]);
 	}
-
-	let mut rms = samples
-		.chunks(samples_per_window)
-		.map(|window| {
-			let sum_sq = window.iter().map(|sample| sample * sample).sum::<f32>();
-			(sum_sq / window.len() as f32).sqrt()
-		})
-		.collect::<Vec<_>>();
 	let peak = rms.iter().copied().fold(0.0f32, f32::max);
 	if peak <= 1.0e-6 {
 		return Ok(vec![0.0; rms.len()]);
@@ -641,6 +824,57 @@ fn compose_avatar_frame(
 		merge_semantic_layer(&mut frame, semantic, expression, ownership);
 	}
 	frame
+}
+
+// A silent consonant still owns the lips. Release only when the playback
+// clock stops, then fade to the *current* expression (never a cached pose).
+#[derive(Default)]
+struct SpeechRelease(Option<Instant>);
+
+impl SpeechRelease {
+	fn weight(&mut self, now: Instant, playing: bool) -> f32 {
+		if playing {
+			self.0 = Some(now);
+			return 1.;
+		}
+		let Some(last) = self.0 else { return 0. };
+		let elapsed = now.saturating_duration_since(last).as_secs_f32();
+		if elapsed >= 0.15 {
+			self.0 = None;
+			return 0.;
+		}
+		1. - smoothstep(elapsed / 0.15)
+	}
+}
+
+// These vowel poses include jaw opening as well as the smile. Pure smile
+// controls (e.g. ARKit mouth corners) must remain independent of speech.
+fn mix_speech_smile(frame: &mut UNMotionFrame, articulation: &str, speech: f32) {
+	let Some(face) = frame.face.as_mut() else { return };
+	let jaw = articulation.eq_ignore_ascii_case("JawOpen");
+	if !jaw && speech_shapes(articulation).is_none() {
+		return;
+	}
+	let samples = &mut face.expressions;
+	let jaw_index = samples.iter().position(|s| s.name.eq_ignore_ascii_case("JawOpen"));
+	let opening = jaw_index.map_or(0., |i| samples[i].value);
+	// Spend at most 30% of the scalar opening on the E pose. Explicit
+	// visemes already supply the entire articulation, including closure.
+	let budget = opening * 0.30;
+	let mut remaining = budget;
+	for s in samples.iter_mut() {
+		let key = s.name.bytes().filter(u8::is_ascii_alphanumeric).map(|b| b.to_ascii_lowercase());
+		if s.value <= 0. || !["mouthe3yaebaleft", "mouthe3yaebaright", "mouthe3yaeba"]
+			.iter().any(|name| key.clone().eq(name.bytes())) {
+			continue;
+		}
+		let share = s.value.min(remaining);
+		remaining -= share;
+		s.value += (share - s.value) * speech;
+	}
+	if let Some(i) = jaw_index {
+		samples[i].value -= (budget - remaining) * speech;
+	}
 }
 
 fn attenuate_blink_conflicts(frame: &mut UNMotionFrame, blink: f32, presets: &[String]) {
@@ -881,12 +1115,91 @@ mod tests {
 	}
 
 	#[test]
+	fn mouth_follows_wav_position_across_skipped_and_repeated_ticks() {
+		let mut levels = vec![0.; 1801];
+		levels[0] = 0.2;
+		levels[1800] = 0.8;
+		assert_eq!(mouth_at(&levels, Duration::ZERO), 0.2);
+		assert_eq!(mouth_at(&levels, Duration::from_millis(59_999)), 0.);
+		for _ in 0..2 {
+			assert_eq!(mouth_at(&levels, Duration::from_secs(60)), 0.8);
+		}
+		assert_eq!(mouth_at(&levels, Duration::from_millis(60_034)), 0.);
+	}
+
+	#[test]
+	fn fractional_audio_windows_do_not_accumulate_drift() {
+		let mut samples = vec![0; 16_000 * 4];
+		samples[16_000 * 3..].fill(12_000);
+		let levels = speech_envelope(&wav_with_samples(&samples, 16_000), 1.).unwrap();
+		assert_eq!(levels.len(), 120);
+		assert!(levels[..90].iter().all(|v| *v == 0.));
+		assert!(levels[90] > 0.5);
+	}
+
+	#[test]
 	fn envelope_tracks_quiet_and_loud_windows() {
 		let samples = [vec![0i16; 100], vec![3_000i16; 100], vec![20_000i16; 100]].concat();
 		let envelope = wav_envelope(&wav_with_samples(&samples, 1_000), 10, 1.0).unwrap();
 		assert_eq!(envelope.len(), 3);
 		assert_eq!(envelope[0], 0.0);
 		assert!(envelope[2] > envelope[1]);
+	}
+
+	#[test]
+	fn companion_roundtrip_separates_articulation_from_expression() {
+		use un_motion_frame::{SubjectKind, MouthOrigin};
+		for pose in [Mouth { vowels: [0.4, 0., 0., 0., 0.2], closure: 0. }, Mouth { closure: 1., ..Default::default() }, Mouth::default()] {
+			let mut frame = compose_avatar_frame(1, "partner", "JawOpen", 0., 0.75, &[]);
+			apply_speech_shapes(&mut frame, speech_shapes("viseme:auto").unwrap(), pose);
+			prepare_companion(&mut frame, "un-motion/frame/partner", "viseme:auto", pose);
+			assert!(vac_motion::unmf::encode_version(&frame, 1).is_err());
+			let bytes = vac_motion::unmf::encode_version(&frame, 2).unwrap();
+			let got = vac_motion::unmf::decode_unmfz_payload(&bytes).unwrap();
+			assert_eq!(got.subject.kind, SubjectKind::Companion);
+			assert_eq!(got.subject.id.as_deref(), Some("un-motion/frame/partner"));
+			let mouth = got.mouth.unwrap();
+			assert_eq!(mouth.origin, MouthOrigin::Speech);
+			assert_eq!(mouth.vowels, pose.vowels);
+			assert_eq!(mouth.closed, pose.closure);
+			let face = got.face.unwrap();
+			assert!(face.expressions.iter().any(|e| e.name.eq_ignore_ascii_case("EyeBlinkLeft") && e.value == 0.75));
+			assert!(!face.expressions.iter().any(|e| e.name.starts_with("UNSpeech_") || e.name == "JawOpen"));
+		}
+	}
+
+	#[test]
+	#[ignore = "requires the isolated four-product peer"]
+	fn isolated_companion_peer() {
+		let transport = crate::unmfz_transport::UnmfzTransportRuntime::default();
+		let mut backend = transport.subscriber_backend().unwrap();
+		let strategy = ZenohTopicStrategy::new("trial/driver", TopicMode::Frame);
+		let sub = un_motion_frame_zenoh::Subscriber::declare(&mut backend, strategy).unwrap();
+		let config = AvatarMotionConfig {
+			base_key_expr: "trial/partner".into(), target_link_id: "partner".into(),
+			expression: "viseme:auto".into(), gain: 1.,
+		};
+		let mut ai = AvatarMotionPublisher::open(&config.base_key_expr, &transport).unwrap();
+		let mut count = 0;
+		let until = Instant::now() + Duration::from_secs(25);
+		while Instant::now() < until {
+			if let Some(frame) = sub.recv_frame_timeout(Duration::from_millis(200)).unwrap() {
+				assert!(frame.body.is_some());
+				let n = frame.header.sequence;
+				if frame.header.stream_id.as_deref() == Some("stop") {
+					assert!(count >= 3);
+					return;
+				}
+				let mouth = match n % 3 {
+					0 => Mouth { vowels: [0.6, 0., 0., 0., 0.], closure: 0. },
+					1 => Mouth { closure: 1., ..Default::default() },
+					_ => Mouth::default(),
+				};
+				ai.publish(&config, mouth, 0.75, 1., &[], &[]).unwrap();
+				count += 1;
+			}
+		}
+		panic!("peer timeout after {count} inputs");
 	}
 
 	#[test]
@@ -1077,6 +1390,118 @@ mod tests {
 	}
 
 	#[test]
+	fn silent_playback_keeps_viseme_ownership_only_until_the_cursor_stops() {
+		let quiet = Mouth::default();
+		for expression in ["viseme:auto", "viseme:vrc", "viseme:fcl"] {
+			let names = speech_shapes(expression).unwrap();
+			let mut frame = compose_avatar_frame(1, "test", "JawOpen", 0., 0.5, &[]);
+			for playing in [false, true, true, false, true, false] {
+				let pose = playback_mouth(playing.then_some(quiet), expression);
+				apply_speech_shapes(&mut frame, names, pose);
+				let face = frame.face.as_ref().unwrap();
+				let value = |name: &str| face.expressions.iter().find(|e| e.name == name).unwrap().value;
+				assert_eq!(value(names[5]), if playing { 1. } else { 0. });
+				assert!(names[..5].iter().all(|name| value(name) == 0.));
+				assert_eq!(value("EyeBlinkLeft"), 0.5);
+			}
+			for pose in [
+				Mouth { closure: 0.4, ..quiet },
+				Mouth { vowels: [0., 0.2, 0., 0., 0.], ..quiet },
+			] {
+				assert_eq!(playback_mouth(Some(pose), expression), pose);
+			}
+		}
+		assert_eq!(playback_mouth(Some(quiet), "JawOpen"), quiet);
+		assert_eq!(playback_mouth(Some(quiet), "CustomMouth"), quiet);
+	}
+
+	#[test]
+	fn open_smile_shares_jaw_and_returns_only_after_playback() {
+		let mut release = SpeechRelease::default();
+		let now = Instant::now();
+		assert_eq!(release.weight(now, false), 0.);
+		assert_eq!(release.weight(now, true), 1.);
+		assert!((release.weight(now + Duration::from_millis(75), false) - 0.5).abs() < 0.001);
+		assert_eq!(release.weight(now + Duration::from_millis(80), true), 1.);
+		assert_eq!(release.weight(now + Duration::from_millis(240), false), 0.);
+		for jaw in [0., 0.1, 0.7, 1.] {
+			let mut frame = compose_avatar_frame(1, "test", "JawOpen", jaw, 0.5, &[]);
+			let samples = &mut frame.face.as_mut().unwrap().expressions;
+			for name in ["mouth_e3_yaeba_left", "MouthE3YaebaRight", "MouthSmileLeft", "eye_smile1"] {
+				let mut sample = samples[0].clone();
+				sample.name = name.into();
+				sample.value = 0.45;
+				samples.push(sample);
+			}
+			let mut visemes = frame.clone();
+			apply_speech_shapes(&mut visemes, speech_shapes("viseme:auto").unwrap(), Mouth { closure: 1., ..Default::default() });
+			mix_speech_smile(&mut visemes, "viseme:auto", 1.);
+			let v = visemes.face.unwrap().expressions;
+			assert_eq!(v.iter().find(|s| s.name == "mouth_e3_yaeba_left").unwrap().value, 0.);
+			assert_eq!(v.iter().find(|s| s.name == "UNSpeech_Close").unwrap().value, 1.);
+			mix_speech_smile(&mut frame, "JawOpen", 1.);
+			let samples = frame.face.unwrap().expressions;
+			let get = |name: &str| samples.iter().find(|s| s.name == name).unwrap().value;
+			assert!((get("JawOpen") + get("mouth_e3_yaeba_left") + get("MouthE3YaebaRight") - jaw).abs() < 1e-6);
+			assert_eq!(get("MouthSmileLeft"), 0.45);
+			assert_eq!(get("eye_smile1"), 0.45);
+			assert_eq!(get("EyeBlinkLeft"), 0.5);
+		}
+	}
+
+	#[tokio::test]
+	#[ignore = "explicit local COEIROINK and isolated output directory for renderer comparison"]
+	async fn rendered_smile_probe() {
+		use crate::flowgraph::tts::{TtsDriver, TtsRequest, TtsSynthesis, drivers::coeiroink::CoeiroinkDriver};
+		use vac_motion::avatar_intent::{avatar_intent_to_unmf_with_bindings, AvatarIntentMapperOptions, AvatarIntentRequest};
+		let dir = std::path::PathBuf::from(std::env::var_os("VAC_SMILE_PROBE_DIR").unwrap());
+		assert!(dir.is_absolute() && !dir.join("frames.json").exists());
+		let fixture: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("fixture.json")).unwrap()).unwrap();
+		let bindings = serde_json::from_value(fixture["bindings"].clone()).unwrap();
+		let blink_masks: Vec<String> = serde_json::from_value(fixture["blink"].clone()).unwrap();
+		let mut clips = Vec::new();
+		for (i, text) in ["やった、最後まで粘ったね！", "パパもママも、もう準備できた？"].into_iter().enumerate() {
+			let req = TtsRequest {
+				text: text.into(), voice: std::env::var("VAC_COEIROINK_PROBE_VOICE").unwrap(),
+				speed: 1.15, pitch: 0., volume: 1., endpoint: "http://127.0.0.1:50032".into(),
+				save_path: String::new(), extra: Default::default(),
+			};
+			let (TtsSynthesis::Wav(wav), Some(track)) = CoeiroinkDriver.synthesize_with_lips(&req).await.unwrap() else {
+				panic!("missing phoneme timing")
+			};
+			let levels = speech_envelope(&wav, 1.).unwrap();
+			std::fs::write(dir.join(format!("{i}.wav")), wav).unwrap();
+			let intent: AvatarIntentRequest = serde_json::from_value(serde_json::json!({"intents":[
+				{"kind":"expression","name":"smile","intensity":0.45,"duration_ms":1200,"curve":"hold"}
+			]})).unwrap();
+			let mut release = SpeechRelease::default();
+			let start = Instant::now();
+			let mut frames = Vec::new();
+			for j in 0..levels.len()+60 {
+				let tick = |n: usize| Duration::from_nanos((n as u64 * 1_000_000_000).div_ceil(30));
+				let pos = tick(j.saturating_sub(21));
+				let playing = (21..21+levels.len()).contains(&j);
+				let jaw = if playing { speech_opening(&levels, Some(&track), pos) } else { 0. };
+				let smile = (6..levels.len()+45).contains(&j);
+				let layer = avatar_intent_to_unmf_with_bindings(&intent, &AvatarIntentMapperOptions {
+					elapsed_ms: if smile { 0 } else { 1200 }, ..Default::default()
+				}, &bindings).unwrap();
+				let blink = (1. - j.abs_diff(38) as f32 / 4.).max(0.);
+				let mut frame = compose_avatar_frame(j as u64, "probe", "JawOpen", jaw, blink, &[(&layer, &AvatarSemanticOwnership::default())]);
+				attenuate_blink_conflicts(&mut frame, blink, &blink_masks);
+				let weights = |f: &UNMotionFrame| f.face.as_ref().unwrap().expressions.iter()
+					.map(|e| (e.name.clone(), e.value)).collect::<std::collections::BTreeMap<_,_>>();
+				let before = weights(&frame);
+				mix_speech_smile(&mut frame, "JawOpen", release.weight(start + tick(j), playing));
+				let contact = playing && track.apply((pos.as_nanos() * SAMPLE_RATE as u128 / 1_000_000_000) as u64, Mouth::default()).closure >= 0.99;
+				frames.push(serde_json::json!([before,weights(&frame),playing,contact]));
+			}
+			clips.push(frames);
+		}
+		std::fs::write(dir.join("frames.json"), serde_json::to_vec(&clips).unwrap()).unwrap();
+	}
+
+	#[test]
 	fn blink_suppression_reopens_without_mutating_intent_and_keeps_other_channels() {
 		use vac_motion::avatar_intent::{avatar_intent_to_unmf_with_bindings, AvatarExpressionBindings, AvatarIntentMapperOptions, AvatarIntentRequest};
 		let bindings: AvatarExpressionBindings = serde_json::from_value(serde_json::json!({"smile":{"eye_smile1":1.0,"cheek":1.0}})).unwrap();
@@ -1234,5 +1659,62 @@ mod tests {
 		assert_ne!(blink_seed(&config), blink_seed(&other_link));
 		assert_ne!(blink_seed(&config), blink_seed(&other_key));
 		assert_eq!(motion_target_key(&config), "ai-a");
+	}
+	#[test]
+	fn speech_sets_replace_the_jaw_and_release_without_touching_blinks() {
+		assert!(speech_shapes("JawOpen").is_none());
+		assert!(speech_shapes("CustomMouth").is_none());
+		for preset in ["viseme:auto","viseme:vrc","viseme:fcl"] {
+			let names = speech_shapes(preset).unwrap();
+			let mut frame = compose_avatar_frame(1,"test","JawOpen",0.8,0.5,&[]);
+			let track = LipTrack::from_japanese([("i",800),("m",1600),("i",2400)],2400).unwrap();
+			let signal = SpeechSignal::Visemes(vec![Mouth { vowels:[0.,0.5,0.,0.,0.],closure:0. };15]);
+			for (ms, vowel, closure) in [(20,0.5,0.),(55,0.,1.),(125,0.5,0.),(160,0.,0.)] {
+				apply_speech_shapes(&mut frame,names,signal.at(Some(&track),Duration::from_millis(ms),preset=="viseme:auto"));
+				let e=&frame.face.as_ref().unwrap().expressions;
+				assert_eq!(e.len(),8);
+				assert!(!e.iter().any(|v|v.name=="JawOpen"));
+				let value=|n:&str|e.iter().find(|v|v.name==n).unwrap().value;
+				assert_eq!(value("EyeBlinkLeft"),0.5);
+				assert_eq!(value(names[1]),vowel);
+				assert_eq!(value(names[5]),closure);
+			}
+		}
+	}
+
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "synthetic UNLink host, requires private endpoint"]
+fn unlink_process() {
+	let transport = crate::unmfz_transport::UnmfzTransportRuntime::default();
+	let spec: crate::conf::AvatarLinkUnmfzSpec = serde_json::from_str(&std::env::var("UNLINK_AI").unwrap()).unwrap();
+	let saved = toml::to_string(&spec).unwrap();
+	let read: crate::conf::AvatarLinkUnmfzSpec = toml::from_str(&saved).unwrap();
+	assert_eq!(spec.subject_id, read.subject_id);
+	assert_eq!(read.schema_major, 2);
+	assert!(read.subject_id.is_some());
+	let transport=transport.with_subjects(std::iter::once(&read));
+	let config = AvatarMotionConfig {
+		base_key_expr: read.base_key_expr,
+		target_link_id: "partner".into(),
+		expression: "viseme:auto".into(),
+		gain: 1.,
+	};
+	let mut tx = AvatarMotionPublisher::open(&config.base_key_expr, &transport).unwrap();
+	println!("LINK ready");
+	for line in std::io::stdin().lines() {
+		let cmd = line.unwrap();
+		if cmd == "quit" {
+			break;
+		}
+		let mut mouth = Mouth::default();
+		if cmd == "talk" {
+			mouth.vowels[0] = 0.7
+		}
+		tx.publish(&config, mouth, 0.75, if cmd == "stop" { 0. } else { 1. }, &[], &[])
+			.unwrap();
+		println!("LINK sent");
 	}
 }

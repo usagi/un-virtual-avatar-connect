@@ -1,0 +1,6 @@
+/* 背景は透けたままにします。塗った所だけが配信に重なります。 */
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: #fff; font: 600 4vh "Yu Gothic UI", sans-serif; text-align: center; }
+#notice, #words { position: fixed; left: 6vw; right: 6vw; text-shadow: 0 0 1vh #000, 0 0 .4vh #000; overflow-wrap: anywhere; }
+#notice { top: 12vh; font-size: 6vh; opacity: 0; transition: opacity .3s; }
+#notice.on { opacity: 1; }
+#words { bottom: 6vh; }

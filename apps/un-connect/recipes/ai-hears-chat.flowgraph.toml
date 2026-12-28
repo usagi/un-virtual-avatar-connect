@@ -1,0 +1,28 @@
+# 届いたコメントを AI へ渡す。返事をするかどうかは、AI の「口数」の設定で決まる。
+
+[meta]
+title = "AIがチャットを読む"
+description = "Twitch のコメントを AI へ渡す。返事を声や字幕にするのは「AI共演者の字幕・音声」。"
+tags = ["twitch", "chat", "ai"]
+
+[[nodes]]
+id = "chat"
+feature = "flowgraph.ingress.twitch"
+position = [80, 160]
+
+[[nodes]]
+id = "observe"
+feature = "flowgraph.ai.observe"
+position = [440, 160]
+
+[[edges]]
+from = "chat:exec_out"
+to = "observe:exec_in"
+
+[[edges]]
+from = "chat:content"
+to = "observe:content"
+
+[[edges]]
+from = "chat:meta"
+to = "observe:meta"

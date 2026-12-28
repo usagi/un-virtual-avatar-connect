@@ -1,11 +1,11 @@
 [package]
 rust-version = "1.100"
 name = "virtual-avatar-connect"
-version = "2.1.0"
+version = "3.0.0-beta.1"
 edition = "2024"
 build = "build.rs"
 autobins = false
-default-run = "virtual-avatar-connect-desktop"
+default-run = "un-connect-cli"
 
 [workspace]
 members = [
@@ -20,17 +20,29 @@ members = [
  "crates/vac-english2kana-worker",
  "crates/vac-stt-protocol",
  "crates/vac-stt-whisper-worker",
+ "apps/un-connect",
  "xtask",
 ]
-default-members = ["."]
+default-members = ["apps/un-connect"]
 resolver = "3"
+
+
+[workspace.dependencies]
+un-motion-frame = { version = "=2.0.0" }
+un-motion-frame-zenoh = { version = "=2.0.0", default-features = false }
+unuit = { version = "=2.1.0", default-features = false }
+unuit-canvas = { version = "=3.1.0", default-features = false }
+unuit-ui = { version = "=4.2.0", default-features = false }
+unuit-flow = { version = "=3.0.0", default-features = false }
+un-packagemanager = "=2.3.0"
+unpm-build = "=2.1.1"
 
 [lib]
 name = "virtual_avatar_connect"
 path = "src/lib.rs"
 
 [[bin]]
-name = "virtual-avatar-connect-cli"
+name = "un-connect-cli"
 path = "src/bin/cli.rs"
 
 [[bin]]
@@ -49,6 +61,8 @@ path = "src/bin/stt_eval.rs"
 required-features = ["tools", "voice-vosk"]
 
 [dependencies]
+un-motion-frame-link = { version = "=0.1.0" }
+unc-link = { path = "adapters/unlink", version = "=0.1.0" }
 anyhow = "1.0.102"
 # 0.34+ はデフォルトが TLS のみ。利用する API ごとに feature を足す（`chat-completion` 単独に固定する意味はない）。
 # 全体をまとめたい場合は `full` も可だがコンパイルが重くなる。
@@ -95,6 +109,7 @@ screenshots = "0.8.10"
 image = "0.25.10"
 base64 = "0.22.1"
 sha2 = "0.11"
+ring = "0.17.14"
 unic-langid = "0.9.6"
 async-tempfile = "0.7.0"
 tempfile = { version = "3", optional = true }
@@ -139,9 +154,10 @@ bytes = "1"
 calamine = "0.32"
 jiff = { version = "0.2.24", features = ["serde"] }
 vac-motion = { path = "crates/vac-motion" }
-un-motion-frame = "1.1.0"
-un-motion-frame-zenoh = { version = "1.1.0", features = ["zenoh-transport"] }
-zenoh = "1.9.0"
+un-motion-lipsync = { path = "vendor/un-motion-lipsync" }
+un-motion-frame.workspace = true
+un-motion-frame-zenoh = { workspace = true, features = ["local-pipe"] }
+un-link-session = { version = "=0.1.0" }
 vac-flowgraph = { path = "crates/vac-flowgraph" }
 vac-core = { path = "crates/vac-core" }
 vac-gui-assets = { path = "crates/vac-gui-assets", optional = true }
@@ -192,6 +208,7 @@ windows = { version = "0.62", features = [
  "Win32_Storage_Xps",
  "Win32_UI",
  "Win32_UI_HiDpi",
+ "Win32_UI_Input_KeyboardAndMouse",
  "Win32_UI_Shell",
  "Win32_UI_WindowsAndMessaging",
  "Storage_Streams",
@@ -205,6 +222,16 @@ winapi = { version = "0.3.9", features = ["wincodec"] }
 [build-dependencies]
 ureq = { version = "3.3", default-features = false, features = ["rustls"] }
 zip = { version = "8.6", default-features = false, features = ["deflate"] }
+
+# WebView2 0.38 uses the windows 0.61 COM interfaces for the opt-in screenshot test.
+[target.'cfg(windows)'.dev-dependencies]
+windows_webview = { package = "windows", version = "0.61.3", features = ["Win32_UI_Shell","Win32_System_Com"] }
+
+[dev-dependencies]
+tempfile = "3"
+unuit = { workspace = true, features = ["layout", "builtin-theme"] }
+unuit-canvas = { workspace = true, features = ["system-fonts"] }
+unuit-flow = { workspace = true, features = ["layout", "software"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"

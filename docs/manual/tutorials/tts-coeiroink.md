@@ -2,7 +2,7 @@
 
 CoeiroInk で読み上げる。
 
-> ソース: [`flowgraph.example/tts-coeiroink/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/tts-coeiroink/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-coeiroink/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-coeiroink/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 
@@ -33,8 +33,8 @@ UUID は以下のいずれかで取得:
 
 1. `flowgraph.example/tts-coeiroink/` を `flowgraph/` にコピー
 2. `main.flowgraph.toml` の `voice` に `<uuid>:<style_id>` を設定、必要なら `endpoint` も
-3. VAC 再起動 or Reload
-4. <http://127.0.0.1:57000/input> に文字列
+3. U.N. Connect を始め直す
+4. <http://127.0.0.1:46000/input> に文字列
 
 ## 外部engineの起動管理
 
@@ -55,7 +55,7 @@ run_with = [
 start = ["coeiroink"]
 ```
 
-`command`と`if_not_running`は実際のインストール先とプロセス名に合わせる。配信前チェックでCOEIROINKの失敗が出た場合は、連携画面で起動状態を確認し、既定endpointの`127.0.0.1:50032`が応答する状態にしてからTTSセルフテストを行う。
+`command`と`if_not_running`は実際のインストール先とプロセス名に合わせる。配信前チェックでCOEIROINKの失敗が出た場合は、「つなぐ相手」で起動状態を確認し、既定endpointの`127.0.0.1:50032`が応答する状態にしてからTTSセルフテストを行う。
 
 ## 応用
 
@@ -64,4 +64,4 @@ start = ["coeiroink"]
 
 ## 関連ノード
 
-[`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

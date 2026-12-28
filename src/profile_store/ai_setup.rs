@@ -8,6 +8,7 @@ use super::{read_profile_manifest, validate_profile_id};
 #[cfg(test)]
 use super::{read_settings, PROFILES_DIR, PROFILE_CONF_FILE};
 
+#[cfg(test)]
 const CREDENTIAL_RELATIVE_PATH: &str = "credentials/openai-api-key.txt";
 const TOOLS_RELATIVE_PATH: &str = "resources/ai-tools.json";
 const AVATAR_FLOWGRAPH_FILE: &str = "avatar-reaction.flowgraph.toml";
@@ -17,10 +18,16 @@ const AVATAR_GUIDANCE_END: &str = "<!-- UNVAC_MANAGED_AVATAR_GUIDANCE_END -->";
 
 #[derive(Debug, Clone)]
 pub struct AiSetupInput {
+	pub concise_turns: Option<bool>,
+	pub expressive_gestures: Option<bool>,
+	pub memory_capacity: Option<usize>,
+	pub response_policy: Option<crate::ai::config::ResponsePolicy>,
 	pub expected_revision: Option<String>,
 	pub persona_id: String,
 	pub display_name: String,
 	pub model: String,
+	/// 自分のサーバーのアドレス。なければ、モデル名が示す AI サービスを使う。
+	pub server_url: Option<String>,
 	pub api_key: Option<String>,
 	pub api_key_source: Option<KeySource>,
 	pub api_key_env: Option<String>,
@@ -35,12 +42,17 @@ pub struct AiSetupInput {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AiSetupStatus {
+	pub concise_turns: Option<bool>,
+	pub expressive_gestures: Option<bool>,
+	pub memory_capacity: Option<usize>,
+	pub response_policy: Option<crate::ai::config::ResponsePolicy>,
 	pub revision: String,
 	pub configured: bool,
 	pub enabled: bool,
 	pub persona_id: Option<String>,
 	pub display_name: Option<String>,
 	pub model: Option<String>,
+	pub server_url: Option<String>,
 	pub custom_instructions: Option<String>,
 	pub observe_triggers: Vec<String>,
 	pub avatar_actions: bool,
@@ -58,6 +70,18 @@ pub struct AiSetupStatus {
 fn read_active_profile_ai_at(root: PathBuf, environment_credential: bool) -> Result<AiSetupStatus> {
 	let (profile_dir, conf_path) = active_profile_paths(&root)?;
 	read_profile_ai_paths(profile_dir, conf_path, environment_credential)
+}
+
+/// 保存してある、自分のサーバーの鍵。別のアドレスへは渡さない。
+pub(crate) fn saved_own_key(conf_path: &Path, server_url: &str) -> Option<String> {
+	use crate::ai::own_server::normalize_url;
+	let conf = toml::from_str::<crate::Conf>(&std::fs::read_to_string(conf_path).ok()?).ok()?;
+	let mut persona = conf.ai.personas.into_iter().next()?;
+	if normalize_url(persona.server_url.as_deref()?).ok()? != normalize_url(server_url).ok()? {
+		return None;
+	}
+	persona.api_key_file = persona.api_key_file.map(|path| conf_path.parent().unwrap_or(Path::new("")).join(path));
+	crate::ai::resolve_ai_key(&persona).ok().flatten()
 }
 
 pub fn read_profile_ai(conf_path: &Path) -> Result<AiSetupStatus> {
@@ -78,9 +102,14 @@ fn read_profile_ai_paths(profile_dir: PathBuf, conf_path: PathBuf, environment_c
 	let api_key_source = persona.and_then(|p| p.api_key_source).or(api_key_env.as_ref().map(|_| KeySource::Environment));
 	let has_inline_key = persona.and_then(|p| p.api_key.as_deref()).is_some_and(|k| !k.trim().is_empty());
 	let model = persona.and_then(|p| p.model.as_deref()).unwrap_or_default();
-	let env = crate::ai::key_name(model,api_key_env.as_deref())?;
+	let provider = crate::ai::Provider::of(model, persona.and_then(|p| p.server_url.as_deref()));
+	let env = crate::ai::key_name(provider,api_key_env.as_deref())?;
 	let available = if env == crate::ai::ENV_OPENAI_API_KEY { environment_credential } else { env_available(&env) };
-	let credential_source = if api_key_source == Some(KeySource::Inline) {
+	let credential_source = if api_key_source == Some(KeySource::ChatGpt) {
+		if provider == crate::ai::Provider::OpenAi && crate::ai::chatgpt::ready() { "chatgpt" } else { "missing" }
+	} else if api_key_source == Some(KeySource::NoKey) {
+		if provider == crate::ai::Provider::Own { "none" } else { "missing" }
+	} else if api_key_source == Some(KeySource::Inline) {
 		if has_inline_key { "conf" } else { "missing" }
 	} else if api_key_source == Some(KeySource::Environment) {
 		if available { "environment" } else { "missing" }
@@ -97,6 +126,8 @@ fn read_profile_ai_paths(profile_dir: PathBuf, conf_path: PathBuf, environment_c
 		.is_some_and(|value| !value.trim().is_empty())
 	{
 		"conf"
+	} else if provider == crate::ai::Provider::Own {
+		"none"
 	} else {
 		"missing"
 	};
@@ -117,12 +148,17 @@ fn read_profile_ai_paths(profile_dir: PathBuf, conf_path: PathBuf, environment_c
 		return Err(super::lifecycle::StaleRevision.into());
 	}
 	Ok(AiSetupStatus {
+		expressive_gestures: persona.and_then(|p| p.turn_management.as_ref()).map(|tm| tm.expressive_gestures),
+		concise_turns: persona.and_then(|p| p.turn_management.as_ref()).map(|tm| tm.concise_turns),
+		memory_capacity: persona.and_then(|p| p.memory_capacity),
+		response_policy: persona.map(|p| p.turn_management.as_ref().map(|tm| tm.response_policy).unwrap_or_default()),
 		revision,
 		configured: persona.is_some(),
 		enabled: persona.is_some_and(|item| item.is_enabled),
 		persona_id: persona.and_then(|item| item.id.clone()),
 		display_name: persona.and_then(|item| item.display_name.clone()),
 		model: persona.and_then(|item| item.model.clone()),
+		server_url: persona.and_then(|item| item.server_url.clone()),
 		custom_instructions: persona.and_then(|item| item.custom_instructions.clone()),
 		observe_triggers: persona.map(|item| item.observe.triggers.clone()).unwrap_or_default(),
 		avatar_actions: (tools_enabled || persona.and_then(|item| item.system_instructions_extra.as_deref()).is_some_and(|text| text.contains(AVATAR_GUIDANCE_BEGIN)))
@@ -179,10 +215,18 @@ fn configure_profile_ai_paths(
 	}
 	let persona = persona_table(&mut document, &input.persona_id)?;
 	use crate::ai::Provider;
-	let provider = Provider::for_model(&input.model);
-	let switching = provider != Provider::for_model(persona.get("model").and_then(Item::as_str).unwrap_or_default());
+	let server_url = input.server_url.as_deref().map(crate::ai::own_server::normalize_url).transpose()?;
+	let provider = Provider::of(&input.model, server_url.as_deref());
+	let old_url = persona.get("server_url").and_then(Item::as_str).map(str::to_string);
+	// 自分のサーバーの鍵は、アドレスが変われば別の相手の物になる。
+	let switching = provider != Provider::of(persona.get("model").and_then(Item::as_str).unwrap_or_default(), old_url.as_deref())
+		|| old_url.as_deref().and_then(|url| crate::ai::own_server::normalize_url(url).ok()) != server_url;
 	if switching {
 		for k in ["api_key","api_key_file","api_key_env","api_key_source"] { persona.remove(k); }
+	}
+	match &server_url {
+		Some(url) => persona["server_url"] = toml_edit::value(url),
+		None => drop(persona.remove("server_url")),
 	}
 	persona["id"] = toml_edit::value(&input.persona_id);
 	persona["display_name"] = toml_edit::value(&input.display_name);
@@ -194,6 +238,7 @@ fn configure_profile_ai_paths(
 	if persona.get("model").and_then(Item::as_str) != Some(input.model.as_str()) {
 		let effort = persona.get("openai_reasoning_effort").and_then(Item::as_str);
 		let default = match (input.model.as_str(), effort) {
+			_ if provider == Provider::Own => None,
 			(_, None | Some("none" | "minimal" | "max" | "xhigh")) if provider == Provider::Anthropic => Some("low"),
 			("grok-4.3", None | Some("minimal" | "high" | "max" | "xhigh")) => Some("none"),
 			("grok-4.7", None | Some("none" | "minimal" | "max")) => Some("low"),
@@ -218,13 +263,24 @@ fn configure_profile_ai_paths(
 	if persona.get("openai_max_output_tokens").is_none() {
 		persona["openai_max_output_tokens"] = toml_edit::value(1024);
 	}
-	let mut turn_management = persona
-		.get("turn_management")
-		.and_then(Item::as_table)
-		.cloned()
-		.unwrap_or_else(Table::new);
-	turn_management["enabled"] = toml_edit::value(true);
-	persona["turn_management"] = Item::Table(turn_management);
+	if !persona.contains_key("turn_management") {
+		persona["turn_management"] = Item::Table(Table::new());
+	}
+	let tm = persona.get_mut("turn_management").and_then(Item::as_table_like_mut).context("会話設定を編集できません")?;
+	tm.insert("enabled", toml_edit::value(true));
+	if let Some(policy) = input.response_policy {
+		tm.insert("response_policy", toml_edit::value(serde_json::to_value(policy)?.as_str().context("応答方針が不正です")?));
+	}
+	if let Some(expressive) = input.expressive_gestures {
+		tm.insert("expressive_gestures", toml_edit::value(expressive));
+	}
+	if let Some(concise) = input.concise_turns {
+		tm.insert("concise_turns", toml_edit::value(concise));
+	}
+	if let Some(count) = input.memory_capacity {
+		anyhow::ensure!(matches!(count, 16 | 32 | 64), "履歴は16件、32件、64件から選んでください");
+		persona["memory_capacity"] = toml_edit::value(count as i64);
+	}
 	let mut observation_buffer = persona
 		.get("observation_buffer")
 		.and_then(Item::as_table)
@@ -246,24 +302,31 @@ fn configure_profile_ai_paths(
 	observe["include_all"] = toml_edit::value(true);
 	persona["observe"] = Item::Table(observe);
 
-	let relative = match provider {
-		Provider::Gemini => "credentials/gemini-api-key.txt",
-		Provider::Xai => "credentials/xai-api-key.txt",
-		Provider::Anthropic => "credentials/anthropic-api-key.txt",
-		Provider::OpenAi => CREDENTIAL_RELATIVE_PATH,
-	};
+	let relative = format!("credentials/{}", provider.key_file());
+	let relative = relative.as_str();
 	let credential_path = profile_dir.join(relative);
 	let key = input.api_key.as_deref().map(str::trim).filter(|v| !v.is_empty());
 	let mut credential_contents = None;
 	match input.api_key_source {
 		Some(KeySource::Environment) => {
-			let name = crate::ai::key_name(&input.model,input.api_key_env.as_deref())?;
+			let name = crate::ai::key_name(provider,input.api_key_env.as_deref())?;
 			let available = if name == crate::ai::ENV_OPENAI_API_KEY {environment_credential} else {env_available(&name)};
 			anyhow::ensure!(available,"指定した環境変数が見つかりません。設定後にVACを起動し直してください");
 			persona["api_key_source"] = toml_edit::value("environment");
 			persona["api_key_env"] = toml_edit::value(name);
 			persona.remove("api_key");
 			persona.remove("api_key_file");
+		}
+		Some(KeySource::NoKey) => {
+			anyhow::ensure!(provider == Provider::Own, "このAIサービスにはAPIキーが必要です");
+			persona["api_key_source"] = toml_edit::value("none");
+			for k in ["api_key", "api_key_file", "api_key_env"] { persona.remove(k); }
+		}
+		// ログインは PC に1つで、プロファイルには残さない。ログインの前に選んでおいてもよい。
+		Some(KeySource::ChatGpt) => {
+			anyhow::ensure!(provider == Provider::OpenAi, "ChatGPT のプランでは OpenAI のモデルだけ使えます");
+			persona["api_key_source"] = toml_edit::value("chatgpt");
+			for k in ["api_key", "api_key_file", "api_key_env"] { persona.remove(k); }
 		}
 		Some(KeySource::Inline) => {
 			anyhow::ensure!(input.confirm_inline, "平文保存への確認が必要です");
@@ -280,7 +343,7 @@ fn configure_profile_ai_paths(
 				persona.remove("api_key");
 				persona.remove("api_key_env");
 				persona.remove("api_key_source");
-			} else if persona.get("api_key_file").is_none() && credential_path.is_file() && (source.is_some() || persona.get("api_key").is_none()) {
+			} else if provider != Provider::Own && persona.get("api_key_file").is_none() && credential_path.is_file() && (source.is_some() || persona.get("api_key").is_none()) {
 				persona["api_key_file"] = toml_edit::value(relative);
 			}
 			if source == Some(KeySource::File) {
@@ -288,9 +351,9 @@ fn configure_profile_ai_paths(
 				persona["api_key_source"] = toml_edit::value("file");
 				persona.remove("api_key_env");
 				persona.remove("api_key");
-			} else if persona.get("api_key_file").is_none() && persona.get("api_key").and_then(Item::as_str).is_none_or(|v|v.trim().is_empty())
+			} else if provider != Provider::Own && persona.get("api_key_file").is_none() && persona.get("api_key").and_then(Item::as_str).is_none_or(|v|v.trim().is_empty())
 				&& persona.get("api_key_env").is_none() && !(if provider != Provider::OpenAi {env_available(provider.env())} else {environment_credential}) {
-				return Err(anyhow!("API keyを入力するか、{}を設定してください",crate::ai::key_name(&input.model,None)?));
+				return Err(anyhow!("API keyを入力するか、{}を設定してください",crate::ai::key_name(provider,None)?));
 			}
 		}
 	}
@@ -447,8 +510,8 @@ fn validate_input(input: &AiSetupInput) -> Result<()> {
 			return Err(anyhow!("AvatarLink IDが不正です"));
 		}
 		let base_key = input.avatar_base_key.as_deref().map(str::trim).unwrap_or_default();
-		if base_key.is_empty()
-			|| base_key.len() > 240
+		crate::avatar_motion::validate_companion_key(base_key).map_err(anyhow::Error::msg)?;
+		if base_key.len() > 240
 			|| !base_key
 				.bytes()
 				.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'_' | b'-' | b'.'))
@@ -571,7 +634,7 @@ fn upsert_avatar_link(document: &mut DocumentMut, link_id: &str, base_key: &str)
 	let mut unmfz = link.get("unmfz").and_then(Item::as_table).cloned().unwrap_or_else(Table::new);
 	unmfz["base_key_expr"] = toml_edit::value(base_key);
 	unmfz["topic_mode"] = toml_edit::value("frame");
-	unmfz["schema_major"] = toml_edit::value(1);
+	unmfz["schema_major"] = toml_edit::value(2);
 	link["unmfz"] = Item::Table(unmfz);
 	Ok(())
 }
@@ -879,10 +942,15 @@ mod tests {
 
 	fn input() -> AiSetupInput {
 		AiSetupInput {
+			concise_turns: Some(true),
+			expressive_gestures: Some(true),
+			memory_capacity: Some(64),
+			response_policy: Some(crate::ai::config::ResponsePolicy::Conversation),
 			expected_revision: None,
 			persona_id: "companion".into(),
 			display_name: "AIパートナー".into(),
 			model: "test-model".into(),
+			server_url: None,
 			api_key: Some("secret-value".into()),
 			api_key_source: None,
 			api_key_env: None,
@@ -926,6 +994,47 @@ mod tests {
 			read_settings(&root.join("settings.toml")).unwrap().unwrap().active_profile_id,
 			"next"
 		);
+		std::fs::remove_dir_all(root).unwrap();
+	}
+
+	#[test]
+	fn own_server_keeps_its_key_for_one_address_only() {
+		let root = root("own-server");
+		ensure_active_profile_at(root.clone(), "workers = 1\n").unwrap();
+		let profile = root.join("profiles/default");
+		let conf = profile.join("conf.toml");
+		let mut data = input();
+		configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+
+		// 鍵なしで足す。前のサービスの鍵は残さない。
+		data.model = "gemma".into();
+		data.server_url = Some("127.0.0.1:8080".into());
+		data.api_key = None;
+		data.api_key_source = Some(KeySource::NoKey);
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert_eq!((status.server_url.as_deref(), status.credential_source.as_str()), (Some("http://127.0.0.1:8080/v1"), "none"));
+		assert!(!std::fs::read_to_string(&conf).unwrap().contains("api_key_file"));
+		assert_eq!(saved_own_key(&conf, "http://127.0.0.1:8080").as_deref(), Some(""));
+
+		data.api_key = Some("own-secret".into());
+		data.api_key_source = Some(KeySource::File);
+		configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert_eq!(std::fs::read_to_string(profile.join("credentials/own-server-api-key.txt")).unwrap(), "own-secret");
+		assert_eq!(saved_own_key(&conf, "http://127.0.0.1:8080/v1/").as_deref(), Some("own-secret"));
+		assert_eq!(saved_own_key(&conf, "http://127.0.0.1:9090"), None);
+
+		// 別のアドレスへ替えたら、前の鍵では保存できない。
+		data.api_key = None;
+		data.server_url = Some("http://127.0.0.1:9090".into());
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		// ほかのサービスへ戻すと、アドレスも消える。鍵なしは自分のサーバーだけ。
+		data.server_url = None;
+		data.api_key_source = Some(KeySource::NoKey);
+		assert!(configure_active_profile_ai_at(root.clone(), &data, false).is_err());
+		data.api_key_source = Some(KeySource::File);
+		data.api_key = Some("other".into());
+		let status = configure_active_profile_ai_at(root.clone(), &data, false).unwrap();
+		assert!(status.server_url.is_none() && !std::fs::read_to_string(&conf).unwrap().contains("server_url"));
 		std::fs::remove_dir_all(root).unwrap();
 	}
 
@@ -978,6 +1087,30 @@ mod tests {
 	}
 
 	#[test]
+	fn pacing_preserves_omitted_fields_and_rejects_invalid_history_without_writing() {
+		let root = root("pacing");
+		ensure_active_profile_at(root.clone(), "workers = 1\n").unwrap();
+		let mut data = input();
+		let saved = configure_active_profile_ai_at(root.clone(), &data, true).unwrap();
+		assert_eq!(saved.memory_capacity, Some(64));
+		assert_eq!(saved.concise_turns, Some(true));
+		data.memory_capacity = None;
+		data.concise_turns = None;
+		data.expressive_gestures = None;
+		let unchanged = configure_active_profile_ai_at(root.clone(), &data, true).unwrap();
+		assert_eq!(unchanged.memory_capacity, Some(64));
+		assert_eq!(unchanged.concise_turns, Some(true));
+		assert_eq!(unchanged.expressive_gestures, Some(true));
+		let path = root.join("profiles/default/conf.toml");
+		let before = std::fs::read(&path).unwrap();
+		data.memory_capacity = Some(0);
+		data.concise_turns = Some(false);
+		assert!(configure_active_profile_ai_at(root.clone(), &data, true).is_err());
+		assert_eq!(std::fs::read(&path).unwrap(), before);
+		std::fs::remove_dir_all(root).unwrap();
+	}
+
+	#[test]
 	fn configures_persona_without_putting_secret_in_conf() {
 		let root = root("configure");
 		ensure_active_profile_at(root.clone(), "workers = 1\n").unwrap();
@@ -1000,6 +1133,9 @@ mod tests {
 		let parsed = toml::from_str::<crate::Conf>(&conf).unwrap();
 		let persona = parsed.ai.personas.first().unwrap();
 		assert!(persona.turn_management.as_ref().is_some_and(|value| value.enabled));
+		assert!(persona.turn_management.as_ref().unwrap().concise_turns);
+		assert_eq!(persona.memory_capacity, Some(64));
+		assert_eq!(persona.turn_management.as_ref().unwrap().response_policy, crate::ai::config::ResponsePolicy::Conversation);
 		let observation_buffer = persona.observation_buffer.as_ref().unwrap();
 		assert_eq!(observation_buffer.settle_ms, 750);
 		assert_eq!(observation_buffer.max_wait_ms, 5000);

@@ -3,7 +3,7 @@
 	import { flowgraphStore } from "./flowgraphStore.svelte";
 	import { tabNavStore } from "./tabs.svelte";
 	import type { FlowgraphTreeResponse } from "./types";
-	let { query, refreshKey = 0 }: { query: string; refreshKey?: number } = $props();
+	let { query, refreshKey = 0, noMenus = false }: { query: string; refreshKey?: number; noMenus?: boolean } = $props();
 	let tree = $state<FlowgraphTreeResponse | null>(null);
 	let loading = $state(false), opening = $state(false), error = $state("");
 	const active = $derived(!!query.trim());
@@ -37,6 +37,9 @@
 		<p class="my-1 text-xs opacity-65">現在の構成から検索・選択するとStudioで開きます。</p>
 		{#if loading}<p role="status" class="text-xs">一覧を取得中…</p>{/if}
 		{#if error}<p role="status" class="break-words text-xs">{error}</p>{/if}
+		{#if noMenus && tree && !loading && !error && !matches.length}
+			<p class="text-xs" role="status">一致するメニューやファイルはありません。</p>
+		{/if}
 		{#each matches as file (file.fq)}
 			<button type="button" class="my-1 block w-full rounded border border-surface-300-700 p-2 text-left text-xs hover:bg-surface-50-950" disabled={opening} onclick={() => open(file.fq)}>
 				<strong class="block break-words">{file.title || file.fq.split("/").at(-1)}</strong>

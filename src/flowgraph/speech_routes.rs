@@ -14,6 +14,25 @@ pub struct SpeechRoute {
     /// Editing one module definition may affect each of these runtime copies.
     pub definition_instances: usize,
     pub incoming: Vec<ResolvedInputConnection>,
+    /// 読み上げの直前に通る辞書ファイル。近い順。
+    pub dictionary_paths: Vec<String>,
+}
+
+/// `text` を、続く `glossary.replace` だけさかのぼる。
+fn dictionary_paths(report: &LoadReport, node: &str) -> Vec<String> {
+    let from=|node:&str,port:&str| report.program.incoming_connections(node)?.into_iter()
+        .find(|c|!c.exec && c.to_port==port).map(|c|c.from_node);
+    let text=|node:&str,key:&str| report.node_meta.get(node)?.properties.get(key)?.as_str().ok().map(str::to_string);
+    let is=|node:&str,feature:&str| report.node_meta.get(node).is_some_and(|m|m.feature==feature);
+    let mut paths=Vec::new();
+    let mut at=from(node,"text");
+    while let Some(replace)=at.filter(|n|is(n,"flowgraph.glossary.replace") && paths.len()<16) {
+        if let Some(load)=from(&replace,"dictionary").filter(|n|is(n,"flowgraph.table.load_tsv")) {
+            paths.extend(from(&load,"path").and_then(|literal|text(&literal,"value")).or_else(||text(&load,"path")));
+        }
+        at=from(&replace,"content");
+    }
+    paths
 }
 
 pub fn inspect(report: &LoadReport) -> Vec<SpeechRoute> {
@@ -32,6 +51,7 @@ pub fn inspect(report: &LoadReport) -> Vec<SpeechRoute> {
             source_graph:origin.map(|(source,_)|source.clone()),
             instance_path:origin.map(|(_,instance)|instance.clone()),
             definition_instances,
+            dictionary_paths:dictionary_paths(report,node),
             incoming:report.program.incoming_connections(node).expect("loaded metadata node belongs to program"),
         });
     }

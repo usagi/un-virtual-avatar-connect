@@ -29,8 +29,8 @@ node_count = 11
 trigger_count = 1
 trace_count = 3
 trace_contains = [
-  "avatar intent playback: un-motion/frame/kaltsit-ai/v1 samples=46 duration_ms=1200 release_ms=200 dry_run=true",
-  "log: un-motion/frame/kaltsit-ai/v1",
+  "avatar intent playback: un-motion/frame/kaltsit-ai/v2 samples=46 duration_ms=1200 release_ms=200 dry_run=true",
+  "log: un-motion/frame/kaltsit-ai/v2",
   "log: 46",
 ]
 
@@ -56,4 +56,4 @@ value = 46
 node = "main::play_intent"
 port = "key_expr"
 ty = "string"
-value = "un-motion/frame/kaltsit-ai/v1"
+value = "un-motion/frame/kaltsit-ai/v2"

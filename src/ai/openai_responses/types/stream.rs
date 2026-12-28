@@ -135,9 +135,20 @@ pub(crate) struct FunctionCallArgumentsDonePayload {
 }
 
 /// Top-level `error` イベントの payload。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct ErrorEnvelope {
-	#[serde(rename = "type", default)]
-	pub r#type: String,
-	pub error: ErrorObject,
+///
+/// OpenAI の仕様では `code` / `message` / `param` が最上位に並ぶ。`error` の中へ入れて送る互換サーバーもある。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum ErrorEnvelope {
+	Nested { error: ErrorObject },
+	Flat { code: Option<String>, message: Option<String>, param: Option<String> },
+}
+
+impl From<ErrorEnvelope> for ErrorObject {
+	fn from(envelope: ErrorEnvelope) -> Self {
+		match envelope {
+			ErrorEnvelope::Nested { error } => error,
+			ErrorEnvelope::Flat { code, message, param } => Self { code, message, kind: None, param },
+		}
+	}
 }

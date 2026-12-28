@@ -22,7 +22,7 @@ use crate::ai::openai_responses::types::{
 	request::{AllowedToolRef, AllowedToolsChoice, NamedToolChoice, Tool, ToolChoice, ToolChoiceMode},
 	response::FunctionCallView,
 };
-use crate::conf::{TwitchEventSubConfig, TwitchModeratorConfig};
+use crate::conf::Twitch;
 use crate::control_events::{AiToolCallPhase, ControlEvent};
 use crate::state::{ChannelDatum, DataSource};
 use crate::SharedState;
@@ -39,12 +39,13 @@ pub(crate) struct ToolContext {
 	/// `vac_emit_effect` 縺ｧ `channel` 蠑墓焚縺檎┌縺・→縺阪↓菴ｿ縺・里螳壹・ VAC 繝√Ε繝ｳ繝阪Ν蜷阪・
 	pub(crate) effect_channel: String,
 	pub(crate) effect_allowed_channels: Option<Vec<String>>,
-	/// Helix 蜻ｼ縺ｳ蜃ｺ縺礼ｳｻ繝・・繝ｫ逕ｨ縲よ悴險ｭ螳壹・繝壹Ν繧ｽ繝翫〒縺ｯ Twitch 邉ｻ繝・・繝ｫ繧堤┌蜉ｹ蛹悶☆繧九・
-	pub(crate) twitch_eventsub: Option<Arc<TwitchEventSubConfig>>,
-	/// Phase V-c: 繝｢繝・Ξ繝ｼ繧ｷ繝ｧ繝ｳ邉ｻ・・AN / timeout / delete / chat・峨ヤ繝ｼ繝ｫ縺悟ｿ・ｦ√→縺吶ｋ繝懊ャ繝医い繧ｫ繧ｦ繝ｳ繝郁ｨｭ螳壹・
-	pub(crate) twitch_moderator: Option<Arc<TwitchModeratorConfig>>,
-	/// 繝・ヵ繧ｩ繝ｫ繝医・騾∽ｿ｡蜈磯・菫｡閠・login縲Ｄhat_say / ban 邉ｻ縺ｧ `broadcaster_login` 蠑墓焚縺檎怐逡･縺輔ｌ縺溘→縺阪・繝輔か繝ｼ繝ｫ繝舌ャ繧ｯ縲・
-	pub(crate) twitch_default_broadcaster_login: Option<String>,
+}
+
+impl ToolContext {
+	/// いまの Twitch の設定。名前は動いている間に変わるので、使うたびに読む。
+	async fn twitch(&self) -> Option<Arc<Twitch>> {
+		self.state.read().await.twitch.clone()
+	}
 }
 
 /// `openai_tools_json` の JSON をパースして Responses API の [`Tool`] 配列に変換する。
@@ -420,7 +421,7 @@ mod effect_destination_tests {
         let mut conf: crate::Conf=toml::from_str("").unwrap();
         conf.runtime_dir=Some(std::env::temp_dir().join(format!("vac_effect_dest_{}",rand::random::<u64>())));
         let state=crate::State::new(&conf,Arc::new(tokio::sync::Mutex::new(crate::AudioSink::open_default().unwrap())),crate::shutdown::ShutdownBroker::new()).await.unwrap();
-        let ctx=ToolContext {state:state.clone(),persona_label:"test".into(),effect_channel:"effect".into(),effect_allowed_channels:Some(vec!["effect".into(),"reaction".into()]),twitch_eventsub:None,twitch_moderator:None,twitch_default_broadcaster_login:None};
+        let ctx=ToolContext {state:state.clone(),persona_label:"test".into(),effect_channel:"effect".into(),effect_allowed_channels:Some(vec!["effect".into(),"reaction".into()])};
         for channel in ["obs:game_frame","user","ai"] {
             let result=action_emit_effect(&json!({"channel":channel,"content":"not an observation"}).to_string(),&ctx).await;
             assert!(serde_json::from_str::<Value>(&result).unwrap().get("error").is_some());
@@ -574,7 +575,7 @@ pub(crate) fn build_avatar_intent_datum(
 ///
 /// 隕√せ繧ｳ繝ｼ繝・ `channel:manage:broadcast`・・twitch_oauth` 縺ｮ譌｢螳壹せ繧ｳ繝ｼ繝励↓蜷ｫ繧√※縺ゅｋ・峨・
 async fn action_twitch_set_category(arguments: &str, ctx: &ToolContext) -> String {
-	let Some(es) = ctx.twitch_eventsub.clone() else {
+	let Some(es) = ctx.twitch().await.and_then(|t| t.eventsub.clone()) else {
 		return json_err("Twitch eventsub config is not available for this persona");
 	};
 
@@ -650,10 +651,11 @@ async fn resolve_twitch_moderation(
 	args: &Value,
 	ctx: &ToolContext,
 ) -> std::result::Result<(String, String, String, String, String), String> {
-	let Some(es) = ctx.twitch_eventsub.clone() else {
+	let twitch = ctx.twitch().await;
+	let Some(es) = twitch.as_ref().and_then(|t| t.eventsub.clone()) else {
 		return Err("Twitch eventsub config is not available for this persona".into());
 	};
-	let Some(mc) = ctx.twitch_moderator.clone() else {
+	let Some(mc) = twitch.as_ref().and_then(|t| t.moderator.clone()) else {
 		return Err("Twitch moderator (bot) account config is not available for this persona".into());
 	};
 	if !mc.enabled {
@@ -676,10 +678,7 @@ async fn resolve_twitch_moderation(
 		.map(|s| s.trim().trim_start_matches('#').to_lowercase())
 		.filter(|s| !s.is_empty())
 		.or_else(|| {
-			ctx.twitch_default_broadcaster_login
-				.as_deref()
-				.map(|s| s.trim().trim_start_matches('#').to_lowercase())
-				.filter(|s| !s.is_empty())
+			twitch.as_ref().map(|t| t.broadcaster_login()).filter(|s| !s.is_empty())
 		})
 		.ok_or_else(|| "broadcaster_login is required (or set [twitch.eventsub] / [twitch].username as fallback)".to_string())?;
 

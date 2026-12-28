@@ -266,7 +266,7 @@ impl NodeDescriptor for AvatarIntentPlayUnmfzNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.avatar.intent_play_unmfz".into(),
-			title: "Avatar: Play Intent to UNMF/Z".into(),
+			title: "Avatar: Play Intent to UNLink".into(),
 			category: "avatar".into(),
 			description: Some("AvatarIntentを時系列UNMotionFrameへ展開し、終了時のneutral復帰までAvatarLink compositorへ投入する。".into()),
 			inputs: vec![
@@ -276,8 +276,8 @@ impl NodeDescriptor for AvatarIntentPlayUnmfzNode {
 				PortSpec::input("intent", "Intent", SocketType::Json),
 				PortSpec::input("base_key_expr", "Base Key", SocketType::String).with_default(SocketValue::String(String::new())),
 				PortSpec::input("topic_mode", "Topic Mode", SocketType::String).with_default(SocketValue::String("frame".into())),
-				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(1)),
-				PortSpec::input("endpoint", "UNAA/Z Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(2)),
+				PortSpec::input("endpoint", "UNLink Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("fps", "Frames per second", SocketType::Int).with_default(SocketValue::Int(30)),
 				PortSpec::input("release_ms", "Neutral release ms", SocketType::Int).with_default(SocketValue::Int(200)),
 				PortSpec::input("dry_run", "Dry Run", SocketType::Bool).with_default(SocketValue::Bool(false)),
@@ -328,7 +328,7 @@ impl AvatarIntentPlayUnmfzNode {
 			Err(error) => return Ok(avatar_play_error(error)),
 		};
 		let resolved_strategy = super::unmf::resolved_strategy_from_inputs(inputs)?;
-		let strategy = super::unmf::strategy_from_inputs(inputs)?;
+		let strategy = super::unmf::strategy_from_inputs(inputs)?.with_schema_major(2);
 		let fps = get_optional_int(inputs, "fps", 30)?.clamp(10, 60) as u64;
 		let frame_interval_ms = 1000 / fps;
 		let release_ms = get_optional_int(inputs, "release_ms", 200)?.clamp(0, 1_000) as u64;
@@ -340,14 +340,17 @@ impl AvatarIntentPlayUnmfzNode {
 		} _ => {
 			AvatarExpressionBindings::new()
 		}};
+		if !resolved_strategy.topic_mode.eq_ignore_ascii_case("frame") {
+			return Ok(avatar_play_error(
+				"Avatar motion compositor supports only UNMF/Z topic_mode=frame (companion output uses version 2)",
+			));
+		}
+		if let Err(error) = crate::avatar_motion::validate_companion_key(&resolved_strategy.base_key_expr) {
+			return Ok(avatar_play_error(error));
+		}
 		let compositor = if dry_run {
 			None
 		} else {
-			if !resolved_strategy.topic_mode.eq_ignore_ascii_case("frame") || resolved_strategy.schema_major != 1 {
-				return Ok(avatar_play_error(
-					"Avatar motion compositor supports only UNMF/Z topic_mode=frame and schema_major=1",
-				));
-			}
 			let Some(state) = ctx.state_handle.as_ref().and_then(|weak| weak.upgrade()) else {
 				return Ok(avatar_play_error(
 					"Avatar motion compositor is unavailable without VAC runtime state",
@@ -466,7 +469,7 @@ impl NodeDescriptor for AvatarPoseAssetPlayUnmfzNode {
 	fn describe(&self) -> NodeSpec {
 		NodeSpec {
 			feature: "flowgraph.avatar.pose_asset_play_unmfz".into(),
-			title: "Avatar: Play Pose Asset to UNMF/Z".into(),
+			title: "Avatar: Play Pose Asset to UNLink".into(),
 			category: "avatar".into(),
 			description: Some(
 				"保存済みUNMF poseを所有boneだけ適用し、baselineで解除する。口パクと瞬きはAvatarLink compositorが保持する。".into(),
@@ -482,8 +485,8 @@ impl NodeDescriptor for AvatarPoseAssetPlayUnmfzNode {
 				PortSpec::input("target_link_id", "Target Link ID", SocketType::String).with_default(SocketValue::String(String::new())),
 				PortSpec::input("base_key_expr", "Base Key", SocketType::String).with_default(SocketValue::String(String::new())),
 				PortSpec::input("topic_mode", "Topic Mode", SocketType::String).with_default(SocketValue::String("frame".into())),
-				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(1)),
-				PortSpec::input("endpoint", "UNAA/Z Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("schema_major", "Schema Major", SocketType::Int).with_default(SocketValue::Int(2)),
+				PortSpec::input("endpoint", "UNLink Endpoint", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("attack_ms", "Attack ms", SocketType::Int).with_default(SocketValue::Int(250)),
 				PortSpec::input("hold_ms", "Hold ms", SocketType::Int).with_default(SocketValue::Int(1_000)),
 				PortSpec::input("release_ms", "Release ms", SocketType::Int).with_default(SocketValue::Int(200)),
@@ -753,7 +756,7 @@ impl AvatarPoseAssetPlayUnmfzNode {
             Ok(mask) => mask, Err(error) => return Ok(pose_asset_play_error(error)),
         };
 		let resolved_strategy = super::unmf::resolved_strategy_from_inputs(inputs)?;
-		let strategy = super::unmf::strategy_from_inputs(inputs)?;
+		let strategy = super::unmf::strategy_from_inputs(inputs)?.with_schema_major(2);
 		let target_link_id = get_optional_string(inputs, "target_link_id", "")?;
 		if target_link_id.trim().is_empty() {
 			return Ok(pose_asset_play_error("target_link_id is required"));
@@ -768,14 +771,17 @@ impl AvatarPoseAssetPlayUnmfzNode {
 			return Ok(pose_asset_play_error(error));
 		}
 
+		if !resolved_strategy.topic_mode.eq_ignore_ascii_case("frame") {
+			return Ok(pose_asset_play_error(
+				"Avatar motion compositor supports only UNMF/Z topic_mode=frame (companion output uses version 2)",
+			));
+		}
+		if let Err(error) = crate::avatar_motion::validate_companion_key(&resolved_strategy.base_key_expr) {
+			return Ok(pose_asset_play_error(error));
+		}
 		let compositor = if dry_run {
 			None
 		} else {
-			if !resolved_strategy.topic_mode.eq_ignore_ascii_case("frame") || resolved_strategy.schema_major != 1 {
-				return Ok(pose_asset_play_error(
-					"Avatar motion compositor supports only UNMF/Z topic_mode=frame and schema_major=1",
-				));
-			}
 			let Some(state) = ctx.state_handle.as_ref().and_then(|weak| weak.upgrade()) else {
 				return Ok(pose_asset_play_error(
 					"Avatar motion compositor is unavailable without VAC runtime state",
@@ -1055,7 +1061,7 @@ mod tests {
 		assert_eq!(output.data.get("frames_sent"), Some(&SocketValue::Int(8)));
 		assert_eq!(
 			output.data.get("key_expr"),
-			Some(&SocketValue::String("un-motion/frame/kaltsit-ai/v1".into()))
+			Some(&SocketValue::String("un-motion/frame/kaltsit-ai/v2".into()))
 		);
 		assert!(output.fired_exec.contains("on_success"));
 	}
@@ -1076,6 +1082,10 @@ mod tests {
 		assert!(output.fired_exec.contains("on_error"));
 		assert!(output.data["error"].as_str().unwrap().contains("release: missing hand"));
 		inputs.insert("release".into(),SocketValue::Unmf(crate::avatar_hand_pose::tests::frame()));
+		let shared = AvatarPoseAssetPlayUnmfzNode::default().execute(&mut ExecCtx::default(), &HashMap::new(), &inputs, &fired).await.unwrap();
+		assert!(shared.fired_exec.contains("on_error"));
+		assert!(shared.data["error"].as_str().unwrap().contains("専用"));
+		inputs.insert("base_key_expr".into(), SocketValue::String("un-motion/frame/fixture".into()));
 		let output=AvatarPoseAssetPlayUnmfzNode::default().execute(&mut ExecCtx::default(),&HashMap::new(),&inputs,&fired).await.unwrap();
 		assert!(output.fired_exec.contains("on_success"));
 	}
@@ -1133,7 +1143,7 @@ mod tests {
 		assert_eq!(output.data.get("frames_sent"), Some(&SocketValue::Int(12)));
 		assert_eq!(
 			output.data.get("key_expr"),
-			Some(&SocketValue::String("un-motion/frame/kaltsit-ai/v1".into()))
+			Some(&SocketValue::String("un-motion/frame/kaltsit-ai/v2".into()))
 		);
 		assert!(output.fired_exec.contains("on_success"));
 		assert!(ctx.trace.iter().any(|line| line.contains("owned_bones=2")));

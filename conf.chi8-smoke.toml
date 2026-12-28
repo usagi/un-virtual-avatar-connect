@@ -3,7 +3,7 @@
 # =========================================================================
 # 起動方法 (PowerShell):
 #   $env:VAC_OPENAI_API_KEY = "sk-..."
-#   cargo run --bin virtual-avatar-connect-cli --release -- conf.chi8-smoke.toml
+#   cargo run -p virtual-avatar-connect --bin un-connect-cli --release -- conf.chi8-smoke.toml
 #
 # API キーは環境変数 VAC_OPENAI_API_KEY が優先される（conf に書くよりこちらが安全）。
 # どうしても conf に直書きしたい場合は、各 persona 下に `api_key = "sk-..."` を追加。

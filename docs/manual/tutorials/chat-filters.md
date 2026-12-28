@@ -2,7 +2,7 @@
 
 v1 の Command / Modify / DictionaryCommand を v2 Flowgraph で置き換える最小サンプル。
 
-> ソース: [`flowgraph.example/chat-filters/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/chat-filters/main.flowgraph.toml)
+> ソース: [`flowgraph.example/chat-filters/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-filters/main.flowgraph.toml)
 
 ## ねらい
 
@@ -28,8 +28,8 @@ ingress.web_input ─→ command.match (prefix="/")
 ## 実行手順
 
 1. `flowgraph.example/chat-filters/` を `flowgraph/` にコピー
-2. VAC 再起動 or Reload
-3. `http://127.0.0.1:57000/input` に普通の文字列 → OS TTS が読み上げ
+2. U.N. Connect を始め直す
+3. `http://127.0.0.1:46000/input` に普通の文字列 → OS TTS が読み上げ
 4. `/ping hello world` のように `/` で始めた入力 → 「command=ping」がログに出るだけ（読み上げなし）
 
 ## 現時点の限界
@@ -45,4 +45,4 @@ ingress.web_input ─→ command.match (prefix="/")
 
 ## 関連ノード
 
-[`flowgraph.command.match`](../node-catalog.md#flowgraph-command-match) / [`flowgraph.glossary.replace`](../node-catalog.md#flowgraph-glossary-replace) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.command.match`](../node-catalog.md#flowgraphcommandmatch) / [`flowgraph.glossary.replace`](../node-catalog.md#flowgraphglossaryreplace) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

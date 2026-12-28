@@ -108,6 +108,10 @@ impl WebInputRegistry {
 		Ok(Self { endpoints })
 	}
 
+	pub fn get_paths(&self) -> impl Iterator<Item = String> + '_ {
+		self.endpoints.iter().filter(|e| e.method == WebInputMethod::Get).map(|e| e.path.clone())
+	}
+
 	pub fn resolve(&self, path: &str, method: WebInputMethod) -> Option<&WebInputEndpoint> {
 		let n = normalize_web_path(path);
 		self.endpoints.iter().find(|e| e.path == n && e.method == method)

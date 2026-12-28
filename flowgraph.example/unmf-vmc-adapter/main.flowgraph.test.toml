@@ -14,8 +14,8 @@ node_count = 25
 trigger_count = 1
 trace_count = 4
 trace_contains = [
-  "unmfz.publish dry-run: un-motion/frame/example/v1",
-  "log: un-motion/frame/example/v1",
+  "unmfz.publish dry-run: un-motion/frame/example/v2",
+  "log: un-motion/frame/example/v2",
   "log: 0.75",
 ]
 
@@ -39,7 +39,7 @@ count = 1
 node = "main::publish_unmfz"
 port = "key_expr"
 ty = "string"
-value = "un-motion/frame/example/v1"
+value = "un-motion/frame/example/v2"
 
 [[tests.expect.stored_values]]
 node = "main::extract_vmc_joy"

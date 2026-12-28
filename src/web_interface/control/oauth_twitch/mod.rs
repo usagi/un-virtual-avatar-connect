@@ -51,6 +51,9 @@ struct TwitchAuthorizationResponse {
 	account: &'static str,
 	configured: bool,
 	authorized: bool,
+	/// 決めた名前と違うアカウントでログインしている時、その名前。
+	#[serde(skip_serializing_if = "Option::is_none")]
+	other_account: Option<String>,
 }
 
 mod start_flow;
@@ -61,13 +64,20 @@ use start_flow::start_oauth;
 // Handlers
 // ---------------------------------------------------------------------------
 
+#[derive(serde::Deserialize)]
+pub struct StartQuery {
+	/// 報酬を作ったり変えたりするためのログイン。
+	#[serde(default)]
+	rewards: bool,
+}
+
 #[post("/oauth/twitch/{account}/start")]
-pub async fn post_oauth_start(state: Data<SharedState>, path: web::Path<String>) -> impl Responder {
+pub async fn post_oauth_start(state: Data<SharedState>, path: web::Path<String>, query: web::Query<StartQuery>) -> impl Responder {
 	let Some(account) = OAuthAccount::from_path(&path.into_inner()) else {
 		return bad_request("account must be `broadcaster` or `moderator`");
 	};
 
-	match start_oauth(state.get_ref(), account).await {
+	match start_oauth(state.get_ref(), account, query.rewards).await {
 		Ok(resp) => HttpResponse::Ok().json(resp),
 		Err(e) => {
 			log::error!("[ControlAPI/oauth] start {} failed: {:#}", account.as_tag(), e);
@@ -130,13 +140,14 @@ pub async fn get_oauth_authorization(state: Data<SharedState>, path: web::Path<S
 	let Some(account) = OAuthAccount::from_path(&path.into_inner()) else {
 		return bad_request("account must be `broadcaster` or `moderator`");
 	};
-	let ident = {
+	let (ident, expected) = {
 		let s = state.read().await;
 		let Some(twitch) = s.twitch.as_ref() else {
 			return HttpResponse::Ok().json(TwitchAuthorizationResponse {
 				account: account.as_tag(),
 				configured: false,
 				authorized: false,
+				other_account: None,
 			});
 		};
 		let Some(eventsub) = twitch.eventsub.as_ref() else {
@@ -144,27 +155,37 @@ pub async fn get_oauth_authorization(state: Data<SharedState>, path: web::Path<S
 				account: account.as_tag(),
 				configured: false,
 				authorized: false,
+				other_account: None,
 			});
 		};
 		match account {
-			OAuthAccount::Broadcaster => OAuthIdent::for_broadcaster(eventsub),
+			OAuthAccount::Broadcaster => (OAuthIdent::for_broadcaster(eventsub), twitch.broadcaster_login()),
 			OAuthAccount::Moderator => {
 				let Some(moderator) = twitch.moderator.as_ref() else {
 					return HttpResponse::Ok().json(TwitchAuthorizationResponse {
 						account: account.as_tag(),
 						configured: false,
 						authorized: false,
+						other_account: None,
 					});
 				};
-				OAuthIdent::for_moderator(eventsub, moderator)
+				(OAuthIdent::for_moderator(eventsub, moderator), twitch.moderator_login())
 			}
 		}
 	};
-	let authorized = !ident.client_id.trim().is_empty() && oauth::try_load_valid_token_for(&ident).await.is_some();
+	let token = match ident.client_id.trim() {
+		"" => None,
+		_ => oauth::try_load_valid_token_for(&ident).await,
+	};
+	let other_account = match &token {
+		Some(token) => oauth::other_account(token, &expected).await,
+		None => None,
+	};
 	HttpResponse::Ok().json(TwitchAuthorizationResponse {
 		account: account.as_tag(),
 		configured: true,
-		authorized,
+		authorized: token.is_some() && other_account.is_none(),
+		other_account,
 	})
 }
 

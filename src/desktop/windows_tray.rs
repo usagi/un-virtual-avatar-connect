@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 
 mod runtime;
 mod ui;
+mod game_panel;
+pub(crate) use game_panel::{game_panel,hotkey};
 
 const DESKTOP_RUNTIME_SHUTDOWN_WAIT_SECONDS: u64 = 10;
 

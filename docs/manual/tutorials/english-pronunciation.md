@@ -58,4 +58,4 @@ to = "speak:text"
 
 ## 関連ノード
 
-[`flowgraph.string.english_to_katakana`](../node-catalog.md#flowgraph-string-english-to-katakana) / [`flowgraph.glossary.replace`](../node-catalog.md#flowgraph-glossary-replace) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak)
+[`flowgraph.string.english_to_katakana`](../node-catalog.md#flowgraphstringenglish_to_katakana) / [`flowgraph.glossary.replace`](../node-catalog.md#flowgraphglossaryreplace) / [`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak)

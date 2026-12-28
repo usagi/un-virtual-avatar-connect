@@ -198,15 +198,7 @@ pub fn avatar_intent_to_unmf_with_bindings(
 				curve,
 			} => {
 				if is_neutral_expression(name) {
-					expressions.extend(neutral_expression_samples());
-					for preset in bindings.values().flat_map(|presets| presets.keys()) {
-						if !expressions.iter().any(|sample| same_preset_name(&sample.name, preset)) {
-							expressions.push(ExpressionSample {
-								name: preset.clone(), value: 0.0, confidence: 1.0,
-								source_index: Some(0), state: SampleState::Valid,
-							});
-						}
-					}
+					// The common reset below also covers a neutral-only request.
 					continue;
 				}
 				let Some(expr_names) = map_expression_names(name) else {
@@ -282,10 +274,11 @@ pub fn avatar_intent_to_unmf_with_bindings(
 
 	// A new semantic layer replaces the old one. Reset omitted presets in the same
 	// frame so a sparse Renderer does not retain the previous emotion until release.
-	let mut reset = neutral_expression_samples();
-	reset.extend(bindings.values().flat_map(|presets| presets.keys()).map(|name| ExpressionSample {
+	// Send the model's exact names before generic aliases. For example,
+	// "Joy" can resolve to a different target than "joy_____笑い".
+	let reset = bindings.values().flat_map(|presets| presets.keys()).map(|name| ExpressionSample {
 		name: name.clone(), value: 0.0, confidence: 1.0, source_index: Some(0), state: SampleState::Valid,
-	}));
+	}).chain(neutral_expression_samples());
 	for sample in reset {
 		if !expressions.iter().any(|current| same_preset_name(&current.name, &sample.name)) {
 			expressions.push(sample);
@@ -631,6 +624,26 @@ mod tests {
 			}
 			assert_eq!(receiver.get("Joy").copied().unwrap_or(0.0), expected_joy, "previous happiness must not survive replacement");
 			assert_eq!(receiver.get("Sorrow").copied().unwrap_or(0.0), expected_sorrow, "previous concern must not survive replacement");
+		}
+	}
+
+	#[test]
+	fn neutral_and_emotion_switch_reset_the_exact_bound_shape_before_aliases() {
+		let name = "joy_____笑い";
+		let bindings = AvatarExpressionBindings::from([("smile".into(), BTreeMap::from([(name.into(), 1.0)]))]);
+		let request: AvatarIntentRequest = serde_json::from_value(serde_json::json!({"intents":[
+			{"kind":"expression","name":"angry","intensity":0.6,"duration_ms":800,"curve":"hold"}
+		]})).unwrap();
+		for frame in [
+			avatar_intent_to_unmf_with_bindings(&request, &AvatarIntentMapperOptions::default(), &bindings).unwrap(),
+			avatar_intent_neutral_unmf_with_bindings(&request, 1, &bindings).unwrap(),
+		] {
+			let face = frame.face.unwrap();
+			let mut resets = face.expressions.iter().filter(|s| same_preset_name(&s.name, "Joy"));
+			let reset = resets.next().unwrap();
+			assert_eq!(reset.name, name);
+			assert_eq!(reset.value, 0.);
+			assert!(resets.next().is_none());
 		}
 	}
 

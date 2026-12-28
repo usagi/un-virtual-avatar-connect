@@ -29,6 +29,7 @@ fn main() {
 
 fn run() -> Result<()> {
 	let args = Args::parse();
+	let short = std::env::var("VAC_WHISPER_SHORT_CONTEXT").as_deref() == Ok("1");
 	install_logging_hooks();
 	configure_gpu_device(&args.gpu_device)?;
 	let context = WhisperContext::new_with_params(&args.model, WhisperContextParameters::default())
@@ -36,7 +37,7 @@ fn run() -> Result<()> {
 	let mut state = context.create_state().context("failed to create Whisper state")?;
 	let threads = args.threads.unwrap_or_else(|| num_cpus::get().clamp(1, 8)).clamp(1, 64) as i32;
 	if cfg!(feature = "vulkan") {
-		transcribe(&mut state, &vec![0.0; 32_000], &args.language, threads).context("GPU backend warm-up failed")?;
+		transcribe(&mut state, &vec![0.0; 32_000], &args.language, threads, short).context("GPU backend warm-up failed")?;
 	}
 
 	let stdin = io::stdin();
@@ -55,7 +56,7 @@ fn run() -> Result<()> {
 		match read_frame::<_, WorkerRequest>(&mut reader)? {
 			WorkerRequest::Transcribe { request_id, pcm_16khz } => {
 				let started = Instant::now();
-				let response = match transcribe(&mut state, &pcm_16khz, &args.language, threads) {
+				let response = match transcribe(&mut state, &pcm_16khz, &args.language, threads, short) {
 					Ok(text) => WorkerResponse::Transcript {
 						request_id,
 						text,
@@ -163,7 +164,7 @@ fn backend_name() -> &'static str {
 	}
 }
 
-fn transcribe(state: &mut WhisperState, pcm: &[f32], language: &str, threads: i32) -> Result<String> {
+fn transcribe(state: &mut WhisperState, pcm: &[f32], language: &str, threads: i32, short: bool) -> Result<String> {
 	if pcm.len() < 1_600 {
 		anyhow::bail!("audio is shorter than 100 ms");
 	}
@@ -171,6 +172,9 @@ fn transcribe(state: &mut WhisperState, pcm: &[f32], language: &str, threads: i3
 	params.set_n_threads(threads);
 	params.set_language(Some(language));
 	params.set_translate(false);
+	if let Some(positions) = short_audio_context(pcm.len(), short) {
+		params.set_audio_ctx(positions);
+	}
 	params.set_print_special(false);
 	params.set_print_progress(false);
 	params.set_print_realtime(false);
@@ -188,4 +192,27 @@ fn transcribe(state: &mut WhisperState, pcm: &[f32], language: &str, threads: i3
 		}
 	}
 	Ok(text)
+}
+
+// At 16 kHz each encoder position spans 320 samples. Leave two seconds
+// of padding and retain the model's full context for long utterances.
+fn short_audio_context(samples: usize, enabled: bool) -> Option<i32> {
+	if !enabled || !(1_600..=160_000).contains(&samples) {
+		return None;
+	}
+	Some((samples.div_ceil(320) + 100).max(512).next_multiple_of(32) as i32)
+}
+
+#[test]
+fn short_context_is_opt_in_and_keeps_the_end_of_the_utterance() {
+	assert_eq!(short_audio_context(16_000, false), None);
+	assert_eq!(short_audio_context(1_599, true), None);
+	assert_eq!(short_audio_context(1_600, true), Some(512));
+	assert_eq!(short_audio_context(160_000, true), Some(608));
+	assert_eq!(short_audio_context(160_001, true), None);
+	for samples in (1_600..=160_000).step_by(137) {
+		let ctx = short_audio_context(samples, true).unwrap() as usize;
+		assert_eq!(ctx % 32, 0);
+		assert!(ctx * 320 >= samples + 32_000);
+	}
 }

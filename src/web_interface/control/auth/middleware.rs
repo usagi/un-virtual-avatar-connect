@@ -138,7 +138,7 @@ mod tests {
 			require_token_for_loopback: loopback_req,
 			require_token_for_non_loopback: non_loopback_req,
 			written_token_file: None,
-			tables: Vec::<ControlTableEntry>::new(),
+			tables: Vec::<ControlTableEntry>::new().into(),
 		}
 	}
 

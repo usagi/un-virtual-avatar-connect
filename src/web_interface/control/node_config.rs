@@ -304,7 +304,7 @@ fn persona_to_table(persona: &AiPersonaConf) -> Result<Table, String> {
 	Ok(doc.as_table().clone())
 }
 
-fn make_backup(path: &Path) -> std::io::Result<String> {
+pub(super) fn make_backup(path: &Path) -> std::io::Result<String> {
 	let ts = jiff::Timestamp::now().strftime("%Y%m%d%H%M%S").to_string();
 	make_backup_at(path, &ts)
 }

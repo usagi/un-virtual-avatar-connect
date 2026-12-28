@@ -8,7 +8,7 @@
 //! **Whisper**（オプション）: `voice-whisper`で外部STT workerとのIPCを有効化する。
 //! `engine = "whisper"` と `model_path`（既定ビルドは Vosk のみ）。
 //!
-//! **入力**: cpal の既定入力デバイス。
+//! **入力**: `source` に名前が合う入力デバイス。空なら既定の入力。
 //!
 //! ## 経路 (δ-9 Part E.2 以降)
 //!
@@ -35,6 +35,8 @@ pub(crate) struct VoiceWorkerStatus {
 	pub(crate) last_final_inference_ms: Option<u64>,
 	pub(crate) last_activity_at: Option<String>,
 	pub(crate) last_error: Option<String>,
+	/// 認識モデルを取得している間の、(受け取った量, 全体の量)。
+	pub(crate) download: Option<(u64, Option<u64>)>,
 }
 
 pub(crate) type SharedVoiceWorkerStatus = std::sync::Arc<std::sync::RwLock<VoiceWorkerStatus>>;
@@ -60,6 +62,7 @@ pub(crate) fn voice_worker_status(ingress: &FlowgraphVoiceIngress) -> SharedVoic
 		last_final_inference_ms: None,
 		last_activity_at: None,
 		last_error: None,
+		download: None,
 	}))
 }
 
@@ -67,6 +70,66 @@ pub(crate) fn set_voice_worker_backend(status: &SharedVoiceWorkerStatus, backend
 	if let Ok(mut status) = status.write() {
 		status.active_backend = backend.into();
 	}
+}
+
+/// 認識モデルの取得の進み。最初の呼び出しで、状態も「取得中」にする。
+pub(crate) fn record_voice_worker_download(status: &SharedVoiceWorkerStatus, received: u64, total: Option<u64>) {
+	if let Ok(mut status) = status.write() {
+		if status.download.is_none() {
+			status.active_backend = "downloading".into();
+		}
+		status.download = Some((received, total));
+	}
+}
+
+/// 名前が同じ入力を、無ければ名前の一部が合う入力を選ぶ。空なら既定の入力。
+#[cfg(any(feature = "voice-vosk", feature = "voice-whisper"))]
+pub(crate) fn select_input_device(host: &cpal::Host, source: &str) -> Result<cpal::Device, Box<dyn std::error::Error + Send + Sync>> {
+	use cpal::traits::HostTrait;
+	let source = source.trim();
+	if source.is_empty() {
+		return host.default_input_device().ok_or_else(|| "既定の入力オーディオデバイスがありません".into());
+	}
+	let mut named: Vec<(String, cpal::Device)> = host.input_devices()?.map(|device| (input_device_name(&device), device)).collect();
+	let names: Vec<&str> = named.iter().map(|(name, _)| name.as_str()).collect();
+	match matching_device(&names, source) {
+		Some(index) => Ok(named.swap_remove(index).1),
+		None => Err(format!("入力オーディオデバイス {source:?} が見つかりません").into()),
+	}
+}
+
+#[cfg(any(feature = "voice-vosk", feature = "voice-whisper"))]
+fn matching_device(names: &[&str], source: &str) -> Option<usize> {
+	let wanted = source.to_lowercase();
+	names.iter().position(|name| *name == source).or_else(|| names.iter().position(|name| name.to_lowercase().contains(&wanted)))
+}
+
+#[cfg(any(feature = "voice-vosk", feature = "voice-whisper"))]
+fn input_device_name(device: &cpal::Device) -> String {
+	use cpal::traits::DeviceTrait;
+	let Ok(description) = device.description() else { return String::new() };
+	let name = description.name();
+	// Windows の短い名前は「マイク」だけで、機器を区別できない。「マイク (機器の名前)」があれば、そちらを使う。
+	let full = description.extended().iter().find(|line| line.len() > name.len() && line.starts_with(name));
+	full.map_or(name, String::as_str).to_string()
+}
+
+/// この PC で選べる入力の名前。
+pub(crate) fn input_device_names() -> Result<Vec<String>, String> {
+	#[cfg(any(feature = "voice-vosk", feature = "voice-whisper"))]
+	{
+		use cpal::traits::HostTrait;
+		let devices = cpal::default_host().input_devices().map_err(|error| error.to_string())?;
+		let mut names: Vec<String> = Vec::new();
+		for name in devices.map(|device| input_device_name(&device)) {
+			if !name.is_empty() && !names.contains(&name) {
+				names.push(name);
+			}
+		}
+		Ok(names)
+	}
+	#[cfg(not(any(feature = "voice-vosk", feature = "voice-whisper")))]
+	Ok(Vec::new())
 }
 
 pub(crate) fn record_voice_worker_partial(status: &SharedVoiceWorkerStatus, inference_ms: Option<u64>, emitted: bool) {
@@ -135,6 +198,7 @@ impl VoiceIngress {
 				last_final_inference_ms: None,
 				last_activity_at: None,
 				last_error: Some("voice worker status lock is poisoned".into()),
+				download: None,
 			})
 	}
 
@@ -246,8 +310,9 @@ impl VoiceSink {
 		self.current_utterance.as_mut().expect("voice utterance initialized")
 	}
 
-	fn emit_recognition(&self, phase: crate::control_events::VoiceRecognitionPhase, utterance_id: u64, text: String, elapsed_ms: u64) {
+	fn emit_recognition(&self, phase: crate::control_events::VoiceRecognitionPhase, utterance_id: u64, text: String, elapsed_ms: u64, cause_id: Option<u64>) {
 		let _ = self.control_event_tx.send(crate::control_events::ControlEvent::VoiceRecognition {
+			cause_id,
 			phase,
 			node_id: self.node_id.clone(),
 			utterance_id,
@@ -316,7 +381,7 @@ impl VoiceSink {
 			)
 		};
 		let preview = text.clone();
-		self.emit_recognition(crate::control_events::VoiceRecognitionPhase::Partial, id, text, elapsed_ms);
+		self.emit_recognition(crate::control_events::VoiceRecognitionPhase::Partial, id, text, elapsed_ms, None);
 		self.partial_preview.update(preview);
 	}
 
@@ -337,6 +402,7 @@ impl VoiceSink {
 					utterance.id,
 					utterance.last_partial,
 					utterance.started_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+					None,
 				);
 			}
 			self.partial_preview.clear();
@@ -352,11 +418,13 @@ impl VoiceSink {
 				last_partial: String::new(),
 			}
 		});
+		let cause_id = Some(vac_core::cause::next());
 		self.emit_recognition(
 			crate::control_events::VoiceRecognitionPhase::Final,
 			utterance.id,
 			text.clone(),
 			utterance.started_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+			cause_id,
 		);
 		self.partial_preview.finish(text.clone());
 		self.release_speech_floor_after_delay(rt);
@@ -366,6 +434,7 @@ impl VoiceSink {
 			self.fixed_channel.clone()
 		};
 		let event = TriggerEvent::new(&self.node_id)
+			.with_cause(cause_id)
 			.with_exec("__trigger__")
 			.with_override("__content__", SocketValue::String(text))
 			.with_override("__source_kind__", SocketValue::String(source_kind))
@@ -567,6 +636,15 @@ mod tests {
 		);
 	}
 
+	#[cfg(any(feature = "voice-vosk", feature = "voice-whisper"))]
+	#[test]
+	fn the_exact_microphone_name_wins_over_a_partial_one() {
+		let names = ["Headset Mic (USB)", "Headset Mic", "マイク配列"];
+		assert_eq!(matching_device(&names, "Headset Mic"), Some(1));
+		assert_eq!(matching_device(&names, "usb"), Some(0));
+		assert_eq!(matching_device(&names, "無い"), None);
+	}
+
 	#[test]
 	fn worker_status_records_inference_and_recovers_from_error() {
 		let status = std::sync::Arc::new(std::sync::RwLock::new(VoiceWorkerStatus {
@@ -585,6 +663,7 @@ mod tests {
 			last_final_inference_ms: None,
 			last_activity_at: None,
 			last_error: None,
+		download: None,
 		}));
 
 		record_voice_worker_error(&status, "temporary failure");

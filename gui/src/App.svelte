@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SetupGuide from "./lib/SetupGuide.svelte";
 	/**
 	 * Phase VI-γ-1: アプリケーションシェル。
 	 *
@@ -14,6 +15,7 @@
 	 */
 	import { linkedAppDraft } from "./lib/linkedAppDraft.svelte";
 	import { tick } from "svelte";
+	import { eventsStore } from "./lib/events.svelte";
 	import ConnectionBadge from "./lib/ConnectionBadge.svelte";
 	import TabNav from "./lib/TabNav.svelte";
 	import PreviewFeatureNav from "./lib/PreviewFeatureNav.svelte";
@@ -270,7 +272,14 @@
 				<div
 					class="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:w-auto sm:flex-1 sm:justify-end lg:flex-none"
 				>
-					<ConnectionBadge />
+					<ConnectionBadge onReview={() => {
+						if (!connectionDetails) return;
+						connectionDetails.open = true;
+						const summary = connectionDetails.querySelector("summary");
+						summary?.focus();
+						summary?.scrollIntoView({ block: "start" });
+					}} />
+					<SetupGuide target={activeProfileLabel} />
 					{#if localVacStatus.count > 1}
 						<button type="button" class="shrink-0 rounded border border-surface-300-700 px-3 py-1 text-xs hover:bg-surface-100-900"
 							aria-controls="vac-connection-details" onclick={showLocalVacs}>
@@ -355,6 +364,15 @@
 					{@render navigationContent()}
 				{/if}
 				<details id="vac-connection-details" bind:this={connectionDetails} class="mx-3 my-3 border-t border-surface-200-800 pt-3"><summary class="cursor-pointer text-xs font-semibold">接続・起動中のVAC・連携先</summary>
+				<div class="my-2 break-words rounded border border-surface-300-700 p-2 text-xs">
+					<p>操作画面 → VAC本体 · {connectionLabel}</p>
+					{#if eventsStore.connection === "open"}
+						<p>本体からの通知を受信できる状態です。Twitch・OBS・連携アプリの状態は個別に確認してください。</p>
+						<button type="button" class="mt-2 underline" onclick={() => tabNavStore.openFeature("live", "preflight")}>配信前の動作確認へ</button>
+					{:else}
+						<p role="status">本体との接続を確認できません。表示が古い場合があります。起動中のVACと接続先・ポートを照合し、接続認証を確認してください。</p>
+					{/if}
+				</div>
 				<LocalVacInstances onstatus={(status) => { localVacStatus = status; }} />
 				<ConnectionAccess />
 				<RuntimeTargets

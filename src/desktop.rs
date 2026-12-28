@@ -4,6 +4,8 @@ pub(crate) fn is_primary_desktop() -> bool { PRIMARY_DESKTOP.load(std::sync::ato
 
 #[cfg(target_os = "windows")]
 mod windows_tray;
+#[cfg(windows)]
+pub(crate) use windows_tray::{game_panel,hotkey};
 
 #[cfg(target_os = "windows")]
 pub fn run() -> crate::Result<()> {

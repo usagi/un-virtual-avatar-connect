@@ -1,0 +1,32 @@
+# マイクの声を文字にして AI へ渡す。聞き取りはこの PC の中だけで行う。
+
+[meta]
+title = "AIに声で話しかける"
+description = "マイクの声を文字にして AI へ渡す。返事を声や字幕にするのは「AI共演者の字幕・音声」。"
+tags = ["voice", "microphone", "ai"]
+
+[[nodes]]
+id = "mic"
+feature = "flowgraph.ingress.voice"
+position = [80, 160]
+properties.engine = "vosk"
+properties.model_path = "vosk-model-small-ja-0.22"
+# 使うマイクの名前。空なら Windows の既定のマイク。
+properties.source = ""
+
+[[nodes]]
+id = "observe"
+feature = "flowgraph.ai.observe"
+position = [440, 160]
+
+[[edges]]
+from = "mic:exec_out"
+to = "observe:exec_in"
+
+[[edges]]
+from = "mic:content"
+to = "observe:content"
+
+[[edges]]
+from = "mic:meta"
+to = "observe:meta"

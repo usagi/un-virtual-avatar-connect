@@ -2,7 +2,11 @@
 
 use crate::flowgraph::socket::SocketValue;
 use async_trait::async_trait;
+use rodio::Source;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 /// TTS ノードからドライバへ渡されるリクエスト。
 /// ノードの入力ポートと 1:1 で対応する。
@@ -71,6 +75,32 @@ impl TtsError {
 	}
 }
 
+/// One clock per queued WAV. Only its rodio source keeps the clock alive.
+/// A queued source has no position until the mixer actually pulls samples.
+pub(crate) struct PlaybackPosition(Weak<AtomicU64>);
+
+pub(crate) struct PlaybackTracker(Arc<AtomicU64>);
+
+impl PlaybackPosition {
+	pub(crate) fn pair() -> (Self, PlaybackTracker) {
+		let clock = Arc::new(AtomicU64::new(u64::MAX));
+		(Self(Arc::downgrade(&clock)), PlaybackTracker(clock))
+	}
+
+	pub(crate) fn elapsed(&self) -> Option<Duration> {
+		let nanos = self.0.upgrade()?.load(Ordering::Relaxed);
+		(nanos != u64::MAX).then(|| Duration::from_nanos(nanos))
+	}
+}
+
+impl PlaybackTracker {
+	fn track(self, source: impl Source) -> impl Source {
+		source.track_position().periodic_access(Duration::from_millis(4), move |s| {
+			self.0.store(s.get_pos().as_nanos() as u64, Ordering::Relaxed);
+		})
+	}
+}
+
 /// 音声再生シンクを抽象化した薄いヘルパ。
 /// `ExecCtx::audio_sink` が `None` の場合は再生をスキップし、WAV 保存のみ行う。
 pub struct AudioContext<'a> {
@@ -80,10 +110,15 @@ pub struct AudioContext<'a> {
 impl<'a> AudioContext<'a> {
 	/// WAV bytes を再生キューに追加。`audio_sink` が `None` のときは `Ok(false)`。
 	pub async fn play_wav(&self, wav: Vec<u8>) -> Result<bool, TtsError> {
-		self.play_wav_if(wav, || true).await
+		self.play_wav_if(wav, None, || true).await
 	}
 
-	pub(crate) async fn play_wav_if(&self, wav: Vec<u8>, accept: impl FnOnce() -> bool) -> Result<bool, TtsError> {
+	pub(crate) async fn play_wav_if(
+		&self,
+		wav: Vec<u8>,
+		tracker: Option<PlaybackTracker>,
+		accept: impl FnOnce() -> bool,
+	) -> Result<bool, TtsError> {
 		let Some(sink) = self.sink else { return Ok(false) };
 		let cursor = std::io::Cursor::new(wav);
 		let decoded = rodio::Decoder::new(cursor).map_err(|e| TtsError::Playback(format!("WAV decode: {e}")))?;
@@ -92,7 +127,11 @@ impl<'a> AudioContext<'a> {
 		if !accept() {
 			return Ok(false);
 		}
-		locked.player.append(decoded);
+		if let Some(tracker) = tracker {
+			locked.player.append(tracker.track(decoded));
+		} else {
+			locked.player.append(decoded);
+		}
 		Ok(true)
 	}
 }
@@ -117,6 +156,11 @@ pub trait TtsDriver: Send + Sync {
 
 	/// 音声を合成する。可能なドライバは再生せず WAV bytes を返す。
 	async fn synthesize(&self, req: &TtsRequest) -> Result<TtsSynthesis, TtsError>;
+
+	/// Timings must refer to the returned, processed WAV, never a second synthesis.
+	async fn synthesize_with_lips(&self, req: &TtsRequest) -> Result<(TtsSynthesis, Option<un_motion_lipsync::LipTrack>), TtsError> {
+		Ok((self.synthesize(req).await?, None))
+	}
 
 	/// 従来の一括合成・再生経路。Flowgraph ノード向けの互換動作。
 	async fn speak(&self, req: TtsRequest, audio: &AudioContext<'_>) -> Result<TtsOutcome, TtsError> {
@@ -222,6 +266,20 @@ pub async fn maybe_save_wav(wav: &[u8], save_path: &str) -> Result<String, TtsEr
 mod tests {
 	use super::*;
 
+	#[test]
+	fn playback_position_belongs_to_one_consumed_source() {
+		let (position, tracker) = PlaybackPosition::pair();
+		let source = rodio::buffer::SamplesBuffer::new(2.try_into().unwrap(), 16_000.try_into().unwrap(), vec![0.; 32_000]);
+		let mut source = tracker.track(source);
+		assert_eq!(position.elapsed(), None);
+		assert_eq!(source.by_ref().take(16_001).count(), 16_001);
+		assert_eq!(position.elapsed(), Some(Duration::from_millis(500)));
+		let (next, _queued) = PlaybackPosition::pair();
+		assert_eq!(next.elapsed(), None);
+		drop(source);
+		assert_eq!(position.elapsed(), None);
+	}
+
 	#[tokio::test]
 	async fn unavailable_output_does_not_commit_playback() {
 		let mut wav = b"RIFF".to_vec();
@@ -236,7 +294,7 @@ mod tests {
 		wav.extend_from_slice(&0i16.to_le_bytes());
 		let sink = std::sync::Arc::new(tokio::sync::Mutex::new(crate::AudioSink::disconnected_for_test()));
 		let audio = AudioContext { sink: Some(&sink) };
-		let result = audio.play_wav_if(wav, || panic!("failed output must not commit speech")).await;
+		let result = audio.play_wav_if(wav, None, || panic!("failed output must not commit speech")).await;
 		assert!(matches!(result, Err(TtsError::Playback(message)) if message.contains("audio output")));
 		assert!(sink.lock().await.player.empty());
 	}

@@ -25,6 +25,7 @@ pub(super) async fn cleanup(parts: AppCoreParts) -> Result<()> {
 	abort_ingress_handles(ingress_handles);
 	abort_perception_handles(perception_handles);
 	abort_ai_handles(ai_handles);
+	state.read().await.recap.close();
 	let archive = state.read().await.diagnostic_images.clone();
 	archive.flush().await;
 

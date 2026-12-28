@@ -1,7 +1,7 @@
-//! UN App API over Zenoh (UNAA/Z) FlowGraph helper nodes.
+//! UN App API over UNLink FlowGraph helper nodes.
 //!
-//! These first-slice nodes consume UNAA/Z discovery JSON already surfaced by
-//! Control API diagnostics. They do not open Zenoh sessions by themselves.
+//! These first-slice nodes consume local discovery JSON already surfaced by
+//! Control API diagnostics. They do not open UNLink sessions by themselves.
 
 use crate::flowgraph::node::{
 	get_optional_bool, get_optional_float, get_optional_int, get_optional_string, get_required_json, EffectfulNode, ExecCtx, ExecFireSet,
@@ -42,9 +42,9 @@ impl NodeDescriptor for UnAppStatusNode {
 			feature: "flowgraph.un.app.status".into(),
 			title: "UN App: Status".into(),
 			category: "un_app".into(),
-			description: Some("UNAA/Z discovery snapshot JSON から app readiness / capabilities / endpoint count を読む。".into()),
+			description: Some("アプリの一覧から、準備状況、利用できる機能、接続先の数を読み取ります。".into()),
 			inputs: vec![
-				PortSpec::input("snapshot", "UNAA/Z Snapshot", SocketType::Json),
+				PortSpec::input("snapshot", "UNLink Snapshot", SocketType::Json),
 				PortSpec::input("app_id", "App ID", SocketType::String).with_default(SocketValue::String(String::new())),
 				PortSpec::input("instance_id", "Instance ID", SocketType::String).with_default(SocketValue::String(String::new())),
 			],
@@ -95,10 +95,10 @@ impl NodeDescriptor for UnAppCommandNode {
 			feature: "flowgraph.un.app.command".into(),
 			title: "UN App: Command".into(),
 			category: "un_app".into(),
-			description: Some("UNAA/Z safe command を app command key へ publish する。dry_run では送信せず envelope だけ作る。".into()),
+			description: Some("許可された操作をアプリに送ります。dry_run では送信内容の作成だけを行います。".into()),
 			inputs: vec![
 				PortSpec::exec_input("exec_in", "Exec"),
-				PortSpec::input("snapshot", "UNAA/Z Snapshot", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("snapshot", "UNLink Snapshot", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("app_id", "App ID", SocketType::String),
 				PortSpec::input("instance_id", "Instance ID", SocketType::String).with_default(SocketValue::String("main".into())),
 				PortSpec::input("command", "Command", SocketType::String)
@@ -208,11 +208,11 @@ impl NodeDescriptor for UnAvatarCameraEffectNode {
 			title: "UNAvatar: Camera Effect".into(),
 			category: "un_app".into(),
 			description: Some(
-				"AvatarLinkに対応する単一Rendererへ、進入・保持・開始時状態への復帰を原子的なUNAA/Z camera.effectとして送る。".into(),
+				"AvatarLink で指定したレンダラーに、カメラの移動、保持、元の位置への復帰をまとめて送ります。".into(),
 			),
 			inputs: vec![
 				PortSpec::exec_input("exec_in", "Exec"),
-				PortSpec::input("snapshot", "UNAA/Z Snapshot", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
+				PortSpec::input("snapshot", "UNLink Snapshot", SocketType::Json).with_default(SocketValue::Json(JsonValue::Null)),
 				PortSpec::input("target_link_id", "Target Link ID", SocketType::String),
 				PortSpec::input("pose", "Camera Pose", SocketType::Json),
 				PortSpec::input("diagonal_fov_deg", "Diagonal FOV (deg)", SocketType::Float).with_default(SocketValue::Float(28.0)),
@@ -390,6 +390,7 @@ impl UnAvatarCameraEffectNode {
 async fn camera_diagnostic(ctx: &ExecCtx, target: &str, phase: &str, details: JsonValue) {
 	if let Some(state) = ctx.state_handle.as_ref().and_then(std::sync::Weak::upgrade) {
 		let _ = state.read().await.control_event_tx.send(crate::control_events::ControlEvent::AvatarCameraEffect {
+			cause_id: vac_core::cause::current(),
 			node_id: ctx.node_id.clone(), target_link_id: target.to_string(), phase: phase.to_string(), details,
 		});
 	}
@@ -611,7 +612,7 @@ impl NodeDescriptor for UnAppEventNode {
 			feature: "flowgraph.un.app.event".into(),
 			title: "UN App: Event".into(),
 			category: "un_app".into(),
-			description: Some("UNAA/Z command response / event key を bounded wait で読む polling node。".into()),
+			description: Some("時間を区切ってアプリの応答やイベントを待ちます。".into()),
 			inputs: vec![
 				PortSpec::exec_input("exec_in", "Exec"),
 				PortSpec::input("app_id", "App ID", SocketType::String),

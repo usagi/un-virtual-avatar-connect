@@ -2,7 +2,7 @@
 
 入力 1 本を GAS（Google Apps Script）と LibreTranslate の **2 エンジンで並列翻訳**し、結果を別々にログする。
 
-> ソース: [`flowgraph.example/translate-multilang/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/translate-multilang/main.flowgraph.toml) + [`conf.example-translate.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-translate.toml)
+> ソース: [`flowgraph.example/translate-multilang/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/translate-multilang/main.flowgraph.toml) + [`conf.example-translate.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-translate.toml)
 
 ## ねらい
 
@@ -28,8 +28,8 @@ ingress.web_input ─┬→ translate.gas   (ja → en)   ─┬→ log(result)
 
 1. `flowgraph.example/translate-multilang/` を `flowgraph/` にコピー
 2. `main.flowgraph.toml` 内の `literal.string` ノードの `value` を自分の GAS / Libre endpoint に差し替え
-3. VAC 再起動 or Reload
-4. <http://127.0.0.1:57000/input> に日本語を投げる → ログに英訳（GAS）と韓国語訳（Libre）が出る
+3. U.N. Connect を始め直す
+4. <http://127.0.0.1:46000/input> に日本語を投げる → ログに英訳（GAS）と韓国語訳（Libre）が出る
 
 ## 応用
 
@@ -39,4 +39,4 @@ ingress.web_input ─┬→ translate.gas   (ja → en)   ─┬→ log(result)
 
 ## 関連ノード
 
-[`flowgraph.translate.gas`](../node-catalog.md#flowgraph-translate-gas) / [`flowgraph.translate.libre`](../node-catalog.md#flowgraph-translate-libre)
+[`flowgraph.translate.gas`](../node-catalog.md#flowgraphtranslategas) / [`flowgraph.translate.libre`](../node-catalog.md#flowgraphtranslatelibre)

@@ -285,6 +285,7 @@ mod responses_template_tests {
 			api_key_file: None,
 			api_key_env: None,
 			api_key_source: None,
+			server_url: None,
 			model: Some("gpt-5-mini".to_string()),
 			openai_model_policy: None,
 			custom_instructions: None,

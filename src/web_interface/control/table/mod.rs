@@ -121,6 +121,7 @@ pub struct MutationResponse {
 pub async fn list_tables(runtime: Data<ControlApiRuntime>) -> impl Responder {
 	let items: Vec<TableCatalogItem> = runtime
 		.tables
+		.list()
 		.iter()
 		.map(|t| TableCatalogItem {
 			key: t.key.clone(),
@@ -498,7 +499,7 @@ mod tests {
 					editable: false,
 					quick_add: None,
 				},
-			],
+			].into(),
 		};
 		(runtime, tmp, tsv_path)
 	}

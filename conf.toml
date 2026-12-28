@@ -1,27 +1,22 @@
 # =========================================================================
-#  virtual-avatar-connect (VAC)  v2 初期設定ファイル
+#  U.N. Connect（旧称 VAC）  初期設定ファイル
 # =========================================================================
 # このファイルは **v2 (Flowgraph) 時代の最小構成テンプレート** です。
 # 旧バージョンの `[[processors]]` ベースの配線はすべて **Flowgraph** に移行しました。
 # データの入出力・変換・外部連携はすべて `flowgraph_dir` 配下の
-# `*.flowgraph.toml` で表現します（GUI で視覚的に編集可）。
+# `*.flowgraph.toml` で表現します（窓の「配線」で編集可）。
 #
 # 個別機能ごとの設定例（Twitch / OpenAI / VOICEVOX / OCR / ...）は
 # `conf.example-*.toml` シリーズを参照。必要な部分だけコピーして本ファイルに
 # 貼り付けて使うか、別ファイルとして読み込ませます。
 #
 # 起動:
-#   virtual-avatar-connect                   # 既定で ./conf.toml を使う
-#   virtual-avatar-connect ./conf.other.toml # 明示指定
-#
-# ---- 使い始めの 3 ステップ --------------------------------------------
-#  1. GUI をビルド:  cd gui && npm install && npm run build
-#  2. VAC を起動:    ./virtual-avatar-connect (or cargo run)
-#  3. ブラウザで     web_ui_address の /gui/ を開いて Flowgraph タブへ
+#   un-connect-cli                   # 既定で ./conf.toml を使う
+#   un-connect-cli ./conf.other.toml # 明示指定
+#   窓（un-connect.exe）は、このファイルではなくプロファイルの conf.toml を使います。
 #
 # サンプル Flowgraph は `flowgraph.example/` 配下にあります。
-# 空から始める場合、GUI の Flowgraph タブで「New」するだけで `flowgraph/`
-# ディレクトリが自動作成され、最初の `*.flowgraph.toml` が作れます。
+# 使いたい物を `flowgraph/` へフォルダーごと写してください。
 # =========================================================================
 
 
@@ -43,7 +38,7 @@ workers = 8
 # -------------------------------------------------------------------------
 
 # 内蔵 HTTP サーバの bind address。
-# GUI (`/gui/`)、Control API (`/api/v1/control/`)、WS (`/ws/control`) はすべて
+# Control API (`/api/v1/control/`)、出来事の受信 (`/api/v1/control/events`)、OBS 向けページはすべて
 # ここから配信される。
 # web_ui_address = "127.0.0.1:57000"
 

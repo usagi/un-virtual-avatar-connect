@@ -185,7 +185,7 @@ directory単位で入れ替える。既知の旧構成と一致しない場合�
 python scripts/migrate-managed-flowgraph-explicit.py "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id" --dry-run
 python scripts/migrate-managed-flowgraph-explicit.py "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id"
 cargo xtask flowgraph-check --root "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id\flowgraph.local" --require-streaming-contract
-virtual-avatar-connect-cli.exe "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id\conf.toml" --validate-conf
+un-connect-cli.exe "C:\Users\name\AppData\Roaming\UN Virtual Avatar Connect\profiles\profile-id\conf.toml" --validate-conf
 ```
 
 移行後は旧2 node、`flowgraph.library.*`、`[meta].library_uses`がactiveな
@@ -232,7 +232,7 @@ v2 では GUI の `Flowgraph Studio` で:
 
 - [`docs/manual/node-catalog.md`](node-catalog.md): 全ノードの入出力/プロパティ一覧
 - [`docs/manual/quickstart.md`](quickstart.md): 起動からの導線
-- [`CHANGELOG.md`](https://github.com/usagi/virtual-avatar-connect/blob/v2/CHANGELOG.md): 0.9.x → 0.10.0 の差分
+- [`CHANGELOG.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/CHANGELOG.md): 0.9.x → 0.10.0 の差分
 - `flowgraph.example/`: 実働サンプル
 
 

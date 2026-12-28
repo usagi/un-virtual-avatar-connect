@@ -56,9 +56,12 @@ mod gui_disk {
 
 		// Desktop mode changes CWD to the active profile so profile-relative files work.
 		// During a source-tree build, GUI assets still live under the workspace root.
-		let workspace_dist = Path::new(env!("CARGO_MANIFEST_DIR")).join(&configured);
-		if workspace_dist.join("index.html").is_file() {
-			return workspace_dist;
+		#[cfg(debug_assertions)]
+		{
+			let workspace_dist = Path::new(env!("CARGO_MANIFEST_DIR")).join(&configured);
+			if workspace_dist.join("index.html").is_file() {
+				return workspace_dist;
+			}
 		}
 
 		configured

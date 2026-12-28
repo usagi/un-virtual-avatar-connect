@@ -15,7 +15,7 @@ feature = "flowgraph.ingress.unmfz"
 position = [80, 120]
 properties.base_key_expr = "un-motion/frame"
 properties.topic_mode = "frame"
-properties.schema_major = 1
+properties.schema_major = 2
 properties.poll_ms = 10
 properties.fixed_channel = ""
 

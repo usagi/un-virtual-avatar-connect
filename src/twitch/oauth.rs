@@ -17,18 +17,34 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const DEVICE_URL: &str = "https://id.twitch.tv/oauth2/device";
 const TOKEN_URL: &str = "https://id.twitch.tv/oauth2/token";
 const VALIDATE_URL: &str = "https://id.twitch.tv/oauth2/validate";
+/// 報酬を作り、値段や一時停止を変える許可。無くても、ほかの機能は動く。
+pub(crate) const REWARDS_SCOPE: &str = "channel:manage:redemptions";
+
+/// 開発用のビルドだけ、`VAC_TEST_TWITCH` の代わりの相手へ向けられる。配布版では常に本物。
+pub(crate) fn endpoint(real: &str) -> String {
+	#[cfg(debug_assertions)]
+	if let Ok(fake) = std::env::var("VAC_TEST_TWITCH") {
+		let (scheme, rest) = real.split_once("://").unwrap_or_default();
+		let path = rest.split_once('/').map_or("", |(_, path)| path);
+		return format!("{}://{fake}/{path}", if scheme == "wss" { "ws" } else { "http" });
+	}
+	real.to_string()
+}
 
 const ENV_CLIENT_ID: &str = "VAC_TWITCH_CLIENT_ID";
 /// Legacy: broadcaster トークンファイルパス環境変数（Phase V 互換）。
 const ENV_BROADCASTER_TOKEN_FILE: &str = "VAC_TWITCH_TOKEN_FILE";
 /// Legacy: moderator トークンファイルパス環境変数（Phase V 互換）。
 const ENV_MODERATOR_TOKEN_FILE: &str = "VAC_TWITCH_MODERATOR_TOKEN_FILE";
+
+/// トークンの確認と更新で返事を待つ上限。順番待ちの後ろを止め続けない。
+const TOKEN_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 const DEVICE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
@@ -291,6 +307,9 @@ struct TokenValidation {
 	client_id: String,
 	#[serde(default)]
 	scopes: Vec<String>,
+	/// ログインしたアカウント。発行した直後の控えには無い。
+	#[serde(default)]
+	login: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -355,6 +374,7 @@ pub(crate) fn cache_issued_token(token: &str, client_id: &str, scopes: Option<&[
 		TokenValidation {
 			client_id: client_id.to_string(),
 			scopes: scopes.to_vec(),
+			login: None,
 		},
 	);
 }
@@ -365,8 +385,9 @@ async fn fetch_token_validation(token: &str) -> Result<TokenValidation> {
 	}
 	let client = reqwest::Client::new();
 	let res = client
-		.get(VALIDATE_URL)
+		.get(endpoint(VALIDATE_URL))
 		.header("Authorization", format!("Bearer {}", token.trim()))
+		.timeout(TOKEN_REQUEST_TIMEOUT)
 		.send()
 		.await?;
 	if !res.status().is_success() {
@@ -392,6 +413,19 @@ fn missing_scopes<'a>(granted: &[String], required: &'a str) -> Vec<&'a str> {
 /// `GET https://id.twitch.tv/oauth2/validate` が成功すればトークンは有効とみなす。
 pub(crate) async fn validate_user_access_token(token: &str) -> Result<()> {
 	fetch_token_validation(token).await.map(|_| ())
+}
+
+/// `expected` と違うアカウントでログインしている時、そのアカウントの名前。決めた名前が無ければ問わない。
+pub(crate) async fn other_account(token: &str, expected: &str) -> Option<String> {
+	if expected.is_empty() {
+		return None;
+	}
+	let mut found = fetch_token_validation(token).await.ok()?;
+	if found.login.is_none() {
+		invalidate_token_validation(token);
+		found = fetch_token_validation(token).await.ok()?;
+	}
+	found.login.filter(|login| !login.eq_ignore_ascii_case(expected))
 }
 
 /// トークンの有効性に加え、Client ID と必要スコープを検証する。
@@ -578,7 +612,7 @@ pub(crate) async fn start_device_authorization(client_id: &str, scopes: &str) ->
 	let body = serde_urlencoded::to_string([("client_id", client_id), ("scopes", scopes)])
 		.context("device 要求 body のシリアライズに失敗しました")?;
 	let res = reqwest::Client::new()
-		.post(DEVICE_URL)
+		.post(endpoint(DEVICE_URL))
 		.header("Content-Type", "application/x-www-form-urlencoded")
 		.body(body)
 		.send()
@@ -619,7 +653,7 @@ pub(crate) async fn poll_device_token(
 		])
 		.context("token 要求 body のシリアライズに失敗しました")?;
 		let res = reqwest::Client::new()
-			.post(TOKEN_URL)
+			.post(endpoint(TOKEN_URL))
 			.header("Content-Type", "application/x-www-form-urlencoded")
 			.body(body)
 			.send()
@@ -726,9 +760,10 @@ async fn refresh_access_token(client_id: &str, refresh_token: &str) -> Result<To
 	])
 	.context("refresh 要求 body のシリアライズに失敗しました")?;
 	let res = reqwest::Client::new()
-		.post(TOKEN_URL)
+		.post(endpoint(TOKEN_URL))
 		.header("Content-Type", "application/x-www-form-urlencoded")
 		.body(body)
+		.timeout(TOKEN_REQUEST_TIMEOUT)
 		.send()
 		.await
 		.context("token エンドポイントへの POST に失敗しました")?;
@@ -747,7 +782,34 @@ async fn refresh_access_token(client_id: &str, refresh_token: &str) -> Result<To
 /// 取得不能（未保存・refresh 失敗など）の場合は [`None`] を返し、**DCF は決して起動しない**。
 ///
 /// 起動時 init からこれを呼ぶことで、未認可のモデレーターアカウントに 10 分間ブロックされるのを防ぐ。
+///
+/// refresh_token は1回しか使えない。起動時はコメント受信・通知・窓の確認が同時に来るので、
+/// 同じトークンの確認と更新は1つずつ行い、後の者には先の者が保存した結果を使わせる。
+/// 更新の途中で呼び出し元が居なくなっても新しいトークンを失わないよう、別のタスクで最後まで行う。
 pub(crate) async fn try_load_valid_token_for(ident: &OAuthIdent) -> Option<String> {
+	let ident = ident.clone();
+	let lock = token_lock(token_file_path(&ident).ok()?);
+	let task = tokio::spawn(async move {
+		let _turn = lock.lock().await;
+		load_or_refresh_token(&ident).await
+	});
+	match task.await {
+		Ok(token) => token,
+		Err(e) => {
+			log::error!("《Twitch》 OAuth: 保存トークンの確認が途中で止まりました: {e}");
+			None
+		}
+	}
+}
+
+/// トークンのファイルごとの順番待ち。
+fn token_lock(path: PathBuf) -> Arc<tokio::sync::Mutex<()>> {
+	static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> = OnceLock::new();
+	let mut locks = LOCKS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+	locks.entry(path).or_default().clone()
+}
+
+async fn load_or_refresh_token(ident: &OAuthIdent) -> Option<String> {
 	let stored = load_stored_tokens(ident)?;
 	let same_client = stored.client_id.as_deref().map(|c| c == ident.client_id).unwrap_or(true);
 	if !same_client {
@@ -809,70 +871,12 @@ pub(crate) async fn try_load_valid_token_for(ident: &OAuthIdent) -> Option<Strin
 	}
 }
 
+/// 保存済みトークンで足りなければ、ブラウザーでの認可（Device Code Flow）へ進む。
 async fn ensure_token_for(ident: &OAuthIdent) -> Result<String> {
-	if let Some(stored) = load_stored_tokens(ident) {
-		let same_client = stored.client_id.as_deref().map(|c| c == ident.client_id).unwrap_or(true);
-		if same_client {
-			if validate_user_access_token(&stored.access_token).await.is_ok() {
-				if validate_token_for_ident(&stored.access_token, ident).await.is_ok() {
-					return Ok(stored.access_token);
-				}
-				log::info!(
-					"《Twitch》 OAuth[{}]: 保存トークンに現在の必要権限がないため Device Code Flow をやり直します。",
-					ident.label
-				);
-				return obtain_user_access_token_interactive(ident).await;
-			}
-			if let Some(rt) = stored.refresh_token.as_deref().filter(|s| !s.trim().is_empty()) {
-				log::info!(
-					"《Twitch》 OAuth[{}]: アクセストークンが無効でした。refresh_token で更新を試みます。",
-					ident.label
-				);
-				match refresh_access_token(&ident.client_id, rt).await {
-					Ok(tr) => {
-						let new_stored = StoredTokens {
-							access_token: tr.access_token.clone(),
-							refresh_token: tr.refresh_token.or_else(|| Some(rt.to_string())),
-							scope: tr.scope.or(stored.scope),
-							client_id: Some(ident.client_id.clone()),
-						};
-						match save_stored_tokens(ident, &new_stored) { Err(e) => {
-							log::warn!("《Twitch》 OAuth[{}]: 更新後のトークン保存に失敗: {}", ident.label, e);
-						} _ => {
-							log::info!("《Twitch》 OAuth[{}]: refresh によりアクセストークンを更新しました。", ident.label);
-						}}
-						if validate_token_for_ident(&new_stored.access_token, ident).await.is_ok() {
-							return Ok(new_stored.access_token);
-						}
-						log::info!(
-							"《Twitch》 OAuth[{}]: 更新後のトークンにも現在の必要権限がないため再認可します。",
-							ident.label
-						);
-						return obtain_user_access_token_interactive(ident).await;
-					}
-					Err(e) => {
-						log::warn!(
-							"《Twitch》 OAuth[{}]: refresh に失敗したため Device Code Flow をやり直します: {}",
-							ident.label,
-							e
-						);
-					}
-				}
-			} else {
-				log::info!(
-					"《Twitch》 OAuth[{}]: 保存トークンに refresh_token がありません。Device Code Flow をやり直します。",
-					ident.label
-				);
-			}
-		} else {
-			log::info!(
-				"《Twitch》 OAuth[{}]: 保存トークンの Client ID が現在の Client ID と異なるため再認可します。",
-				ident.label
-			);
-		}
+	match try_load_valid_token_for(ident).await {
+		Some(token) => Ok(token),
+		None => obtain_user_access_token_interactive(ident).await,
 	}
-
-	obtain_user_access_token_interactive(ident).await
 }
 
 /// 配信者アカウントのユーザーアクセストークンを保証する。既存呼び出し元（EventSub / category 変更等）はこちらを使う。
@@ -971,6 +975,7 @@ mod tests {
 			TokenValidation {
 				client_id: "client-a".into(),
 				scopes: vec!["chat:read".into()],
+				login: None,
 			},
 			expired_at,
 		);

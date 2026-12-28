@@ -8,17 +8,19 @@ pub(crate) struct WhisperWorkerClient {
 	model_path: String,
 	language: String,
 	gpu_device: String,
+	short_context: bool,
 	candidates: VecDeque<PathBuf>,
 	active: Option<WorkerProcess>,
 	next_request_id: u64,
 }
 
 impl WhisperWorkerClient {
-	pub(crate) fn start(model_path: &Path, language: &str, backend: &str, gpu_device: &str) -> Result<Self, String> {
+	pub(crate) fn start(model_path: &Path, language: &str, backend: &str, gpu_device: &str, short_context: bool) -> Result<Self, String> {
 		let mut client = Self {
 			model_path: model_path.to_string_lossy().into_owned(),
 			language: language.into(),
 			gpu_device: gpu_device.trim().into(),
+			short_context,
 			candidates: worker_candidates(backend),
 			active: None,
 			next_request_id: 1,
@@ -62,7 +64,7 @@ impl WhisperWorkerClient {
 	fn start_next_worker(&mut self) -> Result<(), String> {
 		let mut errors = Vec::new();
 		while let Some(path) = self.candidates.pop_front() {
-			match WorkerProcess::start(&path, &self.model_path, &self.language, &self.gpu_device) {
+			match WorkerProcess::start(&path, &self.model_path, &self.language, &self.gpu_device, self.short_context) {
 				Ok(worker) => {
 					log::info!(
 						"《Voice》: Whisper worker started backend={} path={}",
@@ -95,7 +97,7 @@ pub(crate) struct WhisperWorkerProbe {
 #[cfg(feature = "tools")]
 impl WhisperWorkerProbe {
 	pub(crate) fn start(path: &Path, model: &Path, language: &str, gpu_device: &str) -> Result<Self, String> {
-		WorkerProcess::start(path, &model.to_string_lossy(), language, gpu_device).map(|process| Self { process })
+		WorkerProcess::start(path, &model.to_string_lossy(), language, gpu_device, false).map(|process| Self { process })
 	}
 
 	pub(crate) fn backend(&self) -> &str {
@@ -115,9 +117,11 @@ struct WorkerProcess {
 }
 
 impl WorkerProcess {
-	fn start(path: &Path, model: &str, language: &str, gpu_device: &str) -> Result<Self, String> {
+	fn start(path: &Path, model: &str, language: &str, gpu_device: &str, short_context: bool) -> Result<Self, String> {
 		let mut command = Command::new(path);
 		configure_worker_process(&mut command, is_cpu_worker_path(path));
+		// Override any inherited experimental value for this worker only.
+		command.env("VAC_WHISPER_SHORT_CONTEXT", if short_context { "1" } else { "0" });
 		command.arg("--model").arg(model).arg("--language").arg(language);
 		if is_gpu_worker_path(path) && !gpu_device.is_empty() {
 			command.arg("--gpu-device").arg(gpu_device);

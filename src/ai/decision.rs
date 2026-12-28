@@ -138,6 +138,13 @@ impl std::fmt::Debug for DecisionSpec {
 }
 
 impl DecisionSpec {
+	pub(super) fn activation_pattern(&self, pattern: &str) -> Option<&Regex> {
+		self.modulators.iter().find_map(|m| match m {
+			CompiledModulator::RegexMatch { re, score } if *score > 0.0 && re.as_str() == pattern => Some(re),
+			_ => None,
+		})
+	}
+
 	/// 発話権待ちや近接観測の集約で失ってはいけない、明示的な正規表現シグナルか。
 	///
 	/// legacy の `force_activate_regex_pattern` と、正の score を持つ明示 RegexMatch を対象にする。
@@ -307,6 +314,7 @@ mod tests {
 			api_key_file: None,
 			api_key_env: None,
 			api_key_source: None,
+			server_url: None,
 			model: None,
 			openai_model_policy: None,
 			custom_instructions: None,

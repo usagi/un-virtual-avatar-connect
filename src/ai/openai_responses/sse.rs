@@ -150,7 +150,7 @@ fn parse_typed_value(event_type: &str, value: serde_json::Value, raw_data: &str)
 		}
 		"error" => {
 			let env: ErrorEnvelope = serde_json::from_value(value).map_err(|e| err(event_type, e))?;
-			StreamEvent::Error { error: env.error }
+			StreamEvent::Error { error: env.into() }
 		}
 		other => StreamEvent::Other {
 			raw_type: other.to_string(),

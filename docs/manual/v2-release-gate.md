@@ -19,7 +19,7 @@ UNVAC v2をrelease-readyと判定するには、Dr.USAGIのactive managed profil
   適用する。失敗fixtureでactive tree不変性を検証する。
 - `cargo xtask flowgraph-check --root <flowgraph_dir> --require-streaming-contract`がloader診断0件かつstreaming contract
   `ready`。型、未解決参照、循環、重複entryを検出した場合はblock。
-- `virtual-avatar-connect-cli <conf.toml> --validate-conf`がconf、AI参照、AvatarLink、Flowgraphを
+- `un-connect-cli <conf.toml> --validate-conf`がconf、AI参照、AvatarLink、Flowgraphを
   副作用なしで検証する。
 - Studio E2Eがprofile overview、module instance、portal、active/inactive、runtime trace、子Canvas
   drill-down、save/reload/import/exportを検証する。

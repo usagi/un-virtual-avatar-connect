@@ -36,7 +36,7 @@ async fn boot_app_core(mode: BootMode) -> Result<app_core::AppCore> {
 	// 音声出力は最初の再生時に開く。通知・設定検証だけならデバイス不要。
 	let audio_sink = Arc::new(Mutex::new(AudioSink::deferred()));
 
-	if matches!(mode, BootMode::Desktop) {
+	if matches!(mode, BootMode::Desktop) || args.active_profile {
 		prepare_desktop_conf(&mut args)?;
 	}
 	// conf を必要としない特殊な動作モードを実行

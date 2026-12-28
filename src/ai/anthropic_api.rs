@@ -432,11 +432,11 @@ mod tests {
 			openai_responses::{ResponsesClient, ResponsesClientConfig},
 		};
 		let model = "claude-sonnet-5-5";
-		assert_eq!(key_name(model, None).unwrap(), "VAC_ANTHROPIC_API_KEY");
+		assert_eq!(key_name(Provider::Anthropic, None).unwrap(), "VAC_ANTHROPIC_API_KEY");
 		for n in ["VAC_OPENAI_API_KEY", "gemini_api_key", "VAC_XAI_API_KEY"] {
-			assert!(key_name(model, Some(n)).is_err());
+			assert!(key_name(Provider::Anthropic, Some(n)).is_err());
 		}
-		assert!(key_name("gpt-6-luna", Some("anthropic_api_key")).is_err());
+		assert!(key_name(Provider::OpenAi, Some("anthropic_api_key")).is_err());
 		let client = ResponsesClient::new(ResponsesClientConfig {
 			api_key: "test-openai".into(),
 			..Default::default()

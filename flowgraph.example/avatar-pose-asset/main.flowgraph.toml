@@ -70,7 +70,7 @@ properties.value = "frame"
 id = "schema_major"
 feature = "flowgraph.literal.int"
 position = [760, 720]
-properties.value = 1
+properties.value = 2
 
 [[nodes]]
 id = "fps"

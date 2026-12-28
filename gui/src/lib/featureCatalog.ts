@@ -5,22 +5,23 @@ export type FeatureEntry = { id: string; tab: TabId; label: string; keywords: st
 export const FEATURES: FeatureEntry[] = [
 	{ id: "flowgraph-state", tab: "flowgraph", label: "処理状態の保存・復元", keywords: "カウンター 状態保持 再読込 snapshot live" },
 	{ id: "flowgraph-recovery", tab: "flowgraph", label: "Flowgraphを履歴から復元", keywords: "削除 バックアップ 過去 戻す" },
-	{ id: "connection-setup", tab: "resources", label: "用途から接続を準備", keywords: "初期設定 導入 Twitch OBS 認証 資格情報 AIなし VOICEVOX" },
+	{ id: "connection-setup", tab: "resources", label: "用途から接続を準備", keywords: "目的別ガイド 初期設定 導入 Twitch OBS 認証 資格情報 AIなし VOICEVOX" },
 	{ id: "feature-installed", tab: "flowgraph", label: "導入済み機能の管理", keywords: "削除 依存 バックアップ 編集 書出 アンインストール" },
 	{ id: "feature-inventory", tab: "flowgraph", label: "保存された全構成", keywords: "全機能 一覧 自作 取込 ファイル 複数 共有 保存先" },
-	{ id: "feature-library", tab: "flowgraph", label: "用途から機能を追加", keywords: "通知 クリップ 読み上げ カウンター AIなし 導入 テンプレート" },
+	{ id: "feature-library", tab: "flowgraph", label: "用途から機能を追加", keywords: "通知 イベント通知 クリップ 読み上げ カウンター AIなし 導入 テンプレート" },
 	{
 		id: "flowgraph-studio",
 		tab: "flowgraph",
 		label: "Flowgraphの編集・共有",
-		keywords: "ノード プログラム 自動化 テンプレート 取込 書出 composition 型",
+		keywords: "Flowgraph Studio ファイル一覧 口パク リップシンク 口形 viseme:auto TTS: Speak 読み上げ ノード プログラム 自動化 テンプレート 取込 書出 composition 型",
 	},
 	{ id: "mode-app-settings", tab: "modes", label: "モード別のアプリ設定", keywords: "連携 起動 終了 最小化 一括保存" },
 	{ id: "mode-control", tab: "modes", label: "動作モード・切替計画", keywords: "配信 日常 streaming daily" },
 	{ id: "live-ai", tab: "live", label: "AIの個別停止・再開", keywords: "共演者 ミュート" },
 	{ id: "voice", tab: "live", label: "マイク入力", keywords: "音声認識 ミュート" },
 	{ id: "effects", tab: "live", label: "クイック演出", keywords: "効果" },
-	{ id: "preflight", tab: "live", label: "配信前の動作確認", keywords: "自己診断 テスト Twitch Raid フォロー チャネポ イベント 試す" },
+	{ id: "game-prep", tab: "live", label: "配信するゲーム", keywords: "配信準備 OBS キャプチャー Twitch タイトル シリーズ 雑談 game" },
+	{ id: "preflight", tab: "live", label: "配信前の動作確認", keywords: "自己診断 試運転 テスト Twitchイベントを試す レイド Raid フォロー チャネポ イベント 試す 模擬入力" },
 	{ id: "ingress", tab: "live", label: "入力を送る", keywords: "テキスト イベント" },
 	{ id: "obs", tab: "live", label: "OBS操作", keywords: "配信 シーン 録画" },
 	{ id: "preview", tab: "live", label: "出力プレビュー", keywords: "字幕 画面" },
@@ -46,3 +47,11 @@ export const FEATURES: FeatureEntry[] = [
 	{ id: "reload", tab: "settings", label: "設定の再読込", keywords: "reload 適用" },
 	{ id: "connection-info", tab: "settings", label: "このVACの接続情報", keywords: "ping 接続先" },
 ];
+
+export function matchingFeatures(query: string): FeatureEntry[] {
+	const words = query.normalize("NFKC").trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+	return FEATURES.filter(({ label, keywords }) => {
+		const text = (label + " " + keywords).normalize("NFKC").toLocaleLowerCase();
+		return words.every(word => text.includes(word));
+	});
+}

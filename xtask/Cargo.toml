@@ -10,14 +10,21 @@ name = "xtask"
 path = "src/main.rs"
 
 [dependencies]
+anyhow = "1.0.102"
 csv = "1.4.0"
 flate2 = "1.1.5"
 jiff = "0.2.24"
+semver = "1.0.27"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 sha2 = "0.11"
 sysinfo = "0.38.4"
 tar = "0.4.44"
+tempfile = "3.27"
+toml = "1.1.2"
+unpm-build = { workspace = true }
 ureq = { version = "3.3", default-features = false, features = ["rustls"] }
 vac-motion = { path = "../crates/vac-motion" }
-zenoh = "1.9.0"
+un-link-session = { version = "=0.1.0" }
+un-motion-frame-zenoh = { workspace = true, features = ["local-pipe"] }
+zip = { version = "8.6", default-features = false, features = ["deflate"] }

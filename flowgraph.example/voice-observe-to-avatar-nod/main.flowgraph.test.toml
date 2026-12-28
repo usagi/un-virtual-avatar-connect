@@ -23,8 +23,8 @@ name = "voice observe emits small avatar nod"
 node_count = 11
 trigger_count = 1
 trace_contains = [
-  "unmfz.publish dry-run: un-motion/frame/kaltsit-ai/v1",
-  "log: un-motion/frame/kaltsit-ai/v1",
+  "unmfz.publish dry-run: un-motion/frame/kaltsit-ai/v2",
+  "log: un-motion/frame/kaltsit-ai/v2",
   "log: 今の判断は少し危ないな",
 ]
 
@@ -50,4 +50,4 @@ value = "kaltsit_ai"
 node = "main::publish_unmfz"
 port = "key_expr"
 ty = "string"
-value = "un-motion/frame/kaltsit-ai/v1"
+value = "un-motion/frame/kaltsit-ai/v2"

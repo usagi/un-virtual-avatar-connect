@@ -53,6 +53,18 @@ struct ImportDesktopProfileBundleQuery {
 	label: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct ImportLocalProfileRequest {
+	path: std::path::PathBuf,
+}
+
+#[derive(Debug, Serialize)]
+struct ImportLocalProfileResponse {
+	profile: DesktopProfileEntry,
+	#[serde(flatten)]
+	result: profile_store::Imported,
+}
+
 #[derive(Debug, Serialize)]
 struct DesktopProfileMutationResponse {
 	profile: DesktopProfileEntry,
@@ -80,6 +92,7 @@ struct ConfigureDesktopAiRequest {
 	persona_id: String,
 	display_name: String,
 	model: String,
+	server_url: Option<String>,
 	#[serde(default)]
 	api_key: Option<String>,
 	api_key_env: Option<String>,
@@ -90,6 +103,10 @@ struct ConfigureDesktopAiRequest {
 	observe_triggers: Vec<String>,
 	#[serde(default)]
 	avatar_actions: bool,
+	concise_turns: Option<bool>,
+	expressive_gestures: Option<bool>,
+	memory_capacity: Option<usize>,
+	response_policy: Option<crate::ai::config::ResponsePolicy>,
 	#[serde(default)]
 	avatar_link_id: Option<String>,
 	#[serde(default)]
@@ -190,6 +207,19 @@ async fn post_import_desktop_profile_bundle(query: Query<ImportDesktopProfileBun
 	}
 }
 
+/// この PC にある `conf.toml` か ZIP を、関連するファイルごと取り込む。
+#[post("/desktop/profiles/import")]
+async fn post_import_local_profile(body: Json<ImportLocalProfileRequest>) -> impl Responder {
+	match web::block(move || profile_store::import_local_profile(&body.path)).await {
+		Ok(Ok(imported)) => HttpResponse::Created().json(ImportLocalProfileResponse {
+			profile: profile_entry(imported.profile.clone()),
+			result: imported,
+		}),
+		Ok(Err(error)) => profile_error(error),
+		Err(error) => profile_error(error.into()),
+	}
+}
+
 #[get("/desktop/profiles/{id}/export-bundle")]
 async fn get_export_desktop_profile_bundle(id: Path<String>) -> impl Responder {
 	let id = id.into_inner();
@@ -228,6 +258,7 @@ async fn put_desktop_ai_setup(state: web::Data<SharedState>, body: Json<Configur
 		persona_id: body.persona_id.clone(),
 		display_name: body.display_name.clone(),
 		model: body.model.clone(),
+		server_url: body.server_url.clone(),
 		api_key: body.api_key.clone(),
 		api_key_env: body.api_key_env.clone(),
 		api_key_source: body.api_key_source,
@@ -235,6 +266,10 @@ async fn put_desktop_ai_setup(state: web::Data<SharedState>, body: Json<Configur
 		custom_instructions: body.custom_instructions.clone(),
 		observe_triggers: body.observe_triggers.clone(),
 		avatar_actions: body.avatar_actions,
+		concise_turns: body.concise_turns,
+		expressive_gestures: body.expressive_gestures,
+		memory_capacity: body.memory_capacity,
+		response_policy: body.response_policy,
 		avatar_link_id: body.avatar_link_id.clone(),
 		avatar_base_key: body.avatar_base_key.clone(),
 		avatar_publish: body.avatar_publish,
@@ -245,6 +280,93 @@ async fn put_desktop_ai_setup(state: web::Data<SharedState>, body: Json<Configur
 			restart_required: true,
 		}),
 		Err(error) => profile_error(error),
+	}
+}
+
+#[derive(Deserialize)]
+struct OwnModelsRequest {
+	server_url: String,
+	/// 使う鍵。省けば、同じアドレスで保存してある鍵を使う。空なら鍵なし。
+	api_key: Option<String>,
+	/// 鍵を、自分のサーバー用の決まった環境変数から読む。
+	#[serde(default)]
+	use_env: bool,
+}
+
+/// 自分のサーバーが持っているモデルの一覧。設定は変えない。
+#[post("/desktop/ai/own_models")]
+async fn post_own_models(state: web::Data<SharedState>, body: Json<OwnModelsRequest>) -> impl Responder {
+	use crate::ai::own_server;
+	let key = match &body.api_key {
+		_ if body.use_env => std::env::var(own_server::ENV_KEY).unwrap_or_default(),
+		Some(key) => key.clone(),
+		None => match current_managed_conf(&state).await {
+			Ok(path) => profile_store::saved_own_key(&path, &body.server_url).unwrap_or_default(),
+			Err(response) => return response,
+		},
+	};
+	match own_server::models(&body.server_url, &key).await {
+		Ok(models) => HttpResponse::Ok().json(serde_json::json!({
+			"server_url": own_server::normalize_url(&body.server_url).unwrap_or_default(),
+			"models": models,
+		})),
+		Err(error) => HttpResponse::BadGateway().json(serde_json::json!({"error": "own_server", "reason": error.kind, "detail": error.detail})),
+	}
+}
+
+#[get("/desktop/ai/chatgpt")]
+async fn get_chatgpt() -> impl Responder {
+	chatgpt_status()
+}
+
+fn chatgpt_status() -> HttpResponse {
+	match crate::ai::chatgpt::status() {
+		Ok(status) => HttpResponse::Ok().json(status),
+		Err(error) => chatgpt_error(&error),
+	}
+}
+
+fn chatgpt_error(error: &anyhow::Error) -> HttpResponse {
+	log::error!("ChatGPT のログイン: {error:#}");
+	HttpResponse::InternalServerError().json(serde_json::json!({"error": "chatgpt", "reason": "storage"}))
+}
+
+#[derive(Deserialize)]
+struct ChatGptLoginRequest {
+	/// 前と別のアカウントでログインする。
+	#[serde(default)]
+	another: bool,
+}
+
+/// ブラウザーで ChatGPT のログインを始める。済んだかは `GET` で確かめる。
+#[post("/desktop/ai/chatgpt/login")]
+async fn post_chatgpt_login(body: Json<ChatGptLoginRequest>) -> impl Responder {
+	match crate::ai::chatgpt::start(body.another).await {
+		Ok(()) => chatgpt_status(),
+		Err(error) => chatgpt_error(&error),
+	}
+}
+
+#[post("/desktop/ai/chatgpt/logout")]
+async fn post_chatgpt_logout() -> impl Responder {
+	match crate::ai::chatgpt::sign_out().await {
+		Ok(confirmed) => HttpResponse::Ok().json(serde_json::json!({"confirmed": confirmed})),
+		Err(error) => chatgpt_error(&error),
+	}
+}
+
+#[post("/desktop/ai/chatgpt/usage")]
+async fn post_chatgpt_usage() -> impl Responder {
+	crate::ai::chatgpt::open_usage();
+	HttpResponse::NoContent()
+}
+
+/// ログインしているアカウントで使えるモデル。
+#[get("/desktop/ai/chatgpt/models")]
+async fn get_chatgpt_models() -> impl Responder {
+	match crate::ai::chatgpt::models().await {
+		Ok(models) => HttpResponse::Ok().json(serde_json::json!({"models": models})),
+		Err(error) => HttpResponse::BadGateway().json(serde_json::json!({"error": "chatgpt", "reason": error})),
 	}
 }
 
@@ -317,9 +439,16 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 		.service(post_desktop_profile)
 		.service(put_profile_label)
 		.service(post_import_desktop_profile_bundle)
+		.service(post_import_local_profile)
 		.service(get_export_desktop_profile_bundle)
 		.service(get_desktop_ai_setup)
 		.service(put_desktop_ai_setup)
+		.service(post_own_models)
+		.service(get_chatgpt)
+		.service(post_chatgpt_login)
+		.service(post_chatgpt_logout)
+		.service(post_chatgpt_usage)
+		.service(get_chatgpt_models)
 		.service(post_activate_desktop_profile);
 }
 

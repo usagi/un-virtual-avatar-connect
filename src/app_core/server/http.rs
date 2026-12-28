@@ -32,6 +32,12 @@ pub(super) fn build_http_server(runtime: ServerRuntime) -> Result<Server> {
 	let conf_source_path = runtime.conf.source_path.clone();
 	std::fs::create_dir_all(&runtime.output_root)?;
 	web_interface::gui::log_distribution_status(runtime.conf.gui_dist_path.as_deref());
+	let flow_gets = runtime.flowgraph_web_input_endpoints.iter().filter(|e| e.method == bridges::web_input::Method::Get);
+	let guard = Data::new(web_interface::origin_guard::OriginGuard::new(
+		&runtime.conf.web_ui_allowed_origins,
+		runtime.web_input_registry.get_paths().chain(flow_gets.map(|e| e.path.clone())),
+	));
+	let stage = Data::new(web_interface::stage::Stage::open(conf_source_path.as_deref()));
 	let server = actix_web::HttpServer::new(move || {
 		let runtime = runtime.clone();
 		let reg = runtime.web_input_registry.clone();
@@ -41,6 +47,9 @@ pub(super) fn build_http_server(runtime: ServerRuntime) -> Result<Server> {
 				runtime.conf.web_ui_compress,
 				actix_web::middleware::Compress::default(),
 			))
+			.wrap(actix_web::middleware::from_fn(web_interface::origin_guard::refuse_other_sites))
+			.app_data(guard.clone())
+			.app_data(stage.clone())
 			.app_data(Data::new(runtime.state))
 			.app_data(Data::new(web_interface::output::OutputPaths { root: output_root.clone() }))
 			.app_data(Data::new(reg.clone()))
@@ -72,6 +81,10 @@ pub(super) fn build_http_server(runtime: ServerRuntime) -> Result<Server> {
 			.service(web_interface::output::get_index)
 			.service(web_interface::output::get_subfile)
 			.service(web_interface::obs_template::get)
+			.service(web_interface::stage::page)
+			.service(web_interface::stage::get_feed)
+			.service(web_interface::stage::own::serve)
+			.service(web_interface::stage::file)
 			.service(Files::new(BROWSER_OUTPUT_ROUTE, output_root.clone()))
 			.service(web_interface::status::get)
 			.service(web_interface::favicon);

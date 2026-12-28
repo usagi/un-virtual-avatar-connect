@@ -2,7 +2,7 @@
 
 OS 標準の TTS（Windows SAPI / macOS say / Linux の tts crate バックエンド）で読み上げる最小サンプル。
 
-> ソース: [`flowgraph.example/tts-os/main.flowgraph.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/flowgraph.example/tts-os/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/virtual-avatar-connect/blob/v2/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-os/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-os/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 
@@ -25,8 +25,8 @@ ingress.web_input ─→ tts.speak (engine="os", voice="")
 ## 実行手順
 
 1. `flowgraph.example/tts-os/` を `flowgraph/` にコピー
-2. VAC 再起動 or Reload
-3. <http://127.0.0.1:57000/input> に文字列 → スピーカーから読み上げ
+2. U.N. Connect を始め直す
+3. <http://127.0.0.1:46000/input> に文字列 → スピーカーから読み上げ
 
 ## 声を変える
 
@@ -40,4 +40,4 @@ ingress.web_input ─→ tts.speak (engine="os", voice="")
 
 ## 関連ノード
 
-[`flowgraph.tts.speak`](../node-catalog.md#flowgraph-tts-speak) / [`flowgraph.ingress.web_input`](../node-catalog.md#flowgraph-ingress-web-input)
+[`flowgraph.tts.speak`](../node-catalog.md#flowgraphttsspeak) / [`flowgraph.ingress.web_input`](../node-catalog.md#flowgraphingressweb_input)
