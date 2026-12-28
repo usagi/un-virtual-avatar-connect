@@ -1,0 +1,66 @@
+schema = 1
+id = "un-connect"
+name = "U.N. Connect"
+homepage = "https://usagi.github.io/un-virtual-avatar-connect/"
+
+# Unpacked, the package is larger than 128 MiB.
+[extensions]
+min-unpm = "2.7.0"
+
+[summary]
+ja = "コメントの読み上げ、お知らせ、字幕、AI の共演者を、アドレス1つで OBS へ。配信の支度から振り返りまで"
+en = "Chat read-aloud, alerts, captions and an AI co-host, in OBS from one address. From getting ready to looking back."
+
+[description]
+ja = "配信の前は、プリセットに合わせて、配信タイトル、OBS のシーン、使うアプリを一度にそろえます。配信中は、コメントを読み上げ、フォローやレイドを知らせ、チャネルポイントで U.N. Avatar を動かします。AI の共演者と、声やチャットで話すこともできます。終わったら、盛り上がった所の時刻を見返せます。お知らせと字幕の見た目は選べて、HTML と CSS での自作もできます。AI を使わないなら、AI の契約も API キーも要りません。Twitch の配信に対応しています。画面は日本語と英語です。"
+en = "Before the stream, pick a setup and it changes the title, the OBS scene and the apps you need together. During the stream, it reads chat aloud, announces follows and raids, and lets channel points move U.N. Avatar. You can also talk with an AI co-host by voice or chat. Afterwards, look back at the times things got lively. Choose a look for alerts and captions, or build your own with HTML and CSS. No AI contract or API key is needed unless you use the AI. Made for Twitch streams. English and Japanese UI."
+
+[platform.windows-x86_64]
+package-schema = 2
+directory = "UNConnect"
+executable = "un-connect.exe"
+files = [
+  "un-connect.exe",
+  "un-connect-cli.exe",
+  "vac-stt-worker-cpu.exe",
+  "vac-stt-worker-cpu-avx2.exe",
+  "vac-stt-worker-vulkan.exe",
+  "vac-english2kana-worker.exe",
+  "libvosk.dll",
+  "libgcc_s_seh-1.dll",
+  "libstdcxx-6.dll",
+  "libwinpthread-1.dll",
+  "english2kana-v1.onnx",
+  "tokenizer_english.json",
+  "tokenizer_kana.json",
+  "known-readings.tsv",
+  "jmdict-readings.tsv",
+  "cmudict.dict",
+  "LICENSE",
+  "README.md",
+  "manual.ja.md",
+  "manual.en.md",
+  "manual-live.png",
+  "manual-connections.png",
+  "manual-setups.png",
+  "manual-recap.png",
+  "THIRD_PARTY_NOTICES.md",
+]
+
+[[media]]
+role = "icon"
+path = "assets/brand/vac/derived/vac-tray-default-512.png"
+sha256 = "b826be5c4f61f0a66de68ccaf8cc0a55ac9700b4d29351deaed58b23bbe8efed"
+credit = "Copyright (c) USAGI.NETWORK / U.N. Connect Contributors"
+license = "U.N. Connect permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image."
+usage = ["unpm-cache-display-resize", "official-web-republish-resize"]
+alt = { ja = "U.N. Connect アイコン", en = "U.N. Connect icon" }
+
+[[media]]
+role = "screenshot"
+path = "docs/images/manual-live.png"
+sha256 = "70bc9fe3aafcfa718a6f7d2721972cf5d1008d2964360292939c71f309f2d86a"
+credit = "Copyright (c) USAGI.NETWORK / U.N. Connect Contributors"
+license = "U.N. Connect permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image."
+usage = ["unpm-cache-display-resize", "official-web-republish-resize"]
+alt = { ja = "配信で起きたことが、AI・声・字幕・アバターへ届く順番を線で描く U.N. Connect の画面", en = "U.N. Connect showing how each stream event leads to AI, voice, subtitles and avatar" }
