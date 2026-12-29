@@ -2,8 +2,7 @@
 //! `flowgraph.capture.screenshot_window` ノードから参照されるプラットフォーム固有のキャプチャ実装
 //! のみをユーティリティモジュールとして残す。
 //!
-//! 当面は Windows 実装 (`windows.rs`) のみ参照対象。他 OS 向けの直接撮影は `screenshots` crate を
-//! Flowgraph ノード側で使う。
+//! Windows のみ対応。他 OS では Flowgraph ノードが非対応を通知する。
 
 #[allow(dead_code)]
 mod ops;
