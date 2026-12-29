@@ -73,7 +73,7 @@ test("Settingsでprofileを作成し、選択したprofileへ再起動する", a
 
 	await page.getByRole("button", { name: "デスクトップへ切替" }).click();
 	await expect.poll(() => activatedId).toBe("desktop");
-	await expect.poll(() => restartBody).toEqual({ graceful_ms: 800 });
+	await expect.poll(() => restartBody).toEqual({ conf: "C:\\vac\\profiles\\desktop\\conf.toml", graceful_ms: 800 });
 
 	const screenshot = await page.screenshot({ fullPage: true, path: testInfo.outputPath("desktop-profile-settings.png") });
 	expect(screenshot.byteLength).toBeGreaterThan(15_000);

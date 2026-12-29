@@ -28,7 +28,7 @@ const TRIGGER_PREFIX = "/api/v1/control/flowgraph/default/trigger/";
 test.describe("§3.4 live-quick-add-learn-undo", () => {
 	test("Learn fires trigger POST and Undo fires forget trigger POST", async ({ page, request }) => {
 		await page.goto(`/gui/${tokenQuery()}`);
-		await page.getByRole("button", { name: "辞書" }).click();
+		await page.getByRole("button", { name: "辞書", exact: true }).click();
 
 		// 辞書タブと Quick-Add カタログ読み込みを待つ。
 		// API 経由でも catalog を別途 verify しておくと、UI が見つからないときに

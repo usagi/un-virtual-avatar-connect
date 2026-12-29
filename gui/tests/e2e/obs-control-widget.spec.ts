@@ -134,7 +134,8 @@ test.describe("Live: OBS control widget", () => {
 		});
 
 		await page.goto(`/gui/${tokenQuery()}#live`);
-		await page.getByRole("button", { name: "接続" }).click();
+		await page.locator("summary").filter({ hasText: "配信入出力" }).click();
+		await page.getByRole("button", { name: "接続", exact: true }).click();
 		await expect(page.getByText("connected")).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByText("Browser", { exact: true })).toBeVisible();
 		await expect(page.getByText("x=100 y=200 scale=1.00/1.00")).toBeVisible();

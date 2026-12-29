@@ -24,6 +24,7 @@ test.describe("Live: BOS preview", () => {
 								channel: "ai-synth",
 								content: "セルフテスト",
 								source_actor: "control.preflight:test",
+								is_preflight_probe: true,
 								flags: ["is_final"],
 							},
 							{
@@ -291,6 +292,7 @@ test.describe("Live: BOS preview", () => {
 					status: 200,
 					contentType: "application/json",
 					body: JSON.stringify({
+						revision: "fixture-v1",
 						presets: [
 							{
 								id: "raid",
@@ -319,6 +321,7 @@ test.describe("Live: BOS preview", () => {
 				status: 200,
 				contentType: "application/json",
 				body: JSON.stringify({
+					revision: "fixture-v2",
 					presets: route.request().postDataJSON().presets,
 					source_path: "C:\\vac\\conf.toml",
 					backup: "conf.toml.bak-20260531000000",
@@ -408,11 +411,13 @@ test.describe("Live: BOS preview", () => {
 		});
 
 		await page.goto(`/gui/${tokenQuery()}#live`);
+		await page.locator("summary").filter({ hasText: "配信入出力" }).click();
 
 		await expect(page.getByRole("heading", { name: /BOS \/ OBS 出力プレビュー/ })).toBeVisible({
 			timeout: 15_000,
 		});
-		await page.locator("summary").filter({ hasText: "出力チャンネル管理" }).click();
+		await page.getByText("補助操作", { exact: true }).click();
+		await page.locator("summary").filter({ hasText: /^出力管理$/ }).click();
 		await expect(page.getByRole("heading", { name: "OBS 出力管理" })).toBeVisible();
 		const categoryFilter = page.getByRole("group", { name: "BOS category filter" });
 		await expect(categoryFilter.getByRole("button", { name: "全部 5" })).toHaveAttribute("aria-pressed", "true");
@@ -500,15 +505,15 @@ test.describe("Live: BOS preview", () => {
 		});
 		await expect(page.getByLabel("OBS Browser Source")).toHaveValue("unvac-effects");
 
-		await expect(page.getByRole("heading", { name: "BGM / 画面効果キュー" })).toBeVisible();
-		const quickEffectsPanel = page.getByRole("region", { name: "Quick effects panel" });
+		await expect(page.getByRole("heading", { name: "演出", exact: true })).toBeVisible();
+		const quickEffectsPanel = page.getByRole("region", { name: "演出", exact: true });
 		await expect(page.getByText("scheduled").first()).toBeVisible();
 		await page.getByTitle("move down").first().click();
-		expect(quickEffectMoveRequest).toEqual({ direction: "down" });
+		await expect.poll(() => quickEffectMoveRequest).toEqual({ direction: "down" });
 		await quickEffectsPanel.locator("summary").filter({ hasText: "カスタム演出" }).click();
 		await quickEffectsPanel.getByText("delay_ms").locator("..").getByRole("spinbutton").fill("1500");
 		await quickEffectsPanel.getByRole("group", { name: "Quick effect presets" }).getByRole("button", { name: "RAID" }).click();
-		expect(quickEffectRequest).toEqual(
+		await expect.poll(() => quickEffectRequest).toEqual(
 			expect.objectContaining({
 				label: "RAID",
 				channel: "effect",
@@ -524,6 +529,7 @@ test.describe("Live: BOS preview", () => {
 		await quickEffectsPanel.getByRole("button", { name: "Preset 保存" }).click();
 		await expect.poll(() => quickEffectPresetsPutRequest).not.toBeNull();
 		expect(quickEffectPresetsPutRequest).toEqual({
+			expected_revision: "fixture-v1",
 			presets: expect.arrayContaining([
 				expect.objectContaining({
 					id: "stinger",

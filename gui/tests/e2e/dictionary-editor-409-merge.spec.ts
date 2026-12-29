@@ -68,7 +68,7 @@ test.describe("§3.3 dictionary-editor-409-merge", () => {
 
 		// --- 1. GUI を開く ---------------------------------------------------------
 		await page.goto(`/gui/${tokenQuery()}`);
-		await page.getByRole("button", { name: "辞書" }).click();
+		await page.getByRole("button", { name: "辞書", exact: true }).click();
 
 		// --- 2. 辞書編集セクションが見える ----------------------------------------
 		// DictionaryTab.svelte が外側 <section> でラップ → DictionaryEditorPane.svelte の

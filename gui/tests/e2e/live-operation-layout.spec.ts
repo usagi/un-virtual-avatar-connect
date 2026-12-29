@@ -74,6 +74,7 @@ test("LiveはAI操作を主面に置き、管理機能を必要時だけ開く",
 	await expect(page.getByRole("heading", { name: "ライブ" })).toBeVisible();
 	const aiPanel = page.getByRole("region", { name: "AI稼働制御" });
 	await expect(aiPanel.getByText("companion")).toBeVisible();
+	await aiPanel.locator("summary").filter({ hasText: "利用状況" }).click();
 	await expect(aiPanel.getByText("12 requests / 最終 840 ms")).toBeVisible();
 	await expect(page.getByRole("region", { name: "音声入力" })).toBeVisible();
 	await expect(page.getByRole("region", { name: "演出" })).toBeVisible();
@@ -89,7 +90,7 @@ test("LiveはAI操作を主面に置き、管理機能を必要時だけ開く",
 
 	await expect(page.getByRole("heading", { name: "OBS 出力管理" })).toBeHidden();
 	await page.getByText("補助操作", { exact: true }).click();
-	await page.getByText("出力管理", { exact: true }).click();
+	await page.locator("summary").filter({ hasText: /^出力管理$/ }).click();
 	await expect(page.getByRole("heading", { name: "OBS 出力管理" })).toBeVisible();
 	await expect(page.getByLabel("label")).toBeHidden();
 });
