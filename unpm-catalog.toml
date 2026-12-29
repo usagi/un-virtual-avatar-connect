@@ -1,7 +1,7 @@
 schema = 1
 id = "un-connect"
 name = "U.N. Connect"
-homepage = "https://usagi.github.io/un-connect/"
+homepage = "https://usagi.network/software/un-connect/"
 
 # Unpacked, the package is larger than 128 MiB.
 [extensions]
