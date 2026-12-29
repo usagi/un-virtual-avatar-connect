@@ -65,9 +65,14 @@ jobs:
         working-directory: gui
         run: npm run build
 
-      - name: Install Linux audio development headers
+      - name: Install Linux audio headers and compatible libclang
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y libasound2-dev libspeechd-dev
+        # speech-dispatcher-sys needs bindgen 0.60 for its u64 callback ABI.
+        # Newer libclang uses anonymous union names that this bindgen cannot parse.
+        run: |
+          sudo apt-get install -y libasound2-dev libspeechd-dev clang-14 libclang-14-dev
+          echo "LIBCLANG_PATH=/usr/lib/llvm-14/lib" >> "$GITHUB_ENV"
+          echo "CLANG_PATH=/usr/bin/clang-14" >> "$GITHUB_ENV"
 
       - name: Build Connect release binary
         # The fixture has no microphone. Only Windows bundles the Vosk runtime.
