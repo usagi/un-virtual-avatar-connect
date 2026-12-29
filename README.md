@@ -9,9 +9,11 @@ Follow a comment from chat to the moment your co-host speaks.
 
 [UNPM で入れる](https://github.com/usagi/un-packagemanager/releases/latest) · [Windows x64 ZIP](https://github.com/usagi/un-connect/releases/latest) · [取扱説明書](docs/manual.ja.md) · [English manual](docs/manual.en.md) · [公式サイト](https://usagi.github.io/un-connect/)
 
-![「モチに質問」からカメラ、AI、字幕、読み上げまでをたどる配信ログ](docs/images/manual-live.png)
+![「AIに質問」の交換から、カメラ移動、AIの返答、字幕、読み上げへと線が伸びる配信ログ](docs/images/manual-live.png)
 
-*「モチに質問」からカメラ、AI、字幕、読み上げまでをたどる配信ログ（動き・イベントはサンプルです）。*
+*配信例。視聴者が「AIに質問」を交換すると、カメラが動き、AI共演者が答えます。線を選ぶと、字幕や読み上げまでにかかった時間を確認できます。*
+
+*Example stream. Follow the “Ask the AI” reward from the camera move to the co-host’s reply, captions and speech.*
 
 ## まずはコメントを声にする
 

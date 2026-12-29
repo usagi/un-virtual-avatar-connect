@@ -20,7 +20,11 @@ When in doubt, look for the **gold button**. Only the next step you need is gold
 
 Before a stream, pick a setup and press "Start with this setup". While you are live, lines show what happened and what it led to; select a line to see each step, from arrival to the last word. After the stream, this page shows how it went and lets you tidy up.
 
-![Live](images/manual-live.png)
+![Example stream showing the steps from an AI question to speech](images/manual-live.png)
+
+“AIに質問” (Ask the AI) is an example Channel Points reward. Your stream shows the reward names you set in Twitch.
+
+With U.N. Avatar running on the same PC, **Portraits** shows the avatars and their names. The pictures update when outfits change. Select **Symbols** to show the broadcaster and any enabled AI co-host from the settings Connect has loaded. A solo broadcaster gets one symbol. If you see “No cast information”, start the engine and check **Connections**. Select **Portraits** to switch back.
 
 Use the try buttons at the bottom to test rewards and speech before you stream. Subtitles, voice and avatar really move.
 

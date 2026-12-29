@@ -8792,7 +8792,7 @@ dependencies = [
 
 [[package]]
 name = "un-connect"
-version = "3.0.1"
+version = "3.0.2"
 dependencies = [
  "jiff",
  "muda",
@@ -9314,7 +9314,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "virtual-avatar-connect"
-version = "3.0.1"
+version = "3.0.2"
 dependencies = [
  "actix",
  "actix-files",

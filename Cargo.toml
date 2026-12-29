@@ -1,7 +1,7 @@
 [package]
 rust-version = "1.100"
 name = "virtual-avatar-connect"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 build = "build.rs"
 autobins = false

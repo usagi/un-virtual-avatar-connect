@@ -59,8 +59,8 @@ alt = { ja = "U.N. Connect アイコン", en = "U.N. Connect icon" }
 [[media]]
 role = "screenshot"
 path = "docs/images/manual-live.png"
-sha256 = "5617cdb01e22a92522deb80ef52252dd8d2c05f4354a3a1d46fe70e6697ff539"
+sha256 = "b6cb5a0f4df3af479d8829c2eaa18f29f2822084c586e716629f6e89be5305fc"
 credit = "Copyright (c) USAGI.NETWORK / U.N. Connect Contributors"
 license = "U.N. Connect permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image."
 usage = ["unpm-cache-display-resize", "official-web-republish-resize"]
-alt = { ja = "配信で起きたことが、AI・声・字幕・アバターへ届く順番を線で描く U.N. Connect の画面", en = "U.N. Connect showing how each stream event leads to AI, voice, subtitles and avatar" }
+alt = { ja = "「AIに質問」の交換からカメラ移動、AI共演者の返答、字幕、読み上げまでを示す配信ログの例", en = "Example stream log showing the camera move, AI reply, captions and speech triggered by an Ask the AI reward" }
