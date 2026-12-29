@@ -49,6 +49,7 @@ jobs:
         # speech-dispatcher-sys needs bindgen 0.60 for its u64 callback ABI.
         # Newer libclang uses anonymous union names that this bindgen cannot parse.
         run: |
+          sudo apt-get update
           sudo apt-get install -y libasound2-dev libspeechd-dev clang-14 libclang-14-dev
           echo "LIBCLANG_PATH=/usr/lib/llvm-14/lib" >> "$GITHUB_ENV"
           echo "CLANG_PATH=/usr/bin/clang-14" >> "$GITHUB_ENV"
