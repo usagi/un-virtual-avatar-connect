@@ -48,16 +48,22 @@ impl Cast {
 				return None;
 			}
 			a.seen = now;
+			let renamed = a.name != name;
+			if renamed {
+				name.clone_into(&mut a.name);
+				a.image = None;
+				a.current = false;
+			}
 			if version > a.version {
 				a.version = version;
 				a.current = image.is_some();
 				if a.current {
 					a.image = image;
 				}
-				return Some(a.current);
+				return Some(renamed || a.current);
 			}
 			if a.current || image.is_none() {
-				return Some(false);
+				return Some(renamed);
 			}
 			a.image = image;
 			a.current = true;
@@ -193,8 +199,43 @@ impl Picture {
 	}
 }
 #[cfg(test)]
+pub fn waiting_actor(name: &str) -> Actor {
+	Actor {
+		id: 1,
+		version: 1,
+		seen: Instant::now(),
+		name: name.into(),
+		image: None,
+		current: false,
+	}
+}
+
+#[cfg(test)]
 mod tests {
 	use super::*;
+	#[test]
+	fn same_id_rename_drops_the_previous_portrait_until_refresh() {
+		let mut cast = Cast::default();
+		let t = Instant::now();
+		let mut frame = vec![0; 17];
+		frame[8] = 1;
+		frame[16] = 3;
+		frame.extend(b"one");
+		assert_eq!(cast.receive(&frame, t), Some(true));
+		cast.0[0].current = true;
+		cast.0[0].image = Some(Arc::new(Picture {
+			canvas: (1, 1),
+			origin: (0, 0),
+			size: (1, 1),
+			rgba: vec![255; 4],
+		}));
+		frame[17..].copy_from_slice(b"two");
+		assert_eq!(cast.receive(&frame, t), Some(true));
+		assert_eq!(cast.0[0].name, "two");
+		assert!(cast.0[0].image.is_none());
+		assert_eq!(cast.known(), [0; 16]);
+		assert_eq!(cast.receive(&frame, t), Some(false));
+	}
 	#[test]
 	fn invalid_frames_and_late_outfits_are_rejected() {
 		let mut cast = Cast::default();

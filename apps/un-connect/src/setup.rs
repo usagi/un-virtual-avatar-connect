@@ -280,8 +280,12 @@ impl AiSetup {
 		(self.text("credential_source") == "environment").then(|| self.text("api_key_env")).filter(|env| !env.is_empty())
 	}
 
+	pub fn display_name(&self) -> &str {
+		self.text("display_name")
+	}
+
 	pub fn name(&self) -> &str {
-		match self.text("display_name") {
+		match self.display_name() {
 			"" => self.text("persona_id"),
 			name => name,
 		}

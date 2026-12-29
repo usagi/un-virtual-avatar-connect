@@ -290,6 +290,26 @@ fn cast_width(body: Bounds) -> f32 {
 	}
 }
 
+// UNAの順序はID順。TwitchやAIの役割とは対応しないので、両者を位置で結び付けない。
+type Member<'a> = (&'a str, Option<&'a crate::portraits::Picture>);
+
+fn cast_members(s: &AppState) -> [Option<Member<'_>>; 2] {
+	if !s.settings.stage_symbols && !s.cast.is_empty() {
+		return [0, 1].map(|i| s.cast.get(i).map(|actor| (actor.name.trim(), actor.image.as_deref())));
+	}
+	let host = s
+		.links
+		.twitch
+		.as_ref()
+		.map(|t| t.broadcaster.trim())
+		.filter(|name| !name.is_empty());
+	let partner = s.links.ai.as_ref().filter(|ai| ai.configured()).map(|ai| {
+		let name = ai.display_name().trim();
+		if name.is_empty() { s.tr(Msg::SceneAi) } else { name }
+	});
+	[host, partner].map(|name| name.map(|n| (n, None)))
+}
+
 fn draw_cast(pt: &mut Painter<'_>, body: Bounds) {
 	let s = pt.state;
 	let w = cast_width(body);
@@ -301,7 +321,19 @@ fn draw_cast(pt: &mut Painter<'_>, body: Bounds) {
 	pt.plate(b, Action::ToggleStage, false);
 	pt.hit(Action::ToggleStage, b);
 	pt.text_center(b, 12., true, pt.p.text, label);
-	if !symbols && s.cast.is_empty() {
+	let members = cast_members(s);
+	let count = members.iter().flatten().count();
+	if count == 0 {
+		pt.text_center(
+			area(x, y + 31., w - 92., 30.),
+			12.,
+			false,
+			pt.p.text_secondary,
+			s.tr(Msg::LiveNoCast),
+		);
+		return;
+	}
+	if !symbols && members.iter().flatten().any(|(_, img)| img.is_none()) {
 		pt.text_center(
 			area(b.x - 5., b.bottom() + 2., b.w + 10., 20.),
 			11.,
@@ -312,9 +344,9 @@ fn draw_cast(pt: &mut Painter<'_>, body: Bounds) {
 	}
 
 	let step = (w - 92.) / 2.;
-	for i in 0..2 {
-		let actor = s.cast.get(i).filter(|_| !symbols);
-		let cx = x + step * (i as f32 + 0.5);
+	for (i, member) in members.into_iter().enumerate() {
+		let Some((name, image)) = member else { continue };
+		let cx = x + if count == 1 { step } else { step * (i as f32 + 0.5) };
 		let tint = if i == 0 { 0xffb18e } else { 0xc5a1ff };
 		let live = s.api.online && s.api.live;
 		let power = if live { 0.12 } else { 0.22 };
@@ -337,7 +369,7 @@ fn draw_cast(pt: &mut Painter<'_>, body: Bounds) {
 				prev = at;
 			}
 		}
-		if let Some(img) = actor.and_then(|a| a.image.as_ref()) {
+		if let Some(img) = image {
 			let (iw, ih) = (img.size.0 as usize, img.size.1 as usize);
 			let scale = (72. / ih as f32).min((step - 4.) / iw as f32);
 			let (width, height) = (iw as f32 * scale, ih as f32 * scale);
@@ -363,10 +395,6 @@ fn draw_cast(pt: &mut Painter<'_>, body: Bounds) {
 			}
 			pt.circle(cx, cy + 4., 1.6, 0x56334b, 1., 0.);
 		}
-		let name = actor
-			.map(|a| a.name.as_str())
-			.filter(|a| !a.is_empty())
-			.unwrap_or_else(|| s.tr(if i == 0 { Msg::LiveRin } else { Msg::LiveMochi }));
 		pt.text_center(area(cx - step * 0.5, y + 78., step, 20.), 12., true, pt.p.text, name);
 	}
 }
@@ -960,4 +988,46 @@ fn draw_first(pt: &mut Painter<'_>, body: Bounds) {
 	let ob = area(body.x + (body.w - ow) * 0.5, y + 302.0, ow, 40.0);
 	pt.text_center(ob, 13.0, false, pt.p.text_secondary, old);
 	pt.hit(Action::UseEarlier, ob);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::{
+		AppEvent,
+		portraits::waiting_actor,
+		setup::{AiSetup, TwitchSetup},
+	};
+	#[test]
+	fn cast_uses_real_names_without_inventing_a_second_person() {
+		for (locale, role) in [("ja-JP", "AI共演者"), ("en-US", "AI co-host")] {
+			let mut s = AppState::new(true);
+			s.i18n.set_preference(locale, true);
+			s.settings.stage_symbols = false;
+			s.tab = Tab::Control;
+			assert_eq!(cast_members(&s), [None, None]);
+			s.links.twitch = Some(TwitchSetup {
+				broadcaster: " host ".into(),
+				..Default::default()
+			});
+			s.links.ai = Some(AiSetup {
+				raw: serde_json::json!({"configured":true,"enabled":false,"display_name":"Guest"}),
+			});
+			assert_eq!(cast_members(&s), [Some(("host", None)), None]);
+			s.links.ai.as_mut().unwrap().raw["enabled"] = true.into();
+			assert_eq!(cast_members(&s), [Some(("host", None)), Some(("Guest", None))]);
+			s.handle_backend_event(AppEvent::Cast(vec![waiting_actor("Solo")]));
+			assert_eq!(cast_members(&s), [Some(("Solo", None)), None]);
+			s.handle_backend_event(AppEvent::Cast(vec![]));
+			assert_eq!(cast_members(&s)[1], Some(("Guest", None)));
+			s.handle_backend_event(AppEvent::Cast(vec![waiting_actor("  ")]));
+			assert_eq!(cast_members(&s), [Some(("", None)), None]);
+			s.settings.stage_symbols = true;
+			s.links.twitch = None;
+			s.links.ai.as_mut().unwrap().raw["display_name"] = " ".into();
+			assert_eq!(cast_members(&s), [None, Some((role, None))]);
+			s.links.ai = None;
+			assert_eq!(cast_members(&s), [None, None]);
+		}
+	}
 }
