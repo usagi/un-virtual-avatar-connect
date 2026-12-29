@@ -137,7 +137,8 @@ fn render_preview_screenshots(out_dir: &Path) -> Result<(), String> {
 		("home-midnight-ja.png", ThemePreference::MidnightSun),
 		("home-lunar-ja.png", ThemePreference::LunarEclipse),
 	] {
-		let state = AppState::preview_sample(Tab::Control, theme, "ja-JP");
+		let mut state = AppState::preview_sample(Tab::Control, theme, "ja-JP");
+		state.settings.stage_symbols = true;
 		ui::render(&mut buf, w, h, 1.0, &mut fonts, &state);
 		let path = out_dir.join(name);
 		save_rgb_png(&path, &buf, w, h)?;

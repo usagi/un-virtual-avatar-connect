@@ -104,7 +104,7 @@ pub fn make_unpm_package(repo: &Path, args: Vec<OsString>) -> Result<()> {
 	notices.push(rust);
 	let app = App {
 		id: "un-connect",
-		repository: "usagi/un-virtual-avatar-connect",
+		repository: "usagi/un-connect",
 		files,
 		docs: &[
 			("README.md", "README.md"),

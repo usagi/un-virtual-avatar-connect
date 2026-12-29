@@ -15,10 +15,10 @@ use std::process::Command;
 use unpm_build::{Manager, Package};
 
 /// The official UNPM release that goes into every package. Update the version and all three hashes together.
-const MANAGER_VERSION: &str = "2.10.0";
-const MANAGER_ZIP: &str = "46c800ff33f24151ac3ddf518a77950ea0060b42e5c9739fc1aa02c93d44afac";
-const MANAGER_NOTICES: &str = "af064154e3427b5f6957478df3014fc48ac6c85009321160941d04f5e412029b";
-const MANAGER_EXE: &str = "8c9d48268dd68e49c8d6e9a02e3680c4acc40c2b0c6bba11c07ecf133015a27e";
+const MANAGER_VERSION: &str = "2.12.1";
+const MANAGER_ZIP: &str = "2b97a6c44e5dbb248fa455b08c83cedc2db675f838747817bde0a431a57f529e";
+const MANAGER_NOTICES: &str = "52bef8f8313ed465230b55f4c6a078f58c35e07f0e20e98c84a1a7ea74fa11bf";
+const MANAGER_EXE: &str = "71008e3dcf40fab273880e9ce6533ad38c9523f875e356a7bef41cca233d2b6d";
 /// Above 128 MiB the bundled UNPM must be 2.7.0 or later.
 const LIMIT: u64 = 2048 * 1024 * 1024;
 
@@ -44,7 +44,7 @@ pub struct Options {
 	rehearsal: bool,
 }
 
-pub const USAGE: &str = "make-unpm-package --manager-zip <un-packagemanager-2.10.0-windows-x86_64.zip> [--version X.Y.Z] [--rehearsal] [--skip-build] [--target-dir DIR] [--output-dir DIR]";
+pub const USAGE: &str = "make-unpm-package --manager-zip <un-packagemanager-2.12.1-windows-x86_64.zip> [--version X.Y.Z] [--rehearsal] [--skip-build] [--target-dir DIR] [--output-dir DIR]";
 
 impl Options {
 	pub fn parse(repo: &Path, version: &str, args: Vec<OsString>) -> Result<Self> {
