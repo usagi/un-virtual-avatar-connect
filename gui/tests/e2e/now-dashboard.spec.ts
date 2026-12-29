@@ -12,21 +12,37 @@ test.describe("GUI: ホーム", () => {
 		const main = page.getByRole("main");
 		const readiness = main.getByRole("region", { name: "利用状態" });
 		await expect(readiness).toBeVisible();
-		const readinessList = readiness.getByRole("list");
-		const readinessItems = readinessList.getByRole("listitem");
-		await expect(readinessItems).toHaveCount(3);
-		const [listBox, lastItemBox] = await Promise.all([readinessList.boundingBox(), readinessItems.last().boundingBox()]);
-		expect(lastItemBox?.width).toBeCloseTo(listBox?.width ?? 0, 0);
-		await expect(main.getByText("AIパートナー", { exact: true })).toBeVisible();
+		await expect(readiness.getByText("準備完了")).toBeVisible();
+		await expect(readiness.getByRole("listitem")).toHaveCount(0);
+		await expect(main.getByRole("group", { name: "未使用のAI機能" }).locator("summary").getByText("AIパートナー", { exact: true })).toBeVisible();
 		await expect(main.getByText("Twitchチャット入力", { exact: true })).toBeVisible();
-		await expect(main.getByText("連携アプリ", { exact: true })).toBeVisible();
-		await expect(main.getByText("現在のモード", { exact: true })).toBeVisible();
+		await expect(main.getByText("連携アプリ", { exact: true }).filter({ visible: true })).toBeVisible();
+		await expect(main.getByText("現在のモード:", { exact: true })).toBeVisible();
 		await expect(main.getByRole("heading", { name: "音声入力" })).toBeVisible();
 		await expect(main.getByText(/worker/i)).toHaveCount(0);
 		await expect(main.getByText(/Renderer PID/i)).toHaveCount(0);
 		await expect(main.getByText(/EventSub/i)).toHaveCount(0);
 		await expect(main.getByText("Session", { exact: true })).toHaveCount(0);
 		await expect(main.getByText("最近のイベント")).toHaveCount(0);
+	});
+
+	test("利用状態は要確認の項目だけを並べ、奇数件の最後は全幅で表示する", async ({ page }) => {
+		await page.route("**/api/v1/control/snapshot", async (route) => {
+			const response = await route.fetch();
+			const snapshot = await response.json();
+			const checks = ["attention", "ready", "blocked", "unverified"].map((status, index) => ({
+				id: String(index), area: "system", title: "Check " + index, detail: status, status, required: true, action: null,
+			}));
+			await route.fulfill({ response, json: { ...snapshot, readiness: { ...snapshot.readiness, status: "blocked", checks } } });
+		});
+		await page.goto(`/gui/${tokenQuery()}`);
+		const readiness = page.getByRole("main").getByRole("region", { name: "利用状態" });
+		const readinessList = readiness.getByRole("list");
+		const readinessItems = readinessList.getByRole("listitem");
+		await expect(readinessItems).toHaveCount(3);
+		const [listBox, lastItemBox] = await Promise.all([readinessList.boundingBox(), readinessItems.last().boundingBox()]);
+		expect(lastItemBox?.width).toBeCloseTo(listBox?.width ?? 0, 0);
+		await expect(readiness.getByText("Check 1")).toHaveCount(0);
 	});
 
 	for (const viewport of [
@@ -51,23 +67,22 @@ test.describe("GUI: ホーム", () => {
 		await page.goto(`/gui/${tokenQuery()}`);
 		const main = page.getByRole("main");
 
-		await main.getByRole("button", { name: "変更する" }).click();
+		await main.getByRole("button", { name: "診断を見る" }).click();
+		await expect(main.getByRole("heading", { name: "診断", exact: true })).toBeVisible();
+		await page.getByRole("navigation", { name: "機能から操作する" }).getByRole("button", { name: "動作モード", exact: true }).click();
 		await expect(page.getByRole("heading", { name: "動作モード" })).toBeVisible({ timeout: 15_000 });
 
 		await page
-			.getByRole("navigation", { name: "Main tabs" })
-			.getByRole("button", { name: /ホーム/ })
+			.getByRole("navigation", { name: "機能から操作する" })
+			.getByRole("button", { name: "ホーム", exact: true })
 			.click();
-		const aiAction = main.getByRole("button", { name: /会話と操作|設定する/ });
-		const aiIsConfigured = (await aiAction.textContent())?.trim() === "会話と操作";
-		await aiAction.click();
-		await expect(page.getByRole("heading", { name: aiIsConfigured ? "ライブ" : "連携", exact: true })).toBeVisible({
-			timeout: 15_000,
-		});
+		await main.getByRole("group", { name: "未使用のAI機能" }).locator("summary").click();
+		await main.getByRole("button", { name: "AIの設定", exact: true }).click();
+		await expect(main.getByRole("heading", { name: "AIパートナー", exact: true })).toBeVisible();
 
 		await page
-			.getByRole("navigation", { name: "Main tabs" })
-			.getByRole("button", { name: /ホーム/ })
+			.getByRole("navigation", { name: "機能から操作する" })
+			.getByRole("button", { name: "ホーム", exact: true })
 			.click();
 		await main.getByRole("button", { name: "認証を管理" }).click();
 		await expect(page.getByRole("heading", { name: "連携", exact: true })).toBeVisible({

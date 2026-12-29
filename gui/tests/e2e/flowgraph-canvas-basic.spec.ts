@@ -53,8 +53,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			// --- 1. GUI を開いて Flowgraph Studio に切り替え -----------------------
 			await page.goto(`/gui/${tokenQuery()}`);
 
-			const tabs = page.getByRole("navigation", { name: "Main tabs" });
-			await tabs.getByRole("button", { name: /flowgraph/i }).click();
+			const tabs = page.getByRole("navigation", { name: "機能から操作する" });
+			await tabs.getByRole("button", { name: "Flowgraph Studio", exact: true }).click();
 
 			// --- 2. ファイルツリーから `sample` を選択 ----------------------------
 			// FlowgraphTree.svelte はファイル行を
@@ -140,8 +140,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const canvas = page.locator(".svelte-flow");
@@ -173,8 +173,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const utilEntry = page.getByTestId("palette-entry-flowgraph_util_log");
@@ -202,8 +202,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const canvas = page.locator(".svelte-flow");
@@ -255,8 +255,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const canvas = page.locator(".svelte-flow");
@@ -319,8 +319,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const canvas = page.locator(".svelte-flow");
@@ -349,8 +349,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page.evaluate(() => localStorage.removeItem("vac-flowgraph-palette-hidden-categories"));
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 			const canvas = page.locator(".svelte-flow");
@@ -361,6 +361,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 			const stringAddBtn = page.getByTestId("palette-entry-flowgraph_literal_string");
 			await expect(stringAddBtn).toBeVisible();
 			await stringAddBtn.click();
+			await expect(page.getByTestId("flowgraph-node-string")).toBeVisible();
+			await page.getByRole("group", { name: "編集パネルの表示" }).getByRole("button", { name: "ノードを追加", exact: true }).click();
 			await stringAddBtn.click();
 
 			const stringNode = page.getByTestId("flowgraph-node-string");
@@ -376,7 +378,7 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 				await stringNode2.click({ modifiers: ["Shift"] });
 			}
 
-			const inspector = page.getByText("設定", { exact: true }).locator("..").locator("..");
+			const inspector = page.getByText("Properties", { exact: true }).locator("..");
 			await expect(inspector.getByText("2 nodes selected")).toBeVisible({ timeout: 10_000 });
 			await inspector.getByRole("button", { name: "Set" }).click();
 
@@ -412,8 +414,8 @@ test.describe("§3.2 flowgraph-canvas-basic", () => {
 		try {
 			await page.goto(`/gui/${tokenQuery()}`);
 			await page
-				.getByRole("navigation", { name: "Main tabs" })
-				.getByRole("button", { name: /flowgraph/i })
+				.getByRole("navigation", { name: "機能から操作する" })
+				.getByRole("button", { name: "Flowgraph Studio", exact: true })
 				.click();
 			await page.getByRole("button", { name: /^sample\b/ }).click();
 

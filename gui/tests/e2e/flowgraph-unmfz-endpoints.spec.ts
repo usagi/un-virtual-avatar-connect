@@ -46,71 +46,24 @@ function discoveryFixtureCandidates(): Record<string, unknown>[] {
 	return candidates;
 }
 
-function diagnosticsResponse(): Record<string, unknown> {
-	return {
-		diagnostics: [],
-		node_meta: {},
-		capability_summary: {
-			node_count: 0,
-			effectful_node_count: 0,
-			stateful_node_count: 0,
-			snapshot_supported_state_node_count: 0,
-			restore_supported_state_node_count: 0,
-			capability_counts: {},
-			nodes: [],
-			state_nodes: [],
-		},
-		graph_signature: {
-			file_count: 0,
-			node_count: 0,
-			edge_count: 0,
-			external_triggers: [],
-			boundary_inputs: [],
-			boundary_outputs: [],
-			files: [],
-			type_schemas: [],
-			type_schema_graph_summary: {
-				schema_count: 0,
-				edge_count: 0,
-				cycle_count: 0,
-				cycles: [],
-			},
-		},
-		package_manifests: [],
-		package_lock_preview: [],
-		type_schemas: [],
-		type_schema_graph_summary: {
-			schema_count: 0,
-			edge_count: 0,
-			cycle_count: 0,
-			cycles: [],
-		},
-		loaded_state_summary: { nodes: [] },
-		loaded_state_snapshot: { nodes: [] },
-		loaded_state_restore_report: null,
-		file_activation: {},
-		unaa_z_endpoint_candidates: discoveryFixtureCandidates(),
-		unaa_z_endpoint_candidate_diagnostics: [],
-	};
-}
-
 test.describe("UNMF/Z endpoint candidates", () => {
 	test("palette warning and generated group provenance are visible", async ({ page, request }) => {
 		const snapRes = await request.get(FILE_PATH, { headers: authHeader() });
 		expect(snapRes.status(), await snapRes.text()).toBe(200);
 
 		await page.route("**/api/v1/control/flowgraph/diagnostics", async (route) => {
+			const response = await route.fetch();
 			await route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				json: diagnosticsResponse(),
+				response,
+				json: { ...(await response.json()), unaa_z_endpoint_candidates: discoveryFixtureCandidates(), unaa_z_endpoint_candidate_diagnostics: [] },
 			});
 		});
 
+		await page.setViewportSize({ width: 1920, height: 1080 });
 		await page.goto(`/gui/${tokenQuery()}`);
 		await page
-			.getByRole("navigation", { name: "Main tabs" })
-			.getByRole("button", { name: /flowgraph/i })
+			.getByRole("navigation", { name: "機能から操作する" })
+			.getByRole("button", { name: "Flowgraph Studio", exact: true })
 			.click();
 		await openFlowgraphStudio(page);
 
@@ -139,6 +92,7 @@ test.describe("UNMF/Z endpoint candidates", () => {
 		await expect(provenance).toContainText("query");
 		await expect(provenance).toContainText("un/app/un-avatar/renderer-main/snapshot");
 
+		await page.getByRole("group", { name: "編集パネルの表示" }).getByRole("button", { name: "ノードを追加", exact: true }).click();
 		await invalidEndpoint.getByRole("button", { name: "Ingress" }).click();
 		await expect(provenance).toBeVisible({ timeout: 10_000 });
 		await expect(provenance).toContainText("un-motion");

@@ -18,10 +18,10 @@ test.describe("§3.1 control-panel-smoke", () => {
 		await page.goto(`/gui/${tokenQuery()}`);
 
 		// The main navigation renders plain `<button>` elements inside a
-		// `<nav aria-label="Main tabs">` landmark. Scope the lookup to that
+		// `<nav aria-label="機能から操作する">` landmark. Scope the lookup to that
 		// landmark (§5.3 selector policy).
-		const tabs = page.getByRole("navigation", { name: "Main tabs" });
-		await expect(tabs.getByRole("button", { name: /now/i })).toBeVisible({
+		const tabs = page.getByRole("navigation", { name: "機能から操作する" });
+		await expect(tabs.getByRole("button", { name: "ホーム", exact: true })).toBeVisible({
 			timeout: 15_000,
 		});
 
