@@ -9066,9 +9066,9 @@ dependencies = [
 
 [[package]]
 name = "unuit-ui"
-version = "4.2.0"
+version = "4.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f31d5b63d61054baf78187d84be41abd31c655fe6bc4c6683860a4befff34097"
+checksum = "77b138de148925a6c28e1e367d98c7830f572b08f919a33f915d179e077c0c10"
 dependencies = [
  "arboard",
  "toml 1.2.3+spec-1.1.0",
