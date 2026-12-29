@@ -124,6 +124,14 @@ test.describe("§3.3 dictionary-editor-409-merge", () => {
 
 		// --- 6. GUI の「更新する」で 409 → ConflictDialog が開く --------------------
 		// 409 レスポンスをネットワーク経路で確認したい（UI 依存だけだと debug が難しいので）。
+		// Firefox can lose a 409 response body in Network.getResponseBody.
+		// Read the real server reply before forwarding it unchanged to the editor.
+		let conflictBody: { error: string } | undefined;
+		await page.route(`**/api/v1/control/table/${TABLE_KEY}/entry/${targetRowIndex}`, async (route) => {
+			const response = await route.fetch();
+			conflictBody = await response.json();
+			await route.fulfill({ response });
+		}, { times: 1 });
 		const conflictResPromise = page.waitForResponse(
 			(res) =>
 				res.status() === 409 &&
@@ -132,9 +140,8 @@ test.describe("§3.3 dictionary-editor-409-merge", () => {
 			{ timeout: 10_000 }
 		);
 		await editForm.getByRole("button", { name: "更新する" }).click();
-		const conflictRes = await conflictResPromise;
-		const conflictBody = (await conflictRes.json()) as { error: string };
-		expect(conflictBody.error).toBe("optimistic_lock_failed");
+		await conflictResPromise;
+		expect(conflictBody?.error).toBe("optimistic_lock_failed");
 
 		// 編集フォームは閉じる（DictionaryEntryForm.submit() 側で open=false）。
 		await expect(editForm).not.toBeVisible({ timeout: 5_000 });
