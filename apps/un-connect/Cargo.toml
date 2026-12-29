@@ -2,7 +2,7 @@
 rust-version = "1.100"
 name = "un-connect"
 description = "U.N. Connect — Native UNUIT Desktop Console & Flowgraph Studio"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2024"
 publish = false
 
