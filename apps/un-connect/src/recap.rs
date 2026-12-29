@@ -473,7 +473,7 @@ impl AppState {
 			marks: vec![place(3127)],
 			events: vec![
 				event(412, "follow", "みずたま", "", None, &[("bos.output", true), ("tts.speak", true)]),
-				event(1505, "reward", "つきみ", "モチに質問", None, &[("bos.output", true), ("tts.speak", true), ("avatar.gesture", true)]),
+				event(1505, "reward", "つきみ", "AIに質問", None, &[("bos.output", true), ("tts.speak", true), ("avatar.gesture", true)]),
 				event(2484, "raid", "ほしぞら", "", Some(24), &[("bos.output", true), ("tts.speak", true), ("avatar.gesture", true)]),
 				event(2530, "follow", "そらまめ", "", None, &[("bos.output", true), ("tts.speak", true)]),
 				event(4644, "cheer", "つきみ", "", Some(500), &[("bos.output", true), ("tts.speak", false)]),
@@ -482,7 +482,7 @@ impl AppState {
 			],
 		});
 		let clip = |title: &str, by: &str, views, offset| Clip { url: "https://clips.twitch.tv/x".into(), title: title.into(), by: by.into(), views, offset: Some(offset) };
-		self.recap.found = Some(("3".into(), Ok(Found { video: Some("1".into()), clips: vec![clip("溶岩に落ちる直前", "みずたま", 41, 2478), clip("モチの名言", "そらまめ", 17, 4660)] })));
+		self.recap.found = Some(("3".into(), Ok(Found { video: Some("1".into()), clips: vec![clip("溶岩に落ちる直前", "みずたま", 41, 2478), clip("AIの名言", "そらまめ", 17, 4660)] })));
 	}
 }
 

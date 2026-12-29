@@ -1088,7 +1088,7 @@ mod tests {
 	fn saved() -> AiSetup {
 		AiSetup {
 			raw: json!({
-				"configured": true, "enabled": true, "revision": "r1", "persona_id": "mochi", "display_name": "モチ",
+				"configured": true, "enabled": true, "revision": "r1", "persona_id": "cohost", "display_name": "AI共演者",
 				"model": "gemini-4-neon", "custom_instructions": "一行目\n二行目", "observe_triggers": ["user", "my.own"],
 				"response_policy": "watch", "credential_source": "environment", "api_key_source": "environment",
 				"api_key_env": "MY_KEY", "avatar_actions": true, "avatar_publish": false,
@@ -1102,7 +1102,7 @@ mod tests {
 		let saved = saved();
 		let draft = AiDraft::from_saved(&saved, "", "");
 		let body = draft.body(&saved);
-		assert_eq!(body["persona_id"], "mochi");
+		assert_eq!(body["persona_id"], "cohost");
 		assert_eq!(body["custom_instructions"], "一行目\n二行目");
 		assert_eq!(body["observe_triggers"], json!(["user", "my.own"]));
 		assert_eq!((&body["api_key_source"], &body["api_key_env"]), (&json!("environment"), &json!("MY_KEY")));
@@ -1207,7 +1207,7 @@ mod tests {
 		links.apply(SetupEvent::Twitch(setup("usagi")), "", "");
 		links.apply(SetupEvent::Authorized(0, true, None), "", "");
 		links.apply(SetupEvent::Authorized(1, true, None), "", "");
-		links.apply(SetupEvent::Twitch(setup("mochi")), "", "");
+		links.apply(SetupEvent::Twitch(setup("cohost")), "", "");
 		links.apply(SetupEvent::Saved(false), "", "");
 		assert_eq!((links.authorized, links.waiting_restart), ([Some(true), None], false));
 		links.apply(SetupEvent::Authorized(1, false, Some("usagi".into())), "", "");

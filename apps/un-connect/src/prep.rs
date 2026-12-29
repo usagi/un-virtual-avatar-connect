@@ -1136,7 +1136,7 @@ impl AppState {
 			available: true,
 			can_manage: true,
 			rewards: vec![
-				reward("1", "モチに質問", 300, true, true, false),
+				reward("1", "AIに質問", 300, true, true, false),
 				reward("2", "ズーム", 100, true, true, true),
 				reward("3", "水を飲む", 50, true, false, false),
 				reward("4", "ハイライト", 500, false, true, false),

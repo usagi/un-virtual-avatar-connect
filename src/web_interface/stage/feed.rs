@@ -227,8 +227,8 @@ pub fn sample(after: &str, lines: Option<&str>, now: jiff::Timestamp) -> Value {
 		("chat", "ほしぞら", 300, "", "こんばんは！ 今日は何をするの？"),
 		("user", "", 1000, "今日は、ずいぶん", "今日は、ずいぶん遠くまで来たね。次の街でひと休みしようか。"),
 		("user-en", "", 3400, "", "We’ve come a long way today. How about a break in the next town?"),
-		("ai-synth", "モチ", 2200, "この先、左の車線が", "この先、左の車線が合流します。少し間を空けておきましょう。長い下り坂が続くので、速さにも気をつけてくださいね。"),
-		("ai-en", "モチ", 4600, "", "The left lane merges just ahead. Let’s leave a little room, and mind your speed on the long way down."),
+		("ai-synth", "AI共演者", 2200, "この先、左の車線が", "この先、左の車線が合流します。少し間を空けておきましょう。長い下り坂が続くので、速さにも気をつけてくださいね。"),
+		("ai-en", "AI co-host", 4600, "", "The left lane merges just ahead. Let’s leave a little room, and mind your speed on the long way down."),
 		("chat", "みずたま", 6000, "", "このトラック、いい色だね！"),
 	];
 	let start = ms / ROUND * ROUND;
@@ -307,6 +307,9 @@ mod tests {
 		assert!(sample(&latest, None, at(5000))["events"].as_array().unwrap().is_empty());
 		assert_eq!(sample(&latest, None, at(5300))["events"].as_array().unwrap().len(), 1);
 		let said = |ms| sample("", Some("user:1,user-en:1"), at(ms))["lines"].clone();
+		let ai = sample("", Some("ai-synth:1,ai-en:1"), at(5000));
+		assert_eq!(ai["lines"]["ai-synth"][0]["who"], "AI共演者");
+		assert_eq!(ai["lines"]["ai-en"][0]["who"], "AI co-host");
 		let (part, whole) = (said(1200), said(4000));
 		assert_eq!((&part["user"][0]["final"], &whole["user"][0]["final"]), (&json!(false), &json!(true)));
 		assert_eq!(part["user"][0]["id"], whole["user"][0]["id"]);

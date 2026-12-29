@@ -999,6 +999,15 @@ mod tests {
 		setup::{AiSetup, TwitchSetup},
 	};
 	#[test]
+	fn screenshot_cast_uses_roles_in_both_languages() {
+		for (locale, host, guest) in [("ja-JP", "配信者", "AI共演者"), ("en-US", "Broadcaster", "AI co-host")] {
+			let mut s = AppState::preview_sample(Tab::Control, crate::ThemePreference::AnnularEclipse, locale);
+			s.settings.stage_symbols = true;
+			assert_eq!(cast_members(&s), [Some((host, None)), Some((guest, None))]);
+		}
+	}
+
+	#[test]
 	fn cast_uses_real_names_without_inventing_a_second_person() {
 		for (locale, role) in [("ja-JP", "AI共演者"), ("en-US", "AI co-host")] {
 			let mut s = AppState::new(true);

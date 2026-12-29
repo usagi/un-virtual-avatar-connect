@@ -417,7 +417,7 @@ pub fn sample_rows(now: f64, speech_fails: bool) -> Vec<Value> {
 		(41.0, "game", "", 2.2, 3.8),
 		(29.5, "reward", "アドバイスをもらう", 1.9, 6.0),
 		(18.5, "voice", "この敵、どう倒すの?", 1.6, 5.2),
-		(7.4, "reward", "モチに質問", 1.9, 9.0),
+		(7.4, "reward", "AIに質問", 1.9, 9.0),
 	] {
 		cause += 1;
 		let (t, c) = (now - ago, cause);
@@ -431,7 +431,7 @@ pub fn sample_rows(now: f64, speech_fails: bool) -> Vec<Value> {
 		}
 		let decided = if kind == "game" { t } else { t + reply };
 		let channel = if kind == "game" { "obs:game_frame" } else { "user" };
-		rows.push((decided, json!({"kind":"ai_turn_decision","cause_id":c,"persona_id":"mochi","observation_channel":channel,"speak":"いい質問ですね。まずは右の柱に隠れて、UN-01の攻撃を待ちましょう。"})));
+		rows.push((decided, json!({"kind":"ai_turn_decision","cause_id":c,"persona_id":"cohost","observation_channel":channel,"speak":"いい質問ですね。まずは右の柱に隠れて、UN-01の攻撃を待ちましょう。"})));
 		rows.push((decided + 0.3, json!({"kind":"flowgraph_effect","cause_id":c,"node_id":"avatar::play","feature":"flowgraph.avatar.intent_play_unmfz","ok":true})));
 		rows.push((decided + 0.7, json!({"kind":"flowgraph_effect","cause_id":c,"node_id":"ai::bos","feature":"flowgraph.bos.output","ok":true})));
 		speech(&mut rows, c, "ai::speak", decided + 0.7, secs, speech_fails && ago < 30.0);
@@ -510,7 +510,7 @@ mod tests {
 	fn results_start_from_the_ai_when_it_decided() {
 		let mut s = Score::default();
 		s.ingest(&sample_rows(1_798_000_000.0, false));
-		let chain = s.chains.iter().find(|c| c.title.starts_with("モチ")).unwrap();
+		let chain = s.chains.iter().find(|c| c.title == "AIに質問").unwrap();
 		let camera = chain.steps.iter().find(|x| x.lane == Lane::Camera).unwrap();
 		let voice = chain.steps.iter().find(|x| x.lane == Lane::Speech).unwrap();
 		assert_eq!(chain.origin_of(camera).1, Lane::Reward);

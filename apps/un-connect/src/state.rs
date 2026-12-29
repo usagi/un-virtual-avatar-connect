@@ -708,14 +708,21 @@ impl AppState {
 	/// 画面見本のつなぐ相手。本物と同じ形の応答を取り込む。
 	fn sample_setup(&mut self) {
 		use crate::setup::{AiSetup, Profile, Reward, SetupEvent as E, TwitchSetup};
-		let twitch = TwitchSetup { broadcaster: "usagi".into(), moderator: "usagi_bot".into(), revision: "1".into(), ..TwitchSetup::default() };
+		// 配信ログには役割を、ログイン欄には見本と分かるアカウント名を使う。
+		let broadcaster = if self.tab == Tab::Control { self.tr(Msg::TwitchBroadcaster) } else { "demo_streamer" };
+		let twitch = TwitchSetup { broadcaster: broadcaster.into(), moderator: "demo_bot".into(), revision: "1".into(), ..TwitchSetup::default() };
+		let partner = match (self.tab, self.i18n.is_japanese()) {
+			(Tab::Control, _) => self.tr(Msg::SceneAi),
+			(_, true) => "共演者",
+			(_, false) => "Co-host",
+		};
 		let ai = serde_json::json!({
-			"configured": true, "enabled": true, "persona_id": "mochi", "display_name": "モチ", "model": "gemini-4-neon",
+			"configured": true, "enabled": true, "persona_id": "cohost", "display_name": partner, "model": "gemini-4-neon",
 			"credential_source": "environment", "observe_triggers": ["user", "twitch.chat"], "response_policy": "conversation",
-			"custom_instructions": "落ち着いた医師として、配信者と視聴者に寄り添う。質問には短く答え、必要な時だけ話しかける。",
+			"custom_instructions": "配信の共演者として、配信者と視聴者に寄り添う。質問には短く答え、必要な時だけ話しかける。",
 			"avatar_actions": true, "avatar_publish": true,
 		});
-		let rewards = [("1", "モチに質問", 300), ("2", "ズーム", 100), ("3", "水を飲む", 50)];
+		let rewards = [("1", "AIに質問", 300), ("2", "ズーム", 100), ("3", "水を飲む", 50)];
 		let profiles = [("main", "いつもの配信", true), ("game", "ゲーム大会用", false)];
 		for event in [
 			E::Twitch(twitch),
@@ -829,7 +836,7 @@ impl AppState {
 			16 => {
 				self.partner = Some(Partner::Twitch);
 				self.links.authorized[1] = Some(false);
-				self.links.others[1] = Some("mochi_old".into());
+				self.links.others[1] = Some("previous_bot".into());
 			}
 			// 配信の支度と、報酬
 			12 | 13 => self.sample_prep(case == 13),
