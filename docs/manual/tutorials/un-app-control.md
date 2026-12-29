@@ -4,7 +4,7 @@
 
 UN App API over Zenoh (UNAA/Z) を Flowgraph から扱う first-slice サンプル。
 
-> ソース: [`flowgraph.example/un-app-control/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/un-app-control/main.flowgraph.toml) + [`docs/manual/un-app-api-over-zenoh.md`](../un-app-api-over-zenoh.md)
+> ソース: [`flowgraph.example/un-app-control/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/un-app-control/main.flowgraph.toml) + [`docs/manual/un-app-api-over-zenoh.md`](../un-app-api-over-zenoh.md)
 
 ## ねらい
 

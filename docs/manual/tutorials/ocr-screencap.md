@@ -4,7 +4,7 @@ Windows のウィンドウをキャプチャして OCR にかけるサンプル�
 
 OCRノードの責務は画像から文字列を得るところまで。AI、読み上げ、字幕などの後段は必要な場合だけ利用者がFlowgraphで明示的に接続する。
 
-> ソース: [`flowgraph.example/ocr-screencap/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/ocr-screencap/main.flowgraph.toml)
+> ソース: [`flowgraph.example/ocr-screencap/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/ocr-screencap/main.flowgraph.toml)
 
 ## ねらい
 

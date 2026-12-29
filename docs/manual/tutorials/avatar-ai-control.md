@@ -2,7 +2,7 @@
 
 UNVAC 2.0 で AI persona に身体表現を持たせるための最小構成。
 
-> ソース: [`flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml) + [`flowgraph.example/avatar-pose-asset/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/avatar-pose-asset/main.flowgraph.toml) + [`flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml) + [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-avatar-ai-control.toml) + [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-streaming-ai-avatar.toml) + [`conf.example-openai-tools.json`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-tools.json)
+> ソース: [`flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/ai-avatar-unmfz/main.flowgraph.toml) + [`flowgraph.example/avatar-pose-asset/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/avatar-pose-asset/main.flowgraph.toml) + [`flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-command-to-avatar-expression/main.flowgraph.toml) + [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-avatar-ai-control.toml) + [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-streaming-ai-avatar.toml) + [`conf.example-openai-tools.json`](https://github.com/usagi/un-connect/blob/main/conf.example-openai-tools.json)
 
 ## ねらい
 
@@ -81,7 +81,7 @@ cargo xtask avatar-control prepare --base-key "un-motion/frame/kaltsit-ai" --lin
 
 配信中の AI 共演者としてまとめて設定する場合は、`conf.example-streaming-ai-avatar.toml` をベースにする。この example は Twitch / runtime event を観測する persona、`vac_emit_avatar_intent` tool、`kaltsit_ai` AvatarLink、UNMF/Z base key を 1 つの conf にまとめている。
 
-実配信用の反応 preset は [`avatar-reaction-presets.example.json`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/avatar-reaction-presets.example.json) をベースにする。これは runtime conf ではなく、チャネポ、slash command、voice observe などへ割り当てる AvatarIntent の調整表。AI tool と同じ `AvatarIntent` 形式なので、手動 smoke と後続の Flowgraph 分岐の両方に使える。
+実配信用の反応 preset は [`avatar-reaction-presets.example.json`](https://github.com/usagi/un-connect/blob/main/avatar-reaction-presets.example.json) をベースにする。これは runtime conf ではなく、チャネポ、slash command、voice observe などへ割り当てる AvatarIntent の調整表。AI tool と同じ `AvatarIntent` 形式なので、手動 smoke と後続の Flowgraph 分岐の両方に使える。
 
 ```console
 cargo xtask avatar-control reaction --list
@@ -286,7 +286,7 @@ AI には「配信者の発話やチャットに対する身体反応」とし�
 
 ## 実配信前チェック
 
-検証結果は [`UNVAC 2.0 AI アバター制御 smoke 記録`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-smoke.md) に残す。
+検証結果は [`UNVAC 2.0 AI アバター制御 smoke 記録`](https://github.com/usagi/un-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-smoke.md) に残す。
 
 - dry-run fixture が通る
 - `conf.toml` の `un_avatar.links.<id>.capabilities` が `["reference", "ai_control"]`

@@ -24,9 +24,9 @@ U.N. Connect は、2.1 まで U.N. Virtual Avatar Connect（VAC、UNVAC）とい
 - [Flowgraph Composition](./flowgraph-composition.md) — file / module / instance、型付き graph I/O、cross-file portal、公開 channel 廃止の正本
 - [UNVAC v2 active managed profile release gate](./v2-release-gate.md) — offline検証と有人実配信を分離したrelease checklist
 - [Flowgraph Enum & Library](./flowgraph-enum-and-library.md) — 閉集合 `string` と旧 Phase λ の履歴（構成境界は Composition 正本を優先）
-- [UNVAC 2.0 アバター AI 制御計画](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control.md) — UNAvatar / UNMotion 側の必須改修なしに、AI が UNMF/Z でアバターを制御する v2.0 範囲
-- [UNVAC 2.0 アバター AI 制御 fix タスク](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-tasks.md) — 実機 smoke と実配信テストから 2.0 fix へ戻す作業表
-- [表現スナップショット連携構想](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/unvac-unmotion-avatar-performance-authoring.md) — スチル画像、UNMotion MediaPipe、UNMF資産を使う表現オーサリング設計
+- [UNVAC 2.0 アバター AI 制御計画](https://github.com/usagi/un-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control.md) — UNAvatar / UNMotion 側の必須改修なしに、AI が UNMF/Z でアバターを制御する v2.0 範囲
+- [UNVAC 2.0 アバター AI 制御 fix タスク](https://github.com/usagi/un-connect/blob/main/docs/roadmap/unvac-2-avatar-ai-control-tasks.md) — 実機 smoke と実配信テストから 2.0 fix へ戻す作業表
+- [表現スナップショット連携構想](https://github.com/usagi/un-connect/blob/main/docs/roadmap/unvac-unmotion-avatar-performance-authoring.md) — スチル画像、UNMotion MediaPipe、UNMF資産を使う表現オーサリング設計
 
 ### Tutorials（各 `flowgraph.example/` の解説）
 
@@ -125,6 +125,6 @@ U.N. Connect は、2.1 まで U.N. Virtual Avatar Connect（VAC、UNVAC）とい
 
 ## 関連リンク
 
-- [roadmap/phase-delta-spec.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-delta-spec.md) — v2 移行ロードマップ（設計・進捗の一次情報）
-- [README.md](https://github.com/usagi/un-virtual-avatar-connect/blob/main/README.md) — プロジェクト概要
-- GitHub: <https://github.com/usagi/un-virtual-avatar-connect>
+- [roadmap/phase-delta-spec.md](https://github.com/usagi/un-connect/blob/main/docs/roadmap/phase-delta-spec.md) — v2 移行ロードマップ（設計・進捗の一次情報）
+- [README.md](https://github.com/usagi/un-connect/blob/main/README.md) — プロジェクト概要
+- GitHub: <https://github.com/usagi/un-connect>

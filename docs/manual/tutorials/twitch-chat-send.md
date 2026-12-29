@@ -2,7 +2,7 @@
 
 Twitch のコメントを受けて、`echo> <内容>` というプレフィックスを付けて返信するエコーボット。
 
-> ソース: [`flowgraph.example/twitch-chat-send/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-chat-send/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-chat-send/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-chat-send/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 

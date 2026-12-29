@@ -2,7 +2,7 @@
 
 Twitch コメントを sibling の TTS flowgraph に橋渡しする **multi-file サンプル**。
 
-> ソース: [`flowgraph.example/chat-echo/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-echo/main.flowgraph.toml) + [`tts.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-echo/tts.flowgraph.toml)
+> ソース: [`flowgraph.example/chat-echo/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/chat-echo/main.flowgraph.toml) + [`tts.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/chat-echo/tts.flowgraph.toml)
 
 ## ねらい
 

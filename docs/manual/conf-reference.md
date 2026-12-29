@@ -47,7 +47,7 @@ v2 配布物に含まれる `conf.toml` の全キー一覧。個別の外部サ�
 | `forward_to` | string 配列 | `[]` | 転送先。空なら当該エントリはスキップ（警告） |
 | `label` | string | なし | ログ識別子。省略・空なら `bind` が文脈として使われる（複数受信口のハブ運用向け） |
 
-仕様の正本: [`../roadmap/phase-mu-vmc-motion-m0.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-mu-vmc-motion-m0.md)（Phase M2 は同 doc §9）。例: リポジトリ直下の [`conf.example-motion.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-motion.toml)。
+仕様の正本: [`../roadmap/phase-mu-vmc-motion-m0.md`](https://github.com/usagi/un-connect/blob/main/docs/roadmap/phase-mu-vmc-motion-m0.md)（Phase M2 は同 doc §9）。例: リポジトリ直下の [`conf.example-motion.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-motion.toml)。
 
 ## 3.2 `[unmfz]` — UNMF/Z LAN transport
 
@@ -68,7 +68,7 @@ v2 配布物に含まれる `conf.toml` の全キー一覧。個別の外部サ�
 
 UNVAC内ではAvatar motion、Flowgraph publish、常駐ingress、subscribe-onceが同じZenoh sessionを共有する。同一listen portをノードごとに重複bindしない。接続先ごとに論理入力を分割せず、複数publisherから同じkeyへのfan-inを維持する。
 
-例: [`conf.example-motion.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-motion.toml)。
+例: [`conf.example-motion.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-motion.toml)。
 
 ## 3.3 `[un_avatar.links.*]` — UNAvatar AvatarLink
 
@@ -94,8 +94,8 @@ UNVAC 2.0 では UNAvatar profile 自体を人間用 / AI 用に分類しない�
 | `unmfz.topic_mode` | string | `"frame"` | `frame` / `primary_source` / `stream_id` |
 | `unmfz.schema_major` | integer | `2` | UNMF/Z schema major |
 
-AvatarLink 単体の例: [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-avatar-ai-control.toml)。
-Twitch 配信中の AI persona と組み合わせる一体例: [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-streaming-ai-avatar.toml)。
+AvatarLink 単体の例: [`conf.example-avatar-ai-control.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-avatar-ai-control.toml)。
+Twitch 配信中の AI persona と組み合わせる一体例: [`conf.example-streaming-ai-avatar.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-streaming-ai-avatar.toml)。
 
 カメラ演出対象の例:
 
@@ -126,7 +126,7 @@ instance_id = "renderer-dr-usagi"
 
 ロード時に `managed_apps.*` の各 ID が `run_with` と整合するか検証される。
 `capability_policy` は現時点では実行拒否ではなく、`/modes/plan` / `/modes/transit` の preview と GUI 表示で、ロード済み Flowgraph の required capability との衝突を確認するための metadata。
-意味論・将来の Mode Manager との関係は [`../roadmap/runtime-mode-roadmap.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/runtime-mode-roadmap.md) を参照。
+意味論・将来の Mode Manager との関係は [`../roadmap/runtime-mode-roadmap.md`](https://github.com/usagi/un-connect/blob/main/docs/roadmap/runtime-mode-roadmap.md) を参照。
 
 ## 4. 永続化 / 添付
 
@@ -311,7 +311,7 @@ duration_ms = 5000
 
 ### 6.1 `[twitch]`
 
-Twitch OAuth / EventSub / チャット取り込み / モデレーション設定。詳細は [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)。
+Twitch OAuth / EventSub / チャット取り込み / モデレーション設定。詳細は [`conf.example-twitch.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-twitch.toml)。
 
 主要キー:
 
@@ -325,7 +325,7 @@ OAuth validateの成功結果は5分だけキャッシュします。長時間�
 
 ### 6.2 `[[ai.personas]]`（OpenAI Responses API）
 
-AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Responses API (`/v1/responses`)** を唯一の経路として使う（Chat Completions は撤去済み）。詳細は [`conf.example-openai-chat.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-chat.toml)。
+AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Responses API (`/v1/responses`)** を唯一の経路として使う（Chat Completions は撤去済み）。詳細は [`conf.example-openai-chat.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-openai-chat.toml)。
 
 主要キー:
 
@@ -347,7 +347,7 @@ AI Persona を 1 個以上定義する配列。Phase χ 以降は **OpenAI Respo
 - `[ai.personas.openai_model_policy]`（`model`, `reasoning_effort`, `max_output_tokens`, `trigger_channels`, `trigger_request_classes`, `trigger_regex_pattern`。一致した入力だけ別モデルへ昇格）
 - `openai_prompt_cache_key`（Prompt Cache の安定 routing key。未指定時は persona `id` から生成）
 - `openai_store`（bool、既定 `false`。OpenAI 側に会話 state を保存するか。VAC は client 側で memory window を完全管理するため通常 `false` のままで良い）
-- `openai_reasoning_encrypted_passthrough`（bool、既定 `true`）— **gpt-5 系の tool loop round 間で `reasoning.encrypted_content` を client 側で持ち回る**（Phase ψ-α）。`store: false` を維持したまま reasoning state を transit することで、複数ラウンドに渡る tool loop の thought continuity を保つ。非 gpt-5 モデル（`gpt-4o-mini` 等）では完全 no-op（request も log も無変化）。デバッグや実機計測の比較用に明示 `false` で opt-out 可能。詳細: [`docs/roadmap/phase-psi-alpha-encrypted-reasoning.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/docs/roadmap/phase-psi-alpha-encrypted-reasoning.md)
+- `openai_reasoning_encrypted_passthrough`（bool、既定 `true`）— **gpt-5 系の tool loop round 間で `reasoning.encrypted_content` を client 側で持ち回る**（Phase ψ-α）。`store: false` を維持したまま reasoning state を transit することで、複数ラウンドに渡る tool loop の thought continuity を保つ。非 gpt-5 モデル（`gpt-4o-mini` 等）では完全 no-op（request も log も無変化）。デバッグや実機計測の比較用に明示 `false` で opt-out 可能。詳細: [`docs/roadmap/phase-psi-alpha-encrypted-reasoning.md`](https://github.com/usagi/un-connect/blob/main/docs/roadmap/phase-psi-alpha-encrypted-reasoning.md)
 - `[ai.personas.openai_tool_policy]`（`require_strict`, `default_allowed`, `by_channel`, `by_request_class`。strict schema 検証と channel / 信頼済み依頼種別ごとの `allowed_tools` を適用。`by_request_class` が最優先）
 - `[ai.personas.memory]` / `[ai.personas.decision]` / `[ai.personas.function_calling]`
 
@@ -388,7 +388,7 @@ OpenAI API keyの解決順は `VAC_OPENAI_API_KEY`、`api_key_file`、`api_key`�
 ### 6.3 TTS
 
 TTS 関連は **conf.toml に何も書く必要がない**。すべて `flowgraph.tts.speak` ノードの入力で決める。
-詳細は [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)。
+詳細は [`conf.example-tts.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-tts.toml)。
 
 `flowgraph.tts.speak` の `respect_speech_floor` にVoice入力と同じキー（例: `human_voice`）を渡すと、合成後・各音声片の再生前にも人の発話終了を待つ。空文字は従来動作。persona側の同名設定はAI生成前の待機であり、この再生直前の待機とは別。共有runtime stateとscheduler対応driverが必要で、非対応時はエラーになる。再生中の音声を途中停止する機能ではなく、待機中は共有音声キューの後続も待つ。頻度やinitiativeの設定は変更しない。
 
@@ -396,15 +396,15 @@ TTS 関連は **conf.toml に何も書く必要がない**。すべて `flowgrap
 
 ### 6.4 OCR / Screenshot（Windows）
 
-基本 conf.toml に設定不要。詳細は [`conf.example-ss-ocr.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-ss-ocr.toml)。
+基本 conf.toml に設定不要。詳細は [`conf.example-ss-ocr.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-ss-ocr.toml)。
 
 ### 6.5 Translation（GAS / LibreTranslate）
 
-基本 conf.toml に設定不要。`[libretranslate]` に auto-embed 用の設定のみ任意で。詳細は [`conf.example-translate.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-translate.toml)。
+基本 conf.toml に設定不要。`[libretranslate]` に auto-embed 用の設定のみ任意で。詳細は [`conf.example-translate.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-translate.toml)。
 
 ### 6.6 Voice 認識（Vosk / Whisper）
 
-音声入力は `flowgraph.ingress.voice` ノードで定義します。`engine` / `model_path` / `language_code` などはノード properties に書きます。詳細は [`conf.example-voice.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-voice.toml) と [`voice-input`](tutorials/voice-input.md)。
+音声入力は `flowgraph.ingress.voice` ノードで定義します。`engine` / `model_path` / `language_code` などはノード properties に書きます。詳細は [`conf.example-voice.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-voice.toml) と [`voice-input`](tutorials/voice-input.md)。
 
 ### 6.7 Browser Source（`[browser_source]`）
 
@@ -417,7 +417,7 @@ document_root = "output"   # 既定: "output"。/output/* と /browser-output/* 
 
 ### 6.8 `run_with`
 
-UNVAC が監視・操作する外部プロセスの配列。詳細は [`conf.example--run-with.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example--run-with.toml)。
+UNVAC が監視・操作する外部プロセスの配列。詳細は [`conf.example--run-with.toml`](https://github.com/usagi/un-connect/blob/main/conf.example--run-with.toml)。
 
 table 形式の entry は Managed App として扱われ、`id` / `label` / `if_not_running` に加えて UNAA/Z discovery との相関用に次の任意キーを持てます。
 

@@ -2,7 +2,7 @@
 
 v1 の Command / Modify / DictionaryCommand を v2 Flowgraph で置き換える最小サンプル。
 
-> ソース: [`flowgraph.example/chat-filters/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/chat-filters/main.flowgraph.toml)
+> ソース: [`flowgraph.example/chat-filters/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/chat-filters/main.flowgraph.toml)
 
 ## ねらい
 

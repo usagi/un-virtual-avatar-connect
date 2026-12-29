@@ -2,7 +2,7 @@
 
 Web 経由の ad hoc トリガーから特定視聴者を 10 分 timeout する管理者向けサンプル。
 
-> ソース: [`flowgraph.example/twitch-moderation/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-moderation/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-moderation/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-moderation/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 

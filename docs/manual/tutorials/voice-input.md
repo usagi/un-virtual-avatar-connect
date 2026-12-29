@@ -24,7 +24,7 @@
 
 マイク → Vosk / Whisper → OS TTS のechoパイプライン。
 
-> ソース: [`flowgraph.example/voice-input/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/voice-input/main.flowgraph.toml) + [`conf.example-voice.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-voice.toml)
+> ソース: [`flowgraph.example/voice-input/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/voice-input/main.flowgraph.toml) + [`conf.example-voice.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-voice.toml)
 
 ## ねらい
 

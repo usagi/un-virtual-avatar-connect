@@ -2,7 +2,7 @@
 
 配信中の操作を Flowgraph から扱うサンプル集。command set、Twitch Helix action、OBS scene control を入口として確認する。
 
-> ソース: [`flowgraph.example/command-sets/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/command-sets/main.flowgraph.toml) + [`flowgraph.example/twitch-stream-tools/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-stream-tools/main.flowgraph.toml) + [`flowgraph.example/vmc-obs-scene-control/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/vmc-obs-scene-control/main.flowgraph.toml)
+> ソース: [`flowgraph.example/command-sets/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/command-sets/main.flowgraph.toml) + [`flowgraph.example/twitch-stream-tools/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-stream-tools/main.flowgraph.toml) + [`flowgraph.example/vmc-obs-scene-control/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/vmc-obs-scene-control/main.flowgraph.toml)
 
 ## ねらい
 

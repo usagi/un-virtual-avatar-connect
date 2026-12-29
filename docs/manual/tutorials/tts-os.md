@@ -2,7 +2,7 @@
 
 OS 標準の TTS（Windows SAPI / macOS say / Linux の tts crate バックエンド）で読み上げる最小サンプル。
 
-> ソース: [`flowgraph.example/tts-os/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-os/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-os/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/tts-os/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 

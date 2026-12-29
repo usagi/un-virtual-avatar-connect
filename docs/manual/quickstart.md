@@ -2,7 +2,7 @@
 
 使い始めの手順と画面の説明は [取扱説明書](../manual.ja.md) にあります。この文書は、その裏側を触る人のための入口です。
 
-2.1 までの窓の説明は、[2.1.0 の Quickstart](https://github.com/usagi/un-virtual-avatar-connect/blob/2.1.0/docs/manual/quickstart.md) に残っています。
+2.1 までの窓の説明は、[2.1.0 の Quickstart](https://github.com/usagi/un-connect/blob/2.1.0/docs/manual/quickstart.md) に残っています。
 
 ## 二つのプログラム
 

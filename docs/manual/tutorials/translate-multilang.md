@@ -2,7 +2,7 @@
 
 入力 1 本を GAS（Google Apps Script）と LibreTranslate の **2 エンジンで並列翻訳**し、結果を別々にログする。
 
-> ソース: [`flowgraph.example/translate-multilang/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/translate-multilang/main.flowgraph.toml) + [`conf.example-translate.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-translate.toml)
+> ソース: [`flowgraph.example/translate-multilang/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/translate-multilang/main.flowgraph.toml) + [`conf.example-translate.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-translate.toml)
 
 ## ねらい
 

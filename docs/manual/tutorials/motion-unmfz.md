@@ -4,7 +4,7 @@
 
 UNVAC v2 の motion 標準形である **VMC -> UNMF -> UNMF/Z** と、UNMF/Z の常時 ingress を確認する。
 
-> ソース: [`flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml) + [`flowgraph.example/unmfz-ingress/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/unmfz-ingress/main.flowgraph.toml)
+> ソース: [`flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/unmf-vmc-adapter/main.flowgraph.toml) + [`flowgraph.example/unmfz-ingress/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/unmfz-ingress/main.flowgraph.toml)
 
 ## ねらい
 

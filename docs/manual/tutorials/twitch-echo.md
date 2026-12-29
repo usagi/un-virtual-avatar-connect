@@ -2,7 +2,7 @@
 
 Twitch チャットを VAC に取り込んで util.log で確認する最小サンプル。
 
-> ソース: [`flowgraph.example/twitch-echo/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-echo/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-twitch.toml)
+> ソース: [`flowgraph.example/twitch-echo/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-echo/main.flowgraph.toml) + [`conf.example-twitch.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-twitch.toml)
 
 ## ねらい
 

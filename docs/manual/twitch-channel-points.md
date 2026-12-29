@@ -11,7 +11,7 @@ UNVAC 2.0 のチャンネルポイント連携は、次の責務を分離する�
 
 ## Flowgraph
 
-[twitch-channel-points-observe](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/twitch-channel-points-observe/main.flowgraph.toml) は全カスタム報酬を購読し、交換者を source_actor、報酬名を本文として channel-points へ出力する最小例。
+[twitch-channel-points-observe](https://github.com/usagi/un-connect/blob/main/flowgraph.example/twitch-channel-points-observe/main.flowgraph.toml) は全カスタム報酬を購読し、交換者を source_actor、報酬名を本文として channel-points へ出力する最小例。
 
 個別動作は payload.reward.id を flowgraph.json.get で取得し、報酬 UUID と比較して分岐する。タイトルはユーザーが変更できるため、実行時の識別子には使わない。
 

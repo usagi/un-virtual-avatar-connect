@@ -9,10 +9,10 @@
 配布する ZIP は `make-unpm-package` で作ります。取得や公開は行いません。
 
 ```sh
-cargo xtask make-unpm-package --manager-zip <un-packagemanager-2.10.0-windows-x86_64.zip> --version <version>
+cargo xtask make-unpm-package --manager-zip <un-packagemanager-2.12.1-windows-x86_64.zip> --version <version>
 ```
 
-- 必要な物：公式の UNPM 2.10.0 の Windows 版 ZIP、`extrude-licenses` 2.1.0 以上、Python、`cargo xtask model english2kana` で用意した英語読みのモデル
+- 必要な物：公式の UNPM 2.12.1 の Windows 版 ZIP、`extrude-licenses` 2.1.0 以上、Python、`cargo xtask model english2kana` で用意した英語読みのモデル
 - 中身は `unpm-catalog.toml` の一覧と一致しなければ失敗します。画像を変えた時は `sha256` も直します。
 - 作った人のフォルダー名が実行ファイルや文書に残っていれば失敗します。
 - 同じ版のタグがあれば失敗します。手元の試作には `--rehearsal` を付けます。出力先は `target/review/unpm-dist` です。

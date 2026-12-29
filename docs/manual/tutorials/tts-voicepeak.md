@@ -2,7 +2,7 @@
 
 VoicePeak の付属 CLI `voicepeak(.exe)` で読み上げる。
 
-> ソース: [`flowgraph.example/tts-voicepeak/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-voicepeak/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-voicepeak/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/tts-voicepeak/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 

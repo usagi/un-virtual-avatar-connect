@@ -232,7 +232,7 @@ v2 では GUI の `Flowgraph Studio` で:
 
 - [`docs/manual/node-catalog.md`](node-catalog.md): 全ノードの入出力/プロパティ一覧
 - [`docs/manual/quickstart.md`](quickstart.md): 起動からの導線
-- [`CHANGELOG.md`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/CHANGELOG.md): 0.9.x → 0.10.0 の差分
+- [`CHANGELOG.md`](https://github.com/usagi/un-connect/blob/main/CHANGELOG.md): 0.9.x → 0.10.0 の差分
 - `flowgraph.example/`: 実働サンプル
 
 

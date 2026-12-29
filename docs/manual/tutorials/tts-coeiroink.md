@@ -2,7 +2,7 @@
 
 CoeiroInk で読み上げる。
 
-> ソース: [`flowgraph.example/tts-coeiroink/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/tts-coeiroink/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-tts.toml)
+> ソース: [`flowgraph.example/tts-coeiroink/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/tts-coeiroink/main.flowgraph.toml) + [`conf.example-tts.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-tts.toml)
 
 ## ねらい
 

@@ -2,7 +2,7 @@
 
 AI Persona（OpenAI Responses API）を独立サービスとして運用し、その発話を Flowgraph で受けて TTS に流すサンプル。
 
-> ソース: [`flowgraph.example/openai-persona/main.flowgraph.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/flowgraph.example/openai-persona/main.flowgraph.toml) + [`conf.example-openai-chat.toml`](https://github.com/usagi/un-virtual-avatar-connect/blob/main/conf.example-openai-chat.toml)
+> ソース: [`flowgraph.example/openai-persona/main.flowgraph.toml`](https://github.com/usagi/un-connect/blob/main/flowgraph.example/openai-persona/main.flowgraph.toml) + [`conf.example-openai-chat.toml`](https://github.com/usagi/un-connect/blob/main/conf.example-openai-chat.toml)
 
 > **注記 (Phase χ)**: このサンプルの AI ペルソナは OpenAI **Responses API (`/v1/responses`)** を使う。旧 Chat Completions (`/v1/chat/completions`) 経路は撤去済み。設定ファイル名に `-chat` が残っているのは歴史的経緯で、内容は Responses API 用。
 
