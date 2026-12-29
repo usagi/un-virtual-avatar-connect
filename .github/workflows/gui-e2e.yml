@@ -6,11 +6,12 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   gui-e2e:
-    name: ${{ matrix.os }} / ${{ matrix.browser }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -19,77 +20,6 @@ jobs:
           - ubuntu-24.04
           # Arm64 jobs repeatedly expired before GitHub could assign a runner.
           - macos-26-intel
-        browser:
-          - chromium
-          - firefox
-          - webkit
-
-    env:
-      CI: "1"
-      PLAYWRIGHT_BROWSERS: ${{ matrix.browser }}
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@1.100.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: gui/package-lock.json
-
-      - name: Install GUI dependencies
-        working-directory: gui
-        run: npm ci
-
-      - name: Install Playwright browser
-        if: runner.os != 'Linux'
-        working-directory: gui
-        run: npx playwright install ${{ matrix.browser }}
-
-      - name: Install Playwright browser and Linux dependencies
-        if: runner.os == 'Linux'
-        working-directory: gui
-        run: npx playwright install --with-deps ${{ matrix.browser }}
-
-      - name: Check GUI
-        working-directory: gui
-        run: npm run check
-
-      - name: Run GUI unit regressions
-        if: matrix.browser == 'chromium'
-        working-directory: gui
-        run: npm run test:unit
-
-      - name: Build GUI
-        working-directory: gui
-        run: npm run build
-
-      - name: Install Linux audio headers and compatible libclang
-        if: runner.os == 'Linux'
-        # speech-dispatcher-sys needs bindgen 0.60 for its u64 callback ABI.
-        # Newer libclang uses anonymous union names that this bindgen cannot parse.
-        run: |
-          sudo apt-get install -y libasound2-dev libspeechd-dev clang-14 libclang-14-dev
-          echo "LIBCLANG_PATH=/usr/lib/llvm-14/lib" >> "$GITHUB_ENV"
-          echo "CLANG_PATH=/usr/bin/clang-14" >> "$GITHUB_ENV"
-
-      - name: Build Connect release binary
-        # The fixture has no microphone. Only Windows bundles the Vosk runtime.
-        run: cargo build --locked --release -p virtual-avatar-connect --bin un-connect-cli ${{ runner.os != 'Windows' && '--no-default-features --features voice-whisper' || '' }}
-
-      - name: Run Playwright E2E
-        working-directory: gui
-        env:
-          UNC_E2E_PREBUILT: "1"
-          DEBUG: pw:webserver
-        run: npx playwright test --project=${{ matrix.browser }}
-
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-${{ matrix.os }}-${{ matrix.browser }}
-          path: gui/playwright-report
-          if-no-files-found: ignore
+    uses: ./.github/workflows/gui-e2e-platform.yml
+    with:
+      os: ${{ matrix.os }}

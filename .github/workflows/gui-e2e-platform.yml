@@ -1,0 +1,129 @@
+name: GUI E2E platform
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CI: "1"
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@1.100.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install GUI dependencies
+        working-directory: gui
+        run: npm ci
+
+      - name: Check GUI
+        working-directory: gui
+        run: npm run check
+
+      - name: Run GUI unit regressions
+        working-directory: gui
+        run: npm run test:unit
+
+      - name: Build GUI
+        working-directory: gui
+        run: npm run build
+
+      - name: Install Linux audio headers and compatible libclang
+        if: runner.os == 'Linux'
+        # speech-dispatcher-sys needs bindgen 0.60 for its u64 callback ABI.
+        # Newer libclang uses anonymous union names that this bindgen cannot parse.
+        run: |
+          sudo apt-get install -y libasound2-dev libspeechd-dev clang-14 libclang-14-dev
+          echo "LIBCLANG_PATH=/usr/lib/llvm-14/lib" >> "$GITHUB_ENV"
+          echo "CLANG_PATH=/usr/bin/clang-14" >> "$GITHUB_ENV"
+
+      - name: Build Connect release binary
+        # The fixture has no microphone. Only Windows bundles the Vosk runtime.
+        run: cargo build --locked --release -p virtual-avatar-connect --bin un-connect-cli ${{ runner.os != 'Windows' && '--no-default-features --features voice-whisper' || '' }}
+
+      # Keep binaries within this run, separate from published packages.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-runtime-${{ inputs.os }}
+          path: |
+            gui/dist/
+            target/release/un-connect-cli
+            target/release/un-connect-cli.exe
+            target/release/*.dll
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  browser:
+    name: ${{ matrix.browser }}
+    needs: build
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      PLAYWRIGHT_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install GUI dependencies
+        working-directory: gui
+        run: npm ci
+
+      - name: Install Playwright browser
+        if: runner.os != 'Linux'
+        working-directory: gui
+        run: npx playwright install ${{ matrix.browser }}
+
+      - name: Install Playwright browser and Linux dependencies
+        if: runner.os == 'Linux'
+        working-directory: gui
+        run: |
+          npx playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get install -y libspeechd2 libasound2t64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-runtime-${{ inputs.os }}
+
+      - name: Restore CLI permissions
+        if: runner.os != 'Windows'
+        run: chmod +x target/release/un-connect-cli
+
+      - name: Run Playwright E2E
+        working-directory: gui
+        env:
+          UNC_E2E_PREBUILT: "1"
+          DEBUG: pw:webserver
+        run: npx playwright test --project=${{ matrix.browser }}
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ inputs.os }}-${{ matrix.browser }}
+          path: gui/playwright-report
+          if-no-files-found: ignore
