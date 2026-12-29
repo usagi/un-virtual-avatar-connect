@@ -23,6 +23,13 @@ test.describe("GUI visual regression", () => {
 			await expect(choices.getByRole("button", { pressed: true })).toHaveCount(1);
 			// Screenshot baselines are recorded on Windows Chromium.
 			if (process.platform !== "win32" || browserName !== "chromium") return;
+			// Snap the crop origin to a device pixel. Fractional offsets from the
+			// heading above otherwise shift the entire snapshot by one pixel.
+			await choices.evaluate((element) => {
+				const { y } = element.getBoundingClientRect();
+				element.style.position = "relative";
+				element.style.top = `${Math.round(y) - y}px`;
+			});
 			await expect(choices).toHaveScreenshot(`settings-${theme}.png`, {
 				animations: "disabled",
 				caret: "hide",
