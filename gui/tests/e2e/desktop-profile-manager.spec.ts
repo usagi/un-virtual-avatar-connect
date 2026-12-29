@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { tokenQuery } from "./fixtures";
+import { observeBundle, tokenQuery } from "./fixtures";
 
 const templates = [
 	{ id: "streaming-companion", label: "配信AI", description: "配信向け", recommended: true },
@@ -81,7 +81,8 @@ test("Settingsでprofileを作成し、選択したprofileへ再起動する", a
 
 test("Settingsから関連ファイルを含むprofile bundleを取り込む", async ({ page }) => {
 	let importUrl = "";
-	let importBytes = 0;
+	const bundle = await observeBundle(page);
+	let uploaded: Buffer | null = null;
 	await page.route("**/api/v1/control/desktop/profiles", (route) =>
 		route.fulfill({
 			json: {
@@ -104,7 +105,7 @@ test("Settingsから関連ファイルを含むprofile bundleを取り込む", a
 	await page.route("**/api/v1/control/desktop/profile-templates", (route) => route.fulfill({ json: templates }));
 	await page.route("**/api/v1/control/desktop/profiles/import-bundle?*", async (route) => {
 		importUrl = route.request().url();
-		importBytes = route.request().postDataBuffer()?.byteLength ?? 0;
+		uploaded = bundle(route.request().postDataBuffer());
 		await route.fulfill({
 			status: 201,
 			json: {
@@ -127,7 +128,7 @@ test("Settingsから関連ファイルを含むprofile bundleを取り込む", a
 	});
 	await expect(page.getByText("My Bundle.zip", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "取り込む", exact: true }).click();
-	await expect.poll(() => importBytes).toBeGreaterThan(0);
+	await expect.poll(() => uploaded).toEqual(Buffer.from("PK bundle fixture"));
 	const url = new URL(importUrl);
 	expect(url.searchParams.get("id")).toBe("my-bundle");
 	expect(url.searchParams.get("label")).toBe("My Bundle");

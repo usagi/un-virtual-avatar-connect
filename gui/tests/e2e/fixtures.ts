@@ -24,3 +24,29 @@ export function tokenQuery(): string {
 export async function openFlowgraphStudio(page: Page): Promise<void> {
 	await expect(page.getByRole("heading", { name: "Flowgraph Studio" })).toBeVisible({ timeout: 15_000 });
 }
+
+declare global {
+	interface Window {
+		recordBundle(bytes: number[]): Promise<void>;
+	}
+}
+
+// WebKit omits Blob payloads from intercepted requests. Observe the original
+// Blob at fetch time as well, without replacing the request or its body.
+export async function observeBundle(page: Page) {
+	if (page.context().browser()?.browserType().name() !== "webkit") return (body: Buffer | null) => body;
+	let sent: Buffer | null = null;
+	await page.exposeFunction("recordBundle", (bytes: number[]) => { sent = Buffer.from(bytes); });
+	await page.addInitScript(() => {
+		const fetch = window.fetch.bind(window);
+		window.fetch = async (input, init) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (new URL(url, location.href).pathname === "/api/v1/control/desktop/profiles/import-bundle" && init?.body instanceof Blob) {
+				const bytes = new Uint8Array(await init.body.arrayBuffer());
+				await window.recordBundle(Array.from(bytes));
+			}
+			return fetch(input, init);
+		};
+	});
+	return (body: Buffer | null) => body?.length ? body : sent;
+}

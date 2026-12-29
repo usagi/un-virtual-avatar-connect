@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { tokenQuery } from "./fixtures";
+import { observeBundle, tokenQuery } from "./fixtures";
 
 const profileResponse = {
 	root: "C:\\Users\\test\\AppData\\Roaming\\UN Virtual Avatar Connect",
@@ -115,10 +115,11 @@ test("recommended template is used when creating a workspace", async ({ page }) 
 test("ZIP workspace is sent to the profile bundle endpoint", async ({ page }) => {
 	await mockOnboarding(page);
 	let requestUrl = "";
-	let requestBytes = 0;
+	const bundle = await observeBundle(page);
+	let uploaded: Buffer | null = null;
 	await page.route("**/api/v1/control/desktop/profiles/import-bundle?*", async (route) => {
 		requestUrl = route.request().url();
-		requestBytes = route.request().postDataBuffer()?.byteLength ?? 0;
+		uploaded = bundle(route.request().postDataBuffer());
 		await route.fulfill({ status: 201, json: { profile: profileResponse.profiles[0] } });
 	});
 	await page.goto(`/gui/${tokenQuery()}`);
@@ -128,7 +129,7 @@ test("ZIP workspace is sent to the profile bundle endpoint", async ({ page }) =>
 		buffer: Buffer.from("PK fixture"),
 	});
 	await page.getByRole("button", { name: "取り込んで開始" }).click();
-	await expect.poll(() => requestBytes).toBeGreaterThan(0);
+	await expect.poll(() => uploaded).toEqual(Buffer.from("PK fixture"));
 	const url = new URL(requestUrl);
 	expect(url.searchParams.get("id")).toBe("my-stream");
 	expect(url.searchParams.get("label")).toBe("My Stream");
@@ -136,10 +137,11 @@ test("ZIP workspace is sent to the profile bundle endpoint", async ({ page }) =>
 
 test("workspaceフォルダーから選択confと関連ファイルをbundle化する", async ({ page }) => {
 	await mockOnboarding(page);
+	const bundle = await observeBundle(page);
 	let requestBody: Buffer | null = null;
 	let importUrl = "";
 	await page.route("**/api/v1/control/desktop/profiles/import-bundle?*", async (route) => {
-		requestBody = route.request().postDataBuffer();
+		requestBody = bundle(route.request().postDataBuffer());
 		importUrl = route.request().url();
 		await route.fulfill({ status: 201, json: { profile: profileResponse.profiles[0] } });
 	});
