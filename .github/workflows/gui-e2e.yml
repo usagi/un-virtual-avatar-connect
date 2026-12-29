@@ -16,7 +16,7 @@ jobs:
       matrix:
         os:
           - windows-latest
-          - ubuntu-latest
+          - ubuntu-24.04
           - macos-latest
         browser:
           - chromium
@@ -65,11 +65,19 @@ jobs:
         working-directory: gui
         run: npm run build
 
-      - name: Build VAC release binary
-        run: cargo build --release -p virtual-avatar-connect --bin un-connect-cli
+      - name: Install ALSA development headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y libasound2-dev
+
+      - name: Build Connect release binary
+        # The fixture has no microphone. Only Windows bundles the Vosk runtime.
+        run: cargo build --locked --release -p virtual-avatar-connect --bin un-connect-cli ${{ runner.os != 'Windows' && '--no-default-features --features voice-whisper' || '' }}
 
       - name: Run Playwright E2E
         working-directory: gui
+        env:
+          UNC_E2E_PREBUILT: "1"
+          DEBUG: pw:webserver
         run: npx playwright test --project=${{ matrix.browser }}
 
       - name: Upload Playwright report

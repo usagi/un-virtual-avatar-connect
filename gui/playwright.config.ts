@@ -30,6 +30,10 @@ const PORT = 46098;
 const EXTERNAL_BASE_URL = process.env.PLAYWRIGHT_BASE_URL?.trim();
 const BASE_URL = EXTERNAL_BASE_URL || `http://127.0.0.1:${PORT}`;
 const FIXTURE_CONF = "conf.fixture.e2e.toml";
+// CI has already built the CLI. Keep Cargo and linking outside the readiness timeout.
+const cli = process.env.UNC_E2E_PREBUILT === "1"
+	? (process.platform === "win32" ? String.raw`target\release\un-connect-cli.exe` : "./target/release/un-connect-cli")
+	: "cargo run --quiet --release -p virtual-avatar-connect --bin un-connect-cli --";
 
 const isCI = !!process.env.CI;
 const requestedBrowsers = (process.env.PLAYWRIGHT_BROWSERS ?? "chromium")
@@ -72,9 +76,8 @@ export default defineConfig({
 		? undefined
 		: [
 				{
-					// We rely on the developer having run `cargo build --release` at
-					// least once. `cargo run --release` on a warm target is ~1-2s.
-					command: `cargo run --quiet --release -p virtual-avatar-connect --bin un-connect-cli -- ${FIXTURE_CONF}`,
+					env: { UNVAC_UNAAZ_ZENOH_DISCOVERY: "0" },
+					command: `${cli} ${FIXTURE_CONF}`,
 					cwd: "..",
 					url: `${BASE_URL}/gui/`,
 					reuseExistingServer: !isCI,

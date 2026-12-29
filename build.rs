@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 /// GitHub releases の zip 名・タグに合わせる（`VOSK_WIN64_VERSION` で上書き可）
 const VOSK_WIN64_DEFAULT_VERSION: &str = "0.3.45";
 
+#[cfg(windows)]
 const WINDOWS_APP_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity version="1.0.0.0" processorArchitecture="*" name="VirtualAvatarConnect" type="win32" />
@@ -32,7 +33,8 @@ fn main() {
 	let windows_target = target.contains("windows");
 	let voice_vosk = env::var("CARGO_FEATURE_VOICE_VOSK").is_ok();
 
-	if cfg!(target_os = "windows") {
+	#[cfg(windows)]
+	{
 		let mut res = winres::WindowsResource::new();
 		res.set_icon("assets/brand/vac/derived/vac-app-icon.ico");
 		res.set_manifest(WINDOWS_APP_MANIFEST);
