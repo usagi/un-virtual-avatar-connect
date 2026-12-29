@@ -1,22 +1,37 @@
-<p align="center">
-  <img src="assets/brand/vac/derived/vac-tray-default-512.png" width="160" alt="U.N. Connect">
-</p>
-
 # U.N. Connect
 
-チャットを読み上げる。フォローやレイドを知らせる。チャネルポイントでアバターを動かす。AIの共演者と話す。U.N. Connect は、配信の支度から振り返りまでを手伝う Windows アプリです。2.1 までの名前は U.N. Virtual Avatar Connect です。
+旧 U.N. Virtual Avatar Connect（UNVAC）
 
-[公式サイト](https://usagi.github.io/un-virtual-avatar-connect/) · [Windows版をダウンロード](https://github.com/usagi/un-virtual-avatar-connect/releases/latest) · [取扱説明書 (日本語)](docs/manual.ja.md) · [Manual (English)](docs/manual.en.md)
+**あのコメントに、誰がどう応えた？**<br>
+Follow a comment from chat to the moment your co-host speaks.
 
-![配信で起きたことが、AI・声・字幕・アバターへ届く様子](docs/images/manual-live.png)
+コメントが届く。共演者が振り向く。字幕が出て、声が聞こえる。配信ログの光の線をたどると、ひとつのきっかけから何が動いたかがわかります。
 
-## はじめかた
+[UNPM で入れる](https://github.com/usagi/un-packagemanager/releases/latest) · [Windows x64 ZIP](https://github.com/usagi/un-connect/releases/latest) · [取扱説明書](docs/manual.ja.md) · [English manual](docs/manual.en.md) · [公式サイト](https://usagi.github.io/un-connect/)
 
-1. ZIPをすべて展開し、`un-connect.exe` を開きます。
-2. やりたいことを一つ選び、「この内容で始める」を押します。
-3. 「接続先」で Twitch や OBS との連携を設定します。
+![「モチに質問」からカメラ、AI、字幕、読み上げまでをたどる配信ログ](docs/images/manual-live.png)
 
-AIを使わない読み上げ・通知・アバター操作には、AIサービスの契約もAPIキーも要りません。
+*「モチに質問」からカメラ、AI、字幕、読み上げまでをたどる配信ログ（動き・イベントはサンプルです）。*
+
+## まずはコメントを声にする
+
+以前からお使いの方は、先に UNPM を 2.12.1 以上に更新してください。単独版 UNPM で **U.N. Connect** を選ぶか、Windows x64 ZIP をすべて展開して `un-connect.exe` を開きます。
+
+1. 「チャットを読み上げる」を選んで「この内容で始める」を押します。
+2. 「接続先」で Twitch にログインします。
+3. チャットにひと言送って、配信ログと読み上げを確認します。
+
+読み上げや通知だけなら AI の契約や API キーは不要です。字幕や通知を配信に載せるには OBS のブラウザソースを使います。
+
+**旧版からの更新**　旧 UNMF/Z と UNLink は直接通信できません。連携する場合は、送る側と受け取る側を一緒に更新してください。 [変更点と移行手順](docs/releases/3.0.0.md)
+
+## 配信中に手を離せないときも
+
+チャネルポイントの交換でアバターを動かしたり、レイドを画面に知らせたり。よく使う組み合わせは「配信準備」に登録して、次回も呼び出せます。[チャネルポイントの設定](docs/manual/twitch-channel-points.md)
+
+### Quick start · Windows x64
+
+Install **U.N. Connect** with [UNPM](https://github.com/usagi/un-packagemanager/releases/latest) or extract the ZIP and open `un-connect.exe`. Formerly U.N. Virtual Avatar Connect (UNVAC). Choose the chat read-aloud preset, connect Twitch and send a message. Follow its path in the live log. Basic alerts and read-aloud work without an AI subscription. Update both ends of a legacy UNMF/Z connection to UNLink.
 
 [機能別マニュアル](docs/manual/index.md) · [更新と復元](docs/manual/update-and-recovery.md) · [v1からの移行](docs/manual/v1-to-v2-migration.md) · [更新履歴](CHANGELOG.md) · [開発ガイド](docs/development-guidelines.md)
 
@@ -30,7 +45,7 @@ third-party なライブラリ・外部サービスはそれぞれのライセ�
 
 ## Contributing
 
-バグ報告・機能要望・PR はいずれも [Issues](https://github.com/usagi/un-virtual-avatar-connect/issues) / Pull Requests からどうぞ。設計方針や大きな破壊的変更の相談は Issue 起票 → 合意 → PR の順が行き違いが少なく助かります。
+バグ報告・機能要望・PR はいずれも [Issues](https://github.com/usagi/un-connect/issues) / Pull Requests からどうぞ。設計方針や大きな破壊的変更の相談は Issue 起票 → 合意 → PR の順が行き違いが少なく助かります。
 
 ## Author
 

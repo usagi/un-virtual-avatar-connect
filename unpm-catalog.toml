@@ -1,7 +1,7 @@
 schema = 1
 id = "un-connect"
 name = "U.N. Connect"
-homepage = "https://usagi.github.io/un-virtual-avatar-connect/"
+homepage = "https://usagi.github.io/un-connect/"
 
 # Unpacked, the package is larger than 128 MiB.
 [extensions]
@@ -59,7 +59,7 @@ alt = { ja = "U.N. Connect アイコン", en = "U.N. Connect icon" }
 [[media]]
 role = "screenshot"
 path = "docs/images/manual-live.png"
-sha256 = "70bc9fe3aafcfa718a6f7d2721972cf5d1008d2964360292939c71f309f2d86a"
+sha256 = "5617cdb01e22a92522deb80ef52252dd8d2c05f4354a3a1d46fe70e6697ff539"
 credit = "Copyright (c) USAGI.NETWORK / U.N. Connect Contributors"
 license = "U.N. Connect permits UNPM to retrieve, cache and display scaled copies and the official USAGI.NETWORK website to reproduce and scale this image."
 usage = ["unpm-cache-display-resize", "official-web-republish-resize"]

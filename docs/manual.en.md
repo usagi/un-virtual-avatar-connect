@@ -8,7 +8,7 @@
 2. **Choose what you want**: Pick one, such as reading chat aloud, and press the gold button. The wiring is prepared for you.
 3. **Connect**: Sign in to Twitch in **Connections**, then add the address for subtitles and alerts to OBS.
 
-**Trying the beta** — Close the current app, back up your settings and install the beta in a separate folder. To go back, close the beta and use the previous version with the settings you backed up.
+**Before updating** — Close the app and back up your settings. To go back, restore the previous version and its matching settings.
 
 When in doubt, look for the **gold button**. Only the next step you need is gold.
 
