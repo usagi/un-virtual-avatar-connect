@@ -918,7 +918,7 @@
 		</div>
 
 		<!-- Problems -->
-		<section class="vac-panel flex shrink-0 flex-col overflow-hidden" style={problemsStyle} data-testid="flowgraph-problems-pane">
+		<section class="studio-problems vac-panel flex shrink-0 flex-col overflow-hidden" style={problemsStyle} data-testid="flowgraph-problems-pane">
 			<div class="vac-panel-header flex items-center justify-between gap-2 px-3 py-2">
 				<span class="text-xs font-semibold tracking-wider opacity-60">問題</span>
 				<button
@@ -966,7 +966,7 @@
   <button type="button" aria-pressed={recoveryPlacement==='drawer'} onclick={()=>recoveryPlacement='drawer'}>B · 必要時に開く</button>
  </nav>
 {/if}
-<div class:recovery-side={recoveryPreview && recoveryPlacement==='side'}>
+<div class:studio-container={import.meta.env.VITE_UN_DESIGN_PREVIEW !== "1"} class:recovery-side={recoveryPreview && recoveryPlacement==='side'}>
 <div class="workspace-editor" hidden={focusedWorkspace && workspaceView !== "studio"}>
 	{#if !compactHeader}<p class="text-xs opacity-65">保存すると接続中のVACのFlowgraph全体を再読み込みします。一時的な処理状態は初期化される場合があります。プロファイル本体の保存とは適用方法が異なります。</p>{/if}
 <FeatureAnchor id="flowgraph-studio">{@render studioWorkspace()}</FeatureAnchor>
@@ -977,6 +977,14 @@
 <style>
 	/* Keep controls operable without the comparison stylesheet, including short windows. */
 	.studio-standard { height: max(52rem, calc(100dvh - 9rem)); }
+	@media (min-width: 64rem) {
+		:global(.vac-main-surface):has(> .studio-container) { display: flex; flex-direction: column; }
+		.studio-container { flex: 1; min-height: 0; }
+		.studio-container .workspace-editor:not([hidden]) { display: flex; flex-direction: column; height: 100%; }
+		.studio-container :global([data-feature="flowgraph-studio"]) { flex: 1; min-height: 0; }
+		.studio-standard { height: 100%; }
+		.studio-standard .studio-problems { max-height: 22%; }
+	}
 	.studio-workspace > [hidden] { display: none; }
 	.studio-pane-switch { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
 	.studio-pane-switch button { border:1px solid var(--color-surface-300-700); border-radius:.4rem; padding:.4rem .7rem; font-size:.75rem; }

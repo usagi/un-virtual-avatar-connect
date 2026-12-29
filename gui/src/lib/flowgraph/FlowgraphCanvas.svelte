@@ -627,7 +627,7 @@
 			{nodeTypes}
 			zIndexMode="manual"
 			fitView
-			minZoom={canvasPreview ? 0.1 : 0.5}
+			minZoom={0.1}
 			colorMode="system"
 			proOptions={{ hideAttribution: dockedOverview }}
 			multiSelectionKey={["Control", "Shift", "Meta"]}
@@ -654,10 +654,10 @@
 			{:else}
 				{#if miniMapVisible && !dockedOverview}<MiniMap pannable zoomable />{/if}
 			{/if}
-			<!-- ファイル切替 or ノード数変化のたびに 2 フレーム待ち fitView を発火する。
+			<!-- ファイル切替 or ノード・グループ数変化のたびに 2 フレーム待ち fitView を発火する。
         `<SvelteFlow fitView />` の既定は初回マウント時のみ fit するため、
         $effect で後から nodes を差し込む我々の構成では明示的な再 fit が必須。 -->
-			<FlowgraphAutoFit triggerKey={`${flowgraphStore.currentFq ?? ""}::${nodes.length}::${flowgraphStore.layoutRevision}`} />
+			<FlowgraphAutoFit triggerKey={`${flowgraphStore.currentFq ?? ""}::${nodes.length}::${flowgraphStore.draftGroups?.length ?? 0}::${flowgraphStore.layoutRevision}`} />
 		</SvelteFlow>
 		</div>
 		{#if dockedOverview}

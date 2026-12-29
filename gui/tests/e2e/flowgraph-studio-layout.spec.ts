@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import { openFlowgraphStudio, tokenQuery } from "./fixtures";
 
 test.describe("GUI redesign: Flowgraph Studio layout", () => {
+	// Keep the file tree, canvas and inspector open for cross-pane operations.
+	test.use({ viewport: { width: 1920, height: 1080 } });
 	test("追加内容の確認は見出しへ移動し、適用せず元のカードに戻れる", async ({ page }) => {
 		await page.setViewportSize({ width: 1366, height: 768 });
 		await page.goto(`/gui/${tokenQuery()}`);
@@ -61,7 +63,7 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		}));
 		expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 		await expect(page.getByRole("button", { name: "保存", exact: true })).toBeVisible();
-		await expect(page.getByText("ファイル操作", { exact: false })).toBeVisible();
+		await expect(page.getByRole("button", { name: "ファイル操作・表示調整を展開" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "再読み込み", exact: true })).toBeHidden();
 		await page.screenshot({ path: testInfo.outputPath("flowgraph-studio-mobile.png") });
 	});
@@ -101,7 +103,7 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(canvasBox!.height);
 	});
 
-	test("保存座標が重なるファイルは初回表示で自動再配置する", async ({ page }) => {
+	test("保存座標を読み込み、自動配置の操作で重なりを解消する", async ({ page }) => {
 		await page.route("**/api/v1/control/flowgraph/file/sample", async (route) => {
 			const response = await route.fetch();
 			const body = (await response.json()) as { parsed?: { nodes?: Array<Record<string, unknown>> } };
@@ -113,7 +115,10 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		await page.goto(`/gui/${tokenQuery()}#flowgraph`);
 		await openFlowgraphStudio(page);
 		await page.getByRole("button", { name: /^sample\b/ }).click();
-		await expect(page.getByText("ノード配置を自動補正")).toBeVisible();
+		await expect(page.getByTestId("flowgraph-node-in")).toBeVisible();
+		await expect(page.getByText("保存済み", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "自動配置", exact: true }).click();
+		await expect(page.getByText("Auto layout", { exact: true })).toBeVisible();
 
 		const nodeBoxes = await page.locator('[data-testid^="flowgraph-node-"]').evaluateAll((elements) =>
 			elements.map((element) => {
@@ -121,6 +126,7 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 				return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
 			})
 		);
+		expect(nodeBoxes.length).toBeGreaterThan(1);
 		for (let i = 0; i < nodeBoxes.length; i += 1) {
 			for (let j = i + 1; j < nodeBoxes.length; j += 1) {
 				const a = nodeBoxes[i];
@@ -146,6 +152,7 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		await expect(main.getByText("ファイル", { exact: true }).first()).toBeVisible();
 		await expect(main.getByText("キャンバス", { exact: true })).toBeVisible();
 		await expect(main.getByText("ノード一覧", { exact: true })).toBeVisible();
+		await main.getByRole("button", { name: "設定・用途の案内", exact: true }).click();
 		await expect(main.getByText("設定", { exact: true })).toBeVisible();
 		await expect(main.getByText("問題", { exact: true })).toBeVisible();
 		await expect(main.getByText("ノード", { exact: true })).toBeVisible();
@@ -318,7 +325,16 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		let exportCount = 0;
 		const importDryRuns: boolean[] = [];
 		await page.route("**/api/v1/control/flowgraph/file/composition-parent", async (route) => {
-			if (route.request().method() !== "PUT") return route.continue();
+			if (route.request().method() !== "PUT") {
+				if (!savedToml) return route.continue();
+				// The editor reads back the saved revision before allowing ZIP import.
+				const response = await route.fetch();
+				const file = await response.json();
+				const position = savedToml.match(/\[\[instances\]\]\s+id = "child"\s+graph = "composition-module"\s+position = (\[[^\]]+\])/);
+				expect(position).not.toBeNull();
+				file.parsed.instances.find((instance: { id: string }) => instance.id === "child").position = JSON.parse(position![1]);
+				return route.fulfill({ response, json: { ...file, raw_toml: savedToml } });
+			}
 			savedToml = (route.request().postDataJSON() as { content: string }).content;
 			await route.fulfill({
 				contentType: "application/json",
@@ -371,6 +387,7 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		await page.mouse.up();
 		await page.getByRole("button", { name: "保存", exact: true }).click();
 		await expect.poll(() => savedToml).toContain("[[instances]]");
+		await expect(page.getByText("保存済み", { exact: true })).toBeVisible();
 		expect(savedToml).toContain('graph = "composition-module"');
 
 		await page.getByRole("button", { name: "コマンド" }).click();
@@ -388,8 +405,8 @@ test.describe("GUI redesign: Flowgraph Studio layout", () => {
 		await zipDialog
 			.locator('input[type="file"]')
 			.setInputFiles({ name: "composition.zip", mimeType: "application/zip", buffer: Buffer.from("PK") });
-		await expect(zipDialog.getByText("Preview", { exact: true })).toBeVisible();
-		await zipDialog.getByRole("button", { name: "Import", exact: true }).click();
+		await expect(zipDialog.getByText("ファイル 1 件 · 同名の項目 0 件 · 接続先未解決 0", { exact: true })).toBeVisible();
+		await zipDialog.getByRole("button", { name: "取り込んで保存・適用", exact: true }).click();
 		await expect(zipDialog).toBeHidden();
 		expect(importDryRuns).toEqual([true, false]);
 	});
