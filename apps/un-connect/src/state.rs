@@ -498,7 +498,10 @@ pub fn new_field(text: &str) -> Option<Field> {
 
 impl AppState {
 	pub fn new(has_ja_font: bool) -> Self {
-		let mut settings = UiSettings::load();
+		Self::with_settings(has_ja_font, UiSettings::load())
+	}
+
+	fn with_settings(has_ja_font: bool, mut settings: UiSettings) -> Self {
 		let theme_pref = ThemePreference::from_stored(Some(&settings.theme_mode));
 		let richness = Richness::from_key(settings.ui_richness.trim()).unwrap_or(Richness::UnRich);
 		let i18n = I18n::new(&settings.language, has_ja_font);
@@ -654,12 +657,11 @@ impl AppState {
 	}
 
 	pub fn preview_sample_with_richness(tab: Tab, theme_pref: ThemePreference, locale: &str, richness: Richness) -> Self {
-		let mut st = Self::new(true);
+		let mut st = Self::with_settings(true, UiSettings { language: locale.into(), ..UiSettings::load() });
 		st.tab = tab;
 		st.theme_pref = theme_pref;
 		st.richness = richness;
 		st.settings.ui_richness = richness.key().to_string();
-		st.i18n.set_preference(locale, true);
 		st.preview_mode = true;
 		st.engine_running = true;
 		st.engine_pid = Some(18420);
@@ -2715,6 +2717,25 @@ to = "note:exec_in"
 		let mut ids: Vec<&str> = s.flow_scene.nodes.iter().map(|n| n.id.as_str()).collect();
 		ids.sort_unstable();
 		ids
+	}
+
+	#[test]
+	fn node_titles_follow_startup_preview_switch_and_catalog_refresh() {
+		for (lang, title, other, index) in [("en-US", "BOS Output", "字幕を出す", 1), ("ja-JP", "字幕を出す", "BOS Output", 2)] {
+			let mut startup = AppState::with_settings(true, UiSettings { language: lang.into(), ..Default::default() });
+			startup.tab = Tab::Flowgraph;
+			let preview = AppState::preview_sample(Tab::Flowgraph, ThemePreference::AnnularEclipse, lang);
+			for mut s in [startup, preview] {
+				s.show_doc(LocalFlowDoc::parse("x", PathBuf::new(), FLOW).unwrap(), 0, false);
+				assert_eq!(s.flow_scene.node("show").unwrap().title, title);
+				// Exercise the regular language action without persisting test preferences.
+				s.preview_mode = true;
+				s.apply(Action::SetLocale(index));
+				assert_eq!(s.flow_scene.node("show").unwrap().title, other);
+				s.handle_backend_event(AppEvent::CatalogUpdate(bundled_catalog()));
+				assert_eq!(s.flow_scene.node("show").unwrap().title, other);
+			}
+		}
 	}
 
 	/// 配線の中を探すと、選んだノードへ移る。記録は、言葉のある行だけになる。
