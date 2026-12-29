@@ -19,8 +19,8 @@ test.describe("GUI visual regression", () => {
 			await expect(page.locator("html")).toHaveAttribute("data-vac-theme", theme);
 			await expect(page.getByRole("heading", { name: "テーマ" })).toBeVisible({ timeout: 15_000 });
 
-			const choices = page.getByRole("radiogroup", { name: "GUI テーマ" });
-			await expect(choices.getByRole("radio", { checked: true })).toHaveCount(1);
+			const choices = page.getByRole("group", { name: "GUI テーマ" });
+			await expect(choices.getByRole("button", { pressed: true })).toHaveCount(1);
 			// Screenshot baselines are recorded on Windows Chromium.
 			if (process.platform !== "win32" || browserName !== "chromium") return;
 			await expect(choices).toHaveScreenshot(`settings-${theme}.png`, {

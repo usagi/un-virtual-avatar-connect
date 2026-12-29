@@ -5,7 +5,7 @@ import { tokenQuery } from "./fixtures";
 const THEMES = ["standard", "dark-crimson", "light-silver", "soft-cute"] as const;
 
 const SURFACES = [
-	{ hash: "settings", marker: (page: Page) => page.getByRole("radiogroup", { name: "GUI テーマ" }) },
+	{ hash: "settings", marker: (page: Page) => page.getByRole("group", { name: "GUI テーマ" }) },
 	{ hash: "now", marker: (page: Page) => page.getByRole("heading", { name: "ホーム" }) },
 	{ hash: "flowgraph", marker: (page: Page) => page.getByRole("heading", { name: "Flowgraph Studio" }) },
 ] as const;
