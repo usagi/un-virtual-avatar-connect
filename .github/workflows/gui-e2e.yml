@@ -65,9 +65,9 @@ jobs:
         working-directory: gui
         run: npm run build
 
-      - name: Install ALSA development headers
+      - name: Install Linux audio development headers
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y libasound2-dev
+        run: sudo apt-get install -y libasound2-dev libspeechd-dev
 
       - name: Build Connect release binary
         # The fixture has no microphone. Only Windows bundles the Vosk runtime.
